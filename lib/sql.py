@@ -806,6 +806,74 @@ def build_upstream_gate_storage_statements(
     ]
 
 
+def build_markdown_priority_queue_storage_statements(
+    *,
+    table_name: str,
+) -> list[str]:
+    return [
+        f"""
+        CREATE TABLE IF NOT EXISTS {table_name} (
+            unified_id TEXT PRIMARY KEY,
+            dataset TEXT NOT NULL,
+            requested_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            priority INTEGER NOT NULL DEFAULT 0,
+            CHECK (btrim(unified_id) <> ''),
+            CHECK (btrim(dataset) <> ''),
+            CHECK (priority >= 0)
+        )
+        """.strip(),
+        f"""
+        CREATE INDEX IF NOT EXISTS sys_md_queue__dataset_priority_requested__idx
+        ON {table_name} (dataset, priority, requested_at)
+        """.strip(),
+    ]
+
+
+def build_upsert_markdown_priority_queue_sql(
+    *,
+    table_name: str,
+    item_count: int,
+) -> str:
+    placeholders = ', '.join(
+        ['(%s, %s, %s)'] * max(int(item_count), 0)
+    )
+    return f"""
+        INSERT INTO {table_name} AS queue (
+            unified_id,
+            dataset,
+            priority
+        )
+        VALUES {placeholders}
+        ON CONFLICT (unified_id) DO UPDATE
+        SET priority = LEAST(queue.priority, EXCLUDED.priority)
+        WHERE EXCLUDED.priority < queue.priority
+    """.strip()
+
+
+def build_next_markdown_priority_queue_item_sql(
+    *,
+    table_name: str,
+) -> str:
+    return f"""
+        SELECT unified_id, dataset, priority, requested_at
+        FROM {table_name}
+        WHERE dataset = %s
+        ORDER BY priority ASC, requested_at ASC, unified_id ASC
+        LIMIT 1
+        FOR UPDATE SKIP LOCKED
+    """.strip()
+
+
+def build_delete_markdown_priority_queue_item_sql(
+    *,
+    table_name: str,
+) -> str:
+    return f"""
+        DELETE FROM {table_name}
+        WHERE unified_id = %s
+    """.strip()
+
+
 def build_try_acquire_upstream_start_slot_sql(
     *,
     table_name: str,
@@ -3682,6 +3750,7 @@ __all__ = [
     'build_list_api_keys_sql',
     'build_load_oai_task_sql',
     'build_mark_oai_completed_sql',
+    'build_markdown_priority_queue_storage_statements',
     'build_note_upstream_error_sql',
     'build_oai_progress_storage_statements',
     'build_policy_knowledge_cutoff_sql',
@@ -3689,6 +3758,8 @@ __all__ = [
     'build_policy_publish_date_as_date_sql',
     'build_pubmed_filter_sql',
     'build_record_oai_attempt_sql',
+    'build_next_markdown_priority_queue_item_sql',
+    'build_delete_markdown_priority_queue_item_sql',
     'build_resolve_policy_doc_id_sql',
     'build_revoke_api_key_sql',
     'build_upsert_arxiv_metadata_sql',
@@ -3704,6 +3775,7 @@ __all__ = [
     'build_update_document_vector_sql',
     'build_update_session_sql',
     'build_update_session_tokens_sql',
+    'build_upsert_markdown_priority_queue_sql',
     'build_upsert_pubmed_journal_sql',
     'build_reset_oai_progress_sql',
     'build_upsert_document_chunk_sql',

@@ -211,6 +211,8 @@ async def test_query_arxiv_string_topic_refines_to_list(monkeypatch):
 
 @pytest.mark.anyio
 async def test_query_arxiv_uses_enriched_search_rows(monkeypatch):
+    enqueue_calls = []
+
     async def fake_text_encode(_value, query=False):
         del query
         return [0.1, 0.2]
@@ -258,6 +260,11 @@ async def test_query_arxiv_uses_enriched_search_rows(monkeypatch):
     monkeypatch.setattr(arxiv, 'execute_query', fake_execute_query)
     monkeypatch.setattr(arxiv, 'get_arxiv_paper_info_by_id', fail_get_meta)
     monkeypatch.setattr(arxiv, 'upsert_cache_async', fake_upsert_cache)
+    monkeypatch.setattr(
+        arxiv,
+        'request_markdown_priority_for_documents_soon',
+        lambda documents: enqueue_calls.append(documents),
+    )
 
     result = await arxiv.query_arxiv(
         ['example'],
@@ -267,6 +274,7 @@ async def test_query_arxiv_uses_enriched_search_rows(monkeypatch):
 
     assert result[0]['id'] == 'arXiv:2501.00001'
     assert result[0]['organizations'] == ['Example Lab']
+    assert enqueue_calls == [result]
 
 
 @pytest.mark.anyio
@@ -459,6 +467,8 @@ async def test_query_pubmed_list_topic_skips_refine_and_splits_query_paths(
 
 @pytest.mark.anyio
 async def test_query_pubmed_uses_enriched_search_rows(monkeypatch):
+    enqueue_calls = []
+
     async def fake_text_encode(_value, query=False):
         del query
         return [0.1, 0.2]
@@ -511,6 +521,11 @@ async def test_query_pubmed_uses_enriched_search_rows(monkeypatch):
     monkeypatch.setattr(pubmed, 'execute_query', fake_execute_query)
     monkeypatch.setattr(pubmed, 'get_pubmed_article_info_by_id', fail_get_meta)
     monkeypatch.setattr(pubmed, 'upsert_cache_async', fake_upsert_cache)
+    monkeypatch.setattr(
+        pubmed,
+        'request_markdown_priority_for_documents_soon',
+        lambda documents: enqueue_calls.append(documents),
+    )
 
     result = await pubmed.query_pubmed(
         ['example'],
@@ -521,6 +536,7 @@ async def test_query_pubmed_uses_enriched_search_rows(monkeypatch):
     assert result[0]['id'] == 'PMCID:PMC123'
     assert result[0]['citation_count'] == 11
     assert result[0]['extended']['reference_count'] == 7
+    assert enqueue_calls == [result]
 
 
 @pytest.mark.anyio

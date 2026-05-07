@@ -6,6 +6,7 @@ from typing import List, Optional
 
 from lib.db import execute, init_db, table_name
 from lib.env import GlobalConfig, load_root_env
+from lib.markdown_queue import ensure_markdown_priority_queue_storage
 from lib.reranker import ensure_reranker_ready
 from lib.sql import build_reset_oai_progress_sql
 
@@ -99,6 +100,7 @@ def run(name: Optional[str]) -> None:
             primary_only=True,
             application_name=f'hamster@{os.getpid()}',
         )
+        await ensure_markdown_priority_queue_storage()
         dataset_names = select_datasets(name)
         logger.info(
             'Starting hamster scheduler for datasets: %s',

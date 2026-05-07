@@ -9,6 +9,10 @@ from typing import List, Optional
 from lib.embedding import text_encode
 from lib.db import execute_query
 from lib.document import chunk, normalize_standard_document_id
+from lib.markdown_queue import (
+    markdown_priority_item_from_identifier,
+    request_markdown_priority_soon,
+)
 from lib.reranker import get_rerank_input_limit, rerank
 from lib.retrieval import (
     generate_markdown_preview,
@@ -177,6 +181,7 @@ async def _get_source_meta_by_doi(
 
 async def _get_meta_by_doi(doi: str) -> dict | None:
     arxiv_record, pubmed_record = await _get_source_meta_by_doi(doi)
+    _request_meta_markdown_priority(arxiv_record, pubmed_record)
     preferred = arxiv_record or pubmed_record
     fallback = pubmed_record if arxiv_record else None
     return _merge_document_meta_by_priority(
@@ -184,6 +189,20 @@ async def _get_meta_by_doi(doi: str) -> dict | None:
         fallback,
         doi=doi,
     )
+
+
+def _request_meta_markdown_priority(*records: dict | None) -> None:
+    items = []
+    for record in records:
+        if not record:
+            continue
+        item = markdown_priority_item_from_identifier(
+            record.get('id'),
+            priority=0,
+        )
+        if item is not None:
+            items.append(item)
+    request_markdown_priority_soon(items)
 
 
 async def _get_markdown_by_doi(
@@ -738,6 +757,7 @@ async def get_meta_by_id(identifier: str) -> dict:
         raise ValueError(f'Unsupported identifier source: {source}')
     if record is None:
         raise LookupError('Record not found')
+    _request_meta_markdown_priority(record)
     return record
 
 

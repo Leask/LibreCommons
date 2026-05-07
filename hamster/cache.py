@@ -5,12 +5,17 @@ from typing import Any, Awaitable, Callable, Dict, List, Literal, Optional, Sequ
 from lib.arxiv import (
     get_arxiv_markdown_content,
 )
-from lib.db import execute, query
+from lib.db import execute, query, table_name
 from lib.document import cached_markdown
+from lib.markdown_queue import MARKDOWN_PRIORITY_QUEUE_TABLE
 from lib.pubmed import (
     get_pubmed_markdown_content,
 )
-from lib.db import table_name
+from lib.retrieval import parse_identifier
+from lib.sql import (
+    build_delete_markdown_priority_queue_item_sql,
+    build_next_markdown_priority_queue_item_sql,
+)
 from lib.upstream import UpstreamBusyError, upstream_request_priority
 
 
@@ -69,6 +74,33 @@ class MarkdownCacheWorker:
         self.dataset_name = config.name
 
     async def get_next_item(self) -> Optional[dict]:
+        queue_sql = build_next_markdown_priority_queue_item_sql(
+            table_name=MARKDOWN_PRIORITY_QUEUE_TABLE,
+        )
+        queue_rows = await self.query_fn(
+            queue_sql,
+            (self.config.name,),
+            access_mode='primary',
+        )
+        for queue_row in queue_rows:
+            queue_id = str(queue_row.get('unified_id') or '').strip()
+            try:
+                source, id_type, id_value = parse_identifier(queue_id)
+            except ValueError:
+                await self.delete_priority_item(queue_id)
+                continue
+            if source != self.config.name:
+                await self.delete_priority_item(queue_id)
+                continue
+            if source == 'pubmed' and id_type != 'pmcid':
+                await self.delete_priority_item(queue_id)
+                continue
+            return {
+                'id': id_value,
+                'document_id': self.document_id_for(id_value),
+                'queue_unified_id': queue_id,
+            }
+
         sql = (
             f'SELECT {self.config.pk_field} AS id '
             f'FROM {self.config.table_name} '
@@ -81,6 +113,14 @@ class MarkdownCacheWorker:
     def document_id_for(self, pk_val: Any) -> str:
         return self.config.id_template.format(id=pk_val)
 
+    async def delete_priority_item(self, unified_id: str) -> None:
+        await self.execute_fn(
+            build_delete_markdown_priority_queue_item_sql(
+                table_name=MARKDOWN_PRIORITY_QUEUE_TABLE,
+            ),
+            (unified_id,),
+        )
+
     async def touch_updated_at(self, pk_val: Any) -> None:
         await self.execute_fn(
             f'UPDATE {self.config.table_name} '
@@ -89,8 +129,13 @@ class MarkdownCacheWorker:
             (pk_val,),
         )
 
-    async def ensure_cached(self, pk_val: Any) -> CacheEnsureStatus:
-        document_id = self.document_id_for(pk_val)
+    async def ensure_cached(
+        self,
+        pk_val: Any,
+        *,
+        document_id: Optional[str] = None,
+    ) -> CacheEnsureStatus:
+        document_id = document_id or self.document_id_for(pk_val)
         cached = await self.cached_markdown_fn(document_id)
         if cached:
             return 'success'
@@ -122,11 +167,18 @@ class MarkdownCacheWorker:
 
         stats = {'processed': 1, 'success': 0, 'deferred': 0, 'errors': 0}
         pk_val = item['id']
+        document_id = item.get('document_id')
+        queue_unified_id = item.get('queue_unified_id')
         should_touch = True
+        should_delete_priority_item = False
 
         try:
-            status = await self.ensure_cached(pk_val)
+            status = await self.ensure_cached(
+                pk_val,
+                document_id=document_id,
+            )
             if status == 'success':
+                should_delete_priority_item = True
                 stats['success'] = 1
                 logger.info(
                     'Ensured markdown cache for %s:%s',
@@ -141,6 +193,8 @@ class MarkdownCacheWorker:
                     self.config.name,
                     pk_val,
                 )
+            else:
+                should_delete_priority_item = True
         except Exception as exc:
             logger.error(
                 'Error ensuring markdown cache for %s:%s: %s',
@@ -150,9 +204,12 @@ class MarkdownCacheWorker:
                 exc_info=True,
             )
             stats['errors'] = 1
+            should_delete_priority_item = True
         finally:
             if should_touch:
                 await self.touch_updated_at(pk_val)
+            if queue_unified_id and should_delete_priority_item:
+                await self.delete_priority_item(queue_unified_id)
 
         logger.info('Cycle finished (%s markdown): %s', self.config.name, stats)
         return {

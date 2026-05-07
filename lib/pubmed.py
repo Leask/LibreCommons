@@ -60,6 +60,7 @@ from lib.sql import (
     hybrid_bm25_component_sql,
     hybrid_vector_component_sql,
 )
+from lib.markdown_queue import request_markdown_priority_for_documents_soon
 from lib.upstream import (
     UpstreamBusyError,
     UpstreamGateSpec,
@@ -919,6 +920,7 @@ async def query_pubmed(
     else:
         cached_result = await query_cache_async(query_cache_key, pack_pubmed_meta)
         if cached_result:
+            request_markdown_priority_for_documents_soon(cached_result)
             return cached_result
     if isinstance(topic, str) and config.refine_query:
         print("> Refining query...")
@@ -1002,7 +1004,9 @@ async def query_pubmed(
         await upsert_cache_async(query_cache_key, final_results, debug=debug)
     else:
         final_results = []
-    return pack_resp_for_agent(final_results, pack_pubmed_meta)
+    packed_results = pack_resp_for_agent(final_results, pack_pubmed_meta)
+    request_markdown_priority_for_documents_soon(packed_results)
+    return packed_results
 
 
 # -----------------------------------------------------------------------------

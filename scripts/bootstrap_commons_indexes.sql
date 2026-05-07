@@ -215,6 +215,14 @@ ALTER TABLE ONLY commons.sys_locks
 
 
 --
+-- Name: sys_md_queue sys_md_queue_pkey; Type: CONSTRAINT; Schema: commons; Owner: -
+--
+
+ALTER TABLE ONLY commons.sys_md_queue
+    ADD CONSTRAINT sys_md_queue_pkey PRIMARY KEY (unified_id);
+
+
+--
 -- Name: sys_oai sys_oai_pkey; Type: CONSTRAINT; Schema: commons; Owner: -
 --
 
@@ -710,6 +718,13 @@ CREATE INDEX sys_chunks__vector__vchord_idx ON commons.sys_chunks USING vchordrq
     build_threads = 4
     spherical_centroids = false
 ', probes='128');
+
+
+--
+-- Name: sys_md_queue__dataset_priority_requested__idx; Type: INDEX; Schema: commons; Owner: -
+--
+
+CREATE INDEX sys_md_queue__dataset_priority_requested__idx ON commons.sys_md_queue USING btree (dataset, priority, requested_at);
 
 
 --

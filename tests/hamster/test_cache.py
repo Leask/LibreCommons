@@ -6,6 +6,11 @@ from lib.upstream import UpstreamBusyError, current_upstream_priority
 
 
 ARXIV_TABLE = table_name('data_arxiv')
+MD_QUEUE_TABLE = table_name('sys_md_queue')
+
+
+def _queue_sql(sql: str) -> bool:
+    return MD_QUEUE_TABLE in sql
 
 
 def test_markdown_cache_worker_skips_upstream_when_cache_exists():
@@ -14,8 +19,12 @@ def test_markdown_cache_worker_skips_upstream_when_cache_exists():
     ensure_calls = []
     cache_checks = []
 
-    async def fake_query(sql, params=None):
+    async def fake_query(sql, params=None, **kwargs):
         query_calls.append((sql, params))
+        if _queue_sql(sql):
+            assert kwargs == {'access_mode': 'primary'}
+            return []
+        assert kwargs == {}
         return [{'id': '2411.01830'}]
 
     async def fake_execute(sql, params):
@@ -51,12 +60,14 @@ def test_markdown_cache_worker_skips_upstream_when_cache_exists():
         'operations': [],
         'active': True,
     }
-    assert query_calls == [(
+    assert len(query_calls) == 2
+    assert query_calls[0][1] == ('arxiv',)
+    assert query_calls[1] == (
         f'SELECT id AS id FROM {ARXIV_TABLE} '
         f'ORDER BY updated_at ASC, id ASC '
         f'LIMIT 1',
         None,
-    )]
+    )
     assert cache_checks == ['arxiv:2411.01830']
     assert ensure_calls == []
     assert execute_calls == [(
@@ -72,7 +83,11 @@ def test_markdown_cache_worker_uses_upstream_when_cache_missing():
     ensure_calls = []
     cache_checks = []
 
-    async def fake_query(sql, params=None):
+    async def fake_query(sql, params=None, **kwargs):
+        if _queue_sql(sql):
+            assert kwargs == {'access_mode': 'primary'}
+            return []
+        assert kwargs == {}
         del sql, params
         return [{'id': '2411.01830'}]
 
@@ -125,7 +140,11 @@ def test_markdown_cache_worker_uses_upstream_when_cache_missing():
 def test_markdown_cache_worker_touches_updated_at_on_failure():
     execute_calls = []
 
-    async def fake_query(sql, params=None):
+    async def fake_query(sql, params=None, **kwargs):
+        if _queue_sql(sql):
+            assert kwargs == {'access_mode': 'primary'}
+            return []
+        assert kwargs == {}
         del sql, params
         return [{'id': '2411.01830'}]
 
@@ -173,7 +192,11 @@ def test_markdown_cache_worker_touches_updated_at_on_failure():
 def test_markdown_cache_worker_defers_when_upstream_busy():
     execute_calls = []
 
-    async def fake_query(sql, params=None):
+    async def fake_query(sql, params=None, **kwargs):
+        if _queue_sql(sql):
+            assert kwargs == {'access_mode': 'primary'}
+            return []
+        assert kwargs == {}
         del sql, params
         return [{'id': '2411.01830'}]
 
@@ -216,7 +239,11 @@ def test_markdown_cache_worker_defers_when_upstream_busy():
 def test_markdown_cache_worker_can_treat_missing_cache_as_noop():
     execute_calls = []
 
-    async def fake_query(sql, params=None):
+    async def fake_query(sql, params=None, **kwargs):
+        if _queue_sql(sql):
+            assert kwargs == {'access_mode': 'primary'}
+            return []
+        assert kwargs == {}
         del sql, params
         return [{'id': '10554290'}]
 
@@ -260,3 +287,119 @@ def test_markdown_cache_worker_can_treat_missing_cache_as_noop():
         f'WHERE pmcid = %s',
         ('10554290',),
     )]
+
+
+def test_markdown_cache_worker_prioritizes_queue_item():
+    execute_calls = []
+    ensure_calls = []
+    cache_checks = []
+
+    async def fake_query(sql, params=None, **kwargs):
+        if _queue_sql(sql):
+            assert params == ('arxiv',)
+            assert kwargs == {'access_mode': 'primary'}
+            return [{
+                'unified_id': 'arXiv:2411.01830',
+                'dataset': 'arxiv',
+                'priority': 0,
+            }]
+        assert kwargs == {}
+        del params
+        raise AssertionError('normal table should not be queried')
+
+    async def fake_execute(sql, params):
+        execute_calls.append((sql, params))
+        return []
+
+    async def fake_cached_markdown(standard_id):
+        cache_checks.append(standard_id)
+        return object()
+
+    async def fake_ensure_cache(document_id):
+        ensure_calls.append(document_id)
+        return 'https://example.invalid/index.md', None
+
+    worker = MarkdownCacheWorker(
+        MarkdownCacheConfig(
+            name='arxiv',
+            table_name=ARXIV_TABLE,
+            pk_field='id',
+            id_template='arxiv:{id}',
+            ensure_cache=fake_ensure_cache,
+        ),
+        query_fn=fake_query,
+        execute_fn=fake_execute,
+        cached_markdown_fn=fake_cached_markdown,
+    )
+
+    result = asyncio.run(worker.run_cycle())
+
+    assert result == {
+        'dataset': 'arxiv',
+        'stats': {'processed': 1, 'success': 1, 'deferred': 0, 'errors': 0},
+        'operations': [],
+        'active': True,
+    }
+    assert cache_checks == ['arxiv:2411.01830']
+    assert ensure_calls == []
+    assert execute_calls[0] == (
+        f'UPDATE {ARXIV_TABLE} '
+        f'SET updated_at = CURRENT_TIMESTAMP '
+        f'WHERE id = %s',
+        ('2411.01830',),
+    )
+    assert 'DELETE FROM' in execute_calls[1][0]
+    assert MD_QUEUE_TABLE in execute_calls[1][0]
+    assert execute_calls[1][1] == ('arXiv:2411.01830',)
+
+
+def test_markdown_cache_worker_keeps_queue_item_on_defer():
+    execute_calls = []
+
+    async def fake_query(sql, params=None, **kwargs):
+        if _queue_sql(sql):
+            assert params == ('pubmed',)
+            assert kwargs == {'access_mode': 'primary'}
+            return [{
+                'unified_id': 'PMCID:PMC10554290',
+                'dataset': 'pubmed',
+                'priority': 0,
+            }]
+        assert kwargs == {}
+        del params
+        raise AssertionError('normal table should not be queried')
+
+    async def fake_execute(sql, params):
+        execute_calls.append((sql, params))
+        return []
+
+    async def fake_cached_markdown(standard_id):
+        del standard_id
+        return None
+
+    async def fake_ensure_cache(document_id):
+        del document_id
+        raise UpstreamBusyError('busy')
+
+    worker = MarkdownCacheWorker(
+        MarkdownCacheConfig(
+            name='pubmed',
+            table_name=table_name('data_pubmed'),
+            pk_field='pmcid',
+            id_template='PMCID:PMC{id}',
+            ensure_cache=fake_ensure_cache,
+        ),
+        query_fn=fake_query,
+        execute_fn=fake_execute,
+        cached_markdown_fn=fake_cached_markdown,
+    )
+
+    result = asyncio.run(worker.run_cycle())
+
+    assert result == {
+        'dataset': 'pubmed',
+        'stats': {'processed': 1, 'success': 0, 'deferred': 1, 'errors': 0},
+        'operations': [],
+        'active': True,
+    }
+    assert execute_calls == []

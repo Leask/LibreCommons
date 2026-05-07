@@ -933,6 +933,21 @@ CREATE TABLE commons.sys_locks (
 
 
 --
+-- Name: sys_md_queue; Type: TABLE; Schema: commons; Owner: -
+--
+
+CREATE TABLE commons.sys_md_queue (
+    unified_id text NOT NULL,
+    dataset text NOT NULL,
+    requested_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    priority integer DEFAULT 0 NOT NULL,
+    CONSTRAINT sys_md_queue_dataset_nonempty CHECK ((btrim(dataset) <> ''::text)),
+    CONSTRAINT sys_md_queue_priority_nonnegative CHECK ((priority >= 0)),
+    CONSTRAINT sys_md_queue_unified_id_nonempty CHECK ((btrim(unified_id) <> ''::text))
+);
+
+
+--
 -- Name: sys_oai; Type: TABLE; Schema: commons; Owner: -
 --
 

@@ -10,6 +10,8 @@ def anyio_backend():
 
 @pytest.mark.anyio
 async def test_get_meta_by_doi_merges_arxiv_and_pubmed(monkeypatch):
+    enqueue_calls = []
+
     async def fake_arxiv(identifier):
         assert identifier == 'doi:10.48550/arXiv.2411.01830'
         return {
@@ -49,6 +51,11 @@ async def test_get_meta_by_doi_merges_arxiv_and_pubmed(monkeypatch):
 
     monkeypatch.setattr(tools, 'get_arxiv_paper_info_by_id', fake_arxiv)
     monkeypatch.setattr(tools, 'get_pubmed_article_info_by_id', fake_pubmed)
+    monkeypatch.setattr(
+        tools,
+        'request_markdown_priority_soon',
+        lambda items: enqueue_calls.append(list(items)),
+    )
 
     record = await tools.get_meta_by_id('doi:10.48550/arXiv.2411.01830')
 
@@ -64,10 +71,19 @@ async def test_get_meta_by_doi_merges_arxiv_and_pubmed(monkeypatch):
     assert record['extended']['pmid'] == '1'
     assert record['extended']['pubmed_id'] == 'PMCID:PMC123'
     assert record['extended']['arxiv_id'] == 'arXiv:2411.01830'
+    assert [
+        (item.unified_id, item.dataset, item.priority)
+        for item in enqueue_calls[0]
+    ] == [
+        ('arXiv:2411.01830', 'arxiv', 0),
+        ('PMCID:PMC123', 'pubmed', 0),
+    ]
 
 
 @pytest.mark.anyio
 async def test_get_meta_by_doi_falls_back_to_pubmed(monkeypatch):
+    enqueue_calls = []
+
     async def fake_arxiv(_identifier):
         return None
 
@@ -83,6 +99,11 @@ async def test_get_meta_by_doi_falls_back_to_pubmed(monkeypatch):
 
     monkeypatch.setattr(tools, 'get_arxiv_paper_info_by_id', fake_arxiv)
     monkeypatch.setattr(tools, 'get_pubmed_article_info_by_id', fake_pubmed)
+    monkeypatch.setattr(
+        tools,
+        'request_markdown_priority_soon',
+        lambda items: enqueue_calls.append(list(items)),
+    )
 
     record = await tools.get_meta_by_id('doi:10.1000/example')
 
@@ -90,6 +111,10 @@ async def test_get_meta_by_doi_falls_back_to_pubmed(monkeypatch):
     assert record['title'] == 'PubMed title'
     assert 'reference_count' not in record
     assert record['extended']['reference_count'] == 4
+    assert [
+        (item.unified_id, item.dataset, item.priority)
+        for item in enqueue_calls[0]
+    ] == [('PMCID:PMC123', 'pubmed', 0)]
 
 
 @pytest.mark.anyio

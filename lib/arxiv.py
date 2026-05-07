@@ -70,6 +70,7 @@ from lib.retrieval import (
     unaccent,
     upsert_cache_async,
 )
+from lib.markdown_queue import request_markdown_priority_for_documents_soon
 from lib.upstream import UpstreamBusyError
 from lib.db import SCHEMA, index_name, table_name
 from lib.sql import (
@@ -1303,6 +1304,7 @@ async def query_arxiv(
     else:
         cached_result = await query_cache_async(query_cache_key, pack_arxiv_meta)
         if cached_result:
+            request_markdown_priority_for_documents_soon(cached_result)
             return cached_result
 
     if isinstance(topic, str) and config.refine_query:
@@ -1397,7 +1399,9 @@ async def query_arxiv(
         await upsert_cache_async(query_cache_key, m_res_final, debug=debug)
     else:
         m_res_final = []
-    return pack_resp_for_agent(m_res_final, pack_arxiv_meta)
+    packed_results = pack_resp_for_agent(m_res_final, pack_arxiv_meta)
+    request_markdown_priority_for_documents_soon(packed_results)
+    return packed_results
 
 
 DATA_URL_RE = re.compile(
