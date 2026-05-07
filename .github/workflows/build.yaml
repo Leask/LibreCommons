@@ -1,42 +1,117 @@
 name: Build and Push ii-commons Images
 
 on:
-  workflow_dispatch: {}
+  push:
+    branches:
+      - main
+      - performance
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "Git ref to build (defaults to build ref)"
+        required: false
+        type: string
+      env_ref:
+        description: "Git ref whose deployment target should be used (defaults to build ref)"
+        required: false
+        type: string
 
 permissions:
   contents: read
+  id-token: write
 
 env:
-  REGION: us-central1
-  REGISTRY: us-central1-docker.pkg.dev
-  REPO_PATH: backend-alpha-97077/iirepo
-  IMAGE_TAG: ${{ github.sha }}
+  GCP_REGION: us-central1
+  GCP_REGISTRY: us-central1-docker.pkg.dev
+  GCP_REPO_PATH: backend-alpha-97077/iirepo
+  AWS_REGION: ${{ secrets.AWS_REGION || 'us-west-2' }}
+  AWS_ROLE_ARN: ${{ secrets.AWS_ROLE_ARN }}
 
 jobs:
   build-and-push:
     runs-on: ubuntu-latest
-
     strategy:
       fail-fast: false
       matrix:
         include:
+          - name: api
+            image: ii-commons-api
+            context: .
+            dockerfile: api/Dockerfile
+          - name: hamster
+            image: ii-commons-hamster
+            context: .
+            dockerfile: hamster/Dockerfile
           - name: frontend
             image: ii-commons-frontend
-            context: ./services/web
-            dockerfile: ./services/web/Dockerfile
-          - name: backend
-            image: ii-commons-api
-            context: ./services/api
-            dockerfile: ./services/api/Dockerfile
-          - name: feed
-            image: ii-commons-feed-worker
-            context: .
-            dockerfile: ./Dockerfile_feed
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+            context: ./web
+            dockerfile: ./web/Dockerfile
 
-      - name: Authenticate to Google Cloud (Service Account Key)
+    steps:
+      - name: Resolve refs
+        id: resolve-ref
+        env:
+          REF_INPUT: ${{ inputs.ref }}
+          ENV_REF_INPUT: ${{ inputs.env_ref }}
+          EVENT_NAME: ${{ github.event_name }}
+          DEFAULT_REF: ${{ github.ref }}
+        run: |
+          resolve_ref() {
+            local value="$1"
+            if [[ -z "$value" ]]; then
+              echo ""
+            elif [[ "$value" == refs/* ]]; then
+              echo "$value"
+            else
+              echo "refs/heads/$value"
+            fi
+          }
+
+          if [[ "$EVENT_NAME" == "workflow_dispatch" && -n "$REF_INPUT" ]]; then
+            target_ref="$(resolve_ref "$REF_INPUT")"
+          else
+            target_ref="$DEFAULT_REF"
+          fi
+
+          if [[ "$EVENT_NAME" == "workflow_dispatch" && -n "$ENV_REF_INPUT" ]]; then
+            target_env_ref="$(resolve_ref "$ENV_REF_INPUT")"
+          else
+            target_env_ref="$target_ref"
+          fi
+
+          echo "ref=$target_ref" >> "$GITHUB_OUTPUT"
+          echo "env_ref=$target_env_ref" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.resolve-ref.outputs.ref }}
+
+      - name: Show build configuration
+        run: |
+          echo "Source ref: ${{ steps.resolve-ref.outputs.ref }}"
+          echo "Deployment target ref: ${{ steps.resolve-ref.outputs.env_ref }}"
+          echo "Image: ${{ matrix.image }}"
+          echo "Context: ${{ matrix.context }}"
+          echo "Dockerfile: ${{ matrix.dockerfile }}"
+
+      - name: Determine build commit SHA
+        id: determine-sha
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Determine AWS publish target
+        id: aws-publish
+        run: |
+          case "${{ steps.resolve-ref.outputs.env_ref }}" in
+            refs/heads/main|refs/heads/performance)
+              echo "enabled=true" >> "$GITHUB_OUTPUT"
+              ;;
+            *)
+              echo "enabled=false" >> "$GITHUB_OUTPUT"
+              ;;
+          esac
+
+      - name: Authenticate to Google Cloud
         uses: google-github-actions/auth@v2
         with:
           credentials_json: ${{ secrets.GCP_SA_KEY }}
@@ -45,18 +120,159 @@ jobs:
         uses: google-github-actions/setup-gcloud@v2
 
       - name: Configure Docker for Artifact Registry
-        run: gcloud auth configure-docker $REGISTRY --quiet
+        run: gcloud auth configure-docker "$GCP_REGISTRY" --quiet
+
+      - name: Configure AWS credentials with OIDC
+        if: steps.aws-publish.outputs.enabled == 'true' && env.AWS_ROLE_ARN != ''
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-region: ${{ env.AWS_REGION }}
+          role-to-assume: ${{ env.AWS_ROLE_ARN }}
+
+      - name: Configure AWS credentials with access keys
+        if: steps.aws-publish.outputs.enabled == 'true' && env.AWS_ROLE_ARN == ''
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-region: ${{ env.AWS_REGION }}
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+
+      - name: Login to Amazon ECR
+        if: steps.aws-publish.outputs.enabled == 'true'
+        id: login-ecr
+        uses: aws-actions/amazon-ecr-login@v2
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
 
-      - name: Build & Push ${{ matrix.name }} image
+      - name: Prepare Docker tags
+        id: docker-tags
+        env:
+          IMAGE_SHA: ${{ steps.determine-sha.outputs.sha }}
+          GCP_IMAGE: ${{ env.GCP_REGISTRY }}/${{ env.GCP_REPO_PATH }}/${{ matrix.image }}:${{ steps.determine-sha.outputs.sha }}
+          AWS_ENABLED: ${{ steps.aws-publish.outputs.enabled }}
+          AWS_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+          AWS_REPOSITORY: ${{ matrix.image }}
+        run: |
+          {
+            echo "tags<<EOF"
+            echo "$GCP_IMAGE"
+            if [[ "$AWS_ENABLED" == "true" ]]; then
+              echo "$AWS_REGISTRY/$AWS_REPOSITORY:$IMAGE_SHA"
+            fi
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Build and push ${{ matrix.name }} image
         uses: docker/build-push-action@v6
         with:
           context: ${{ matrix.context }}
           file: ${{ matrix.dockerfile }}
           push: true
-          tags: |
-            ${{ env.REGISTRY }}/${{ env.REPO_PATH }}/${{ matrix.image }}:${{ env.IMAGE_TAG }}
-          cache-from: type=registry,ref=${{ env.REGISTRY }}/${{ env.REPO_PATH }}/${{ matrix.image }}:buildcache
-          cache-to: type=registry,ref=${{ env.REGISTRY }}/${{ env.REPO_PATH }}/${{ matrix.image }}:buildcache,mode=max
+          tags: ${{ steps.docker-tags.outputs.tags }}
+          cache-from: type=registry,ref=${{ env.GCP_REGISTRY }}/${{ env.GCP_REPO_PATH }}/${{ matrix.image }}:buildcache
+          cache-to: type=registry,ref=${{ env.GCP_REGISTRY }}/${{ env.GCP_REPO_PATH }}/${{ matrix.image }}:buildcache,mode=max
+
+  update-aws-dev:
+    needs: build-and-push
+    runs-on: ubuntu-latest
+    if: |
+      github.event_name == 'push' &&
+      (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/performance')
+    steps:
+      - name: Checkout ii-commons
+        uses: actions/checkout@v4
+
+      - name: Determine build commit SHA
+        id: determine-sha
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout ii-infras-mono
+        uses: actions/checkout@v4
+        with:
+          repository: Intelligent-Internet/ii-infras-mono
+          ref: main
+          token: ${{ secrets.II_INFRAS_MONO_TOKEN }}
+          path: ii-infras-mono
+
+      - name: Update ii-commons AWS dev image tags
+        env:
+          IMAGE_TAG: ${{ steps.determine-sha.outputs.sha }}
+          VALUES_FILE: ii-infras-mono/charts/ii-commons/envs/aws-dev.yaml
+        run: |
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+
+          path = Path(os.environ["VALUES_FILE"])
+          image_tag = os.environ["IMAGE_TAG"]
+          lines = path.read_text().splitlines(keepends=True)
+
+          updated_global = False
+          updated_frontend = False
+          in_services = False
+          in_demosite = False
+          in_image = False
+
+          for idx, line in enumerate(lines):
+            stripped = line.strip()
+            indent = len(line) - len(line.lstrip(" "))
+
+            if indent == 0 and stripped.startswith("imageTag:"):
+              newline = "\n" if line.endswith("\n") else ""
+              lines[idx] = f'imageTag: "{image_tag}"{newline}'
+              updated_global = True
+              continue
+
+            if indent == 0 and stripped == "services:":
+              in_services = True
+              in_demosite = False
+              in_image = False
+              continue
+
+            if in_services and indent == 2:
+              in_demosite = stripped == "demositeArxiv:"
+              in_image = False
+              continue
+
+            if in_demosite and indent == 4:
+              in_image = stripped == "image:"
+              continue
+
+            if in_demosite and in_image and indent == 6 and stripped.startswith("tag:"):
+              newline = "\n" if line.endswith("\n") else ""
+              lines[idx] = f'      tag: "{image_tag}"{newline}'
+              updated_frontend = True
+              continue
+
+          missing = []
+          if not updated_global:
+            missing.append("imageTag")
+          if not updated_frontend:
+            missing.append("services.demositeArxiv.image.tag")
+          if missing:
+            raise SystemExit(f"Missing expected values: {', '.join(missing)}")
+
+          path.write_text("".join(lines))
+          PY
+
+      - name: Create ii-infras-mono deployment PR
+        uses: peter-evans/create-pull-request@v6
+        with:
+          token: ${{ secrets.II_INFRAS_MONO_TOKEN }}
+          path: ii-infras-mono
+          base: main
+          branch: deploy/ii-commons-aws-${{ steps.determine-sha.outputs.sha }}
+          delete-branch: true
+          commit-message: Update ii-commons AWS dev image tags
+          title: Update ii-commons AWS dev image tags
+          body: |
+            Update `ii-commons` AWS dev images to the build from Intelligent-Internet/II-Commons-dev@${{ steps.determine-sha.outputs.sha }}.
+
+            Updated values:
+
+            ```text
+            charts/ii-commons/envs/aws-dev.yaml
+            imageTag: ${{ steps.determine-sha.outputs.sha }}
+            services.demositeArxiv.image.tag: ${{ steps.determine-sha.outputs.sha }}
+            ```
