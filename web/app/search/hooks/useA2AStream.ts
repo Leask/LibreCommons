@@ -134,7 +134,11 @@ export function useA2AStream(params: {
     })
     clearMidAnchor()
 
-    const updateAssistantContent = (incoming: string, isFinal: boolean) => {
+    const updateAssistantContent = (
+      incoming: string,
+      isFinal: boolean,
+      appendChunk = false,
+    ) => {
       if (!incoming) return
       let finalContent = ''
       runInAction(() => {
@@ -152,7 +156,13 @@ export function useA2AStream(params: {
         }
         const current = target.content
         let nextContent: string
-        if (isFinal || current === 'Processing...' || incoming.startsWith(current)) {
+        if (appendChunk && current !== 'Processing...') {
+          nextContent = current + incoming
+        } else if (
+          isFinal ||
+          current === 'Processing...' ||
+          incoming.startsWith(current)
+        ) {
           nextContent = incoming
         } else {
           nextContent = current + incoming
@@ -201,6 +211,18 @@ export function useA2AStream(params: {
       } else if (event.message) {
         textFromEvent = extractTextFromParts(event.message.parts)
         isFinal = true
+      } else if (event.artifactUpdate) {
+        const update = event.artifactUpdate
+        const artifact = update.artifact
+        if (artifact?.artifactId === 'answer' || artifact?.name === 'answer') {
+          textFromEvent = extractTextFromParts(artifact.parts)
+          updateAssistantContent(
+            textFromEvent || '',
+            Boolean(update.lastChunk),
+            Boolean(update.append),
+          )
+          return
+        }
       } else if (event.task) {
         const task = event.task as Record<string, unknown> | undefined
         const status = task?.status as Record<string, unknown> | undefined

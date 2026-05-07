@@ -69,6 +69,26 @@ export type A2AStatusUpdate = {
 }
 
 /**
+ * A2A 1.0 artifact payload used for streamed answer chunks and tool events.
+ */
+export type A2AArtifact = {
+  artifactId?: string
+  name?: string
+  parts?: A2APart[]
+}
+
+/**
+ * A2A 1.0 artifact update event (streaming).
+ */
+export type A2AArtifactUpdate = {
+  taskId?: string
+  contextId?: string
+  artifact?: A2AArtifact
+  append?: boolean
+  lastChunk?: boolean
+}
+
+/**
  * A2A 1.0 streaming event wrapper.
  * The server yields one of statusUpdate, message, task, or artifactUpdate.
  */
@@ -76,7 +96,7 @@ export type A2AStreamEvent = {
   statusUpdate?: A2AStatusUpdate
   message?: A2AMessage
   task?: unknown
-  artifactUpdate?: unknown
+  artifactUpdate?: A2AArtifactUpdate
 }
 
 /**

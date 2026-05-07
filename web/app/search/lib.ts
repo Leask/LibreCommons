@@ -224,6 +224,10 @@ const providerAuthHeaderBuilders: Record<string, (token: string) => Record<strin
   openai: token => ({ OPENAI_API_KEY: token }),
 }
 
+function documentReferenceLink(id: string): string {
+  return `[${id}](/documents/${encodeURIComponent(id)})`
+}
+
 /**
  * Converts bare document reference identifiers found in markdown text into
  * clickable markdown links. Supported formats (matching the backend unified ID spec):
@@ -256,58 +260,58 @@ export function enrichDocumentReferences(content: string): string {
     /`arXiv:\d{4}\.\d{4,5}(?:v\d+)?`/gi,
     (m) => {
       const id = m.slice(1, -1)
-      return `[${id}](/documents/${id})`
+      return documentReferenceLink(id)
     },
   )
   protectedContent = protectedContent.replace(
     /`PMCID:PMC\d+`/gi,
     (m) => {
       const id = m.slice(1, -1)
-      return `[${id}](/documents/${id})`
+      return documentReferenceLink(id)
     },
   )
   protectedContent = protectedContent.replace(
     /`PMID:\d+`/gi,
     (m) => {
       const id = m.slice(1, -1)
-      return `[${id}](/documents/${id})`
+      return documentReferenceLink(id)
     },
   )
   protectedContent = protectedContent.replace(
     /`DOI:[^\s`]+`/gi,
     (m) => {
       const id = m.slice(1, -1)
-      return `[${id}](/documents/${id})`
+      return documentReferenceLink(id)
     },
   )
   protectedContent = protectedContent.replace(
     /`Policy:[A-Z]{2}-[A-Z]{2}:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}`/gi,
     (m) => {
       const id = m.slice(1, -1)
-      return `[${id}](/documents/${id})`
+      return documentReferenceLink(id)
     },
   )
 
   // 3. Replace bare references in plain text
   protectedContent = protectedContent.replace(
     /\barXiv:\d{4}\.\d{4,5}(?:v\d+)?\b/gi,
-    (m) => `[${m}](/documents/${m})`,
+    (m) => documentReferenceLink(m),
   )
   protectedContent = protectedContent.replace(
     /\bPMCID:PMC\d+\b/gi,
-    (m) => `[${m}](/documents/${m})`,
+    (m) => documentReferenceLink(m),
   )
   protectedContent = protectedContent.replace(
     /\bPMID:\d+\b/gi,
-    (m) => `[${m}](/documents/${m})`,
+    (m) => documentReferenceLink(m),
   )
   protectedContent = protectedContent.replace(
     /\bDOI:[^\s,)\]]+\b/gi,
-    (m) => `[${m}](/documents/${m})`,
+    (m) => documentReferenceLink(m),
   )
   protectedContent = protectedContent.replace(
     /\bPolicy:[A-Z]{2}-[A-Z]{2}:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi,
-    (m) => `[${m}](/documents/${m})`,
+    (m) => documentReferenceLink(m),
   )
 
   // 4. Restore protected links
