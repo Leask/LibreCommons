@@ -167,7 +167,11 @@ export function useA2AStream(params: {
 
     const applyParsedStreamingPayload = (parsed: unknown) => {
       if (!parsed || !isRecord(parsed)) return
-      const event = parsed as A2AStreamEvent
+      // 后端 SSE 数据包在 JSON-RPC 2.0 响应的 result 字段内
+      const rpcResult = (parsed as { result?: unknown }).result
+      const event = isRecord(rpcResult)
+        ? (rpcResult as A2AStreamEvent)
+        : (parsed as A2AStreamEvent)
 
       let textFromEvent: string | null = null
       let isFinal = false
