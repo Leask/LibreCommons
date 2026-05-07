@@ -33,6 +33,9 @@ TEI_MAX_RETRY_ATTEMPTS = max(
     int(os.getenv('TEI_MAX_RETRY_ATTEMPTS', '2')),
 )
 QUERY_PREFIX = 'query: '
+_tei_client: Optional[httpx.AsyncClient] = None
+_tei_client_loop: Optional[asyncio.AbstractEventLoop] = None
+_tei_client_lock = asyncio.Lock()
 
 
 def print(*parts, sep=' ', end='', flush=False):  # type: ignore[override]
@@ -114,6 +117,62 @@ def trim_tokens(
     return text
 
 
+def _tei_timeout() -> httpx.Timeout:
+    return httpx.Timeout(
+        connect=TEI_CONNECT_TIMEOUT_SECONDS,
+        read=TEI_READ_TIMEOUT_SECONDS,
+        write=TEI_WRITE_TIMEOUT_SECONDS,
+        pool=TEI_POOL_TIMEOUT_SECONDS,
+    )
+
+
+def _tei_limits() -> httpx.Limits:
+    return httpx.Limits(
+        max_connections=int(os.getenv('TEI_MAX_CONNECTIONS', '32')),
+        max_keepalive_connections=int(
+            os.getenv('TEI_MAX_KEEPALIVE_CONNECTIONS', '16')
+        ),
+    )
+
+
+async def get_tei_client() -> httpx.AsyncClient:
+    global _tei_client, _tei_client_loop
+
+    loop = asyncio.get_running_loop()
+    if (
+        _tei_client is not None
+        and not _tei_client.is_closed
+        and _tei_client_loop is loop
+    ):
+        return _tei_client
+
+    async with _tei_client_lock:
+        if (
+            _tei_client is not None
+            and not _tei_client.is_closed
+            and _tei_client_loop is loop
+        ):
+            return _tei_client
+        if _tei_client is not None and not _tei_client.is_closed:
+            await _tei_client.aclose()
+        _tei_client = httpx.AsyncClient(
+            timeout=_tei_timeout(),
+            limits=_tei_limits(),
+            headers={'Content-Type': 'application/json'},
+        )
+        _tei_client_loop = loop
+        return _tei_client
+
+
+async def close_tei_client() -> None:
+    global _tei_client, _tei_client_loop
+
+    if _tei_client is not None and not _tei_client.is_closed:
+        await _tei_client.aclose()
+    _tei_client = None
+    _tei_client_loop = None
+
+
 async def text_encode(
     input: Union[str, list],
     query: bool = False,
@@ -135,21 +194,14 @@ async def text_encode(
             text = QUERY_PREFIX + text
         processed_inputs.append(trim_tokens(text, limit=TEI_TOKEN_LIMIT))
 
-    timeout = httpx.Timeout(
-        connect=TEI_CONNECT_TIMEOUT_SECONDS,
-        read=TEI_READ_TIMEOUT_SECONDS,
-        write=TEI_WRITE_TIMEOUT_SECONDS,
-        pool=TEI_POOL_TIMEOUT_SECONDS,
-    )
     response = None
     for attempt in range(1, TEI_MAX_RETRY_ATTEMPTS + 1):
         try:
-            async with httpx.AsyncClient(timeout=timeout) as client:
-                response = await client.post(
-                    f'{TEI_API}/embed',
-                    json={'inputs': processed_inputs},
-                    headers={'Content-Type': 'application/json'},
-                )
+            client = await get_tei_client()
+            response = await client.post(
+                f'{TEI_API}/embed',
+                json={'inputs': processed_inputs},
+            )
             break
         except (
             httpx.TimeoutException,
@@ -181,7 +233,9 @@ __all__ = [
     'DEFAULT_EMBEDDING_MODEL',
     'TEI_API',
     'TEI_TOKEN_LIMIT',
+    'close_tei_client',
     'count_tokens',
+    'get_tei_client',
     'text_encode',
     'trim_tokens',
     'truncate_normalization',

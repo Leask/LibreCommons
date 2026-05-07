@@ -1786,14 +1786,20 @@ def build_hybrid_search_arxiv_sql(
                 %s::int4 AS bm25_candidate_k,
                 %s::int4 AS final_k
         ),
+        query_vector AS (
+            SELECT quantize_to_rabitq8(%s::vector) AS qv
+        ),
         vector_candidates AS (
             SELECT
                 arxiv.id,
-                (arxiv.{vector_column} <-> quantize_to_rabitq8(%s::vector))::real
+                (
+                    arxiv.{vector_column}
+                    <-> (SELECT qv FROM query_vector)
+                )::real
                     AS vector_distance
             FROM {table_name} AS arxiv
             WHERE arxiv.{vector_column} IS NOT NULL
-            ORDER BY arxiv.{vector_column} <-> quantize_to_rabitq8(%s::vector)
+            ORDER BY arxiv.{vector_column} <-> (SELECT qv FROM query_vector)
             LIMIT {vector_limit}
         ),
         bm25_candidates AS (
@@ -1891,7 +1897,6 @@ def build_hybrid_search_arxiv_sql(
             bm25_candidate_k,
             limit,
             vector,
-            vector,
             *filter_values,
         )
         return sql, values
@@ -1986,14 +1991,20 @@ def build_hybrid_search_arxiv_sql(
                 %s::int4 AS vector_candidate_k,
                 %s::int4 AS final_k
         ),
+        query_vector AS (
+            SELECT quantize_to_rabitq8(%s::vector) AS qv
+        ),
         vector_candidates AS (
             SELECT
                 arxiv.id,
-                (arxiv.{vector_column} <-> quantize_to_rabitq8(%s::vector))::real
+                (
+                    arxiv.{vector_column}
+                    <-> (SELECT qv FROM query_vector)
+                )::real
                     AS vector_distance
             FROM {table_name} AS arxiv
             WHERE arxiv.{vector_column} IS NOT NULL
-            ORDER BY arxiv.{vector_column} <-> quantize_to_rabitq8(%s::vector)
+            ORDER BY arxiv.{vector_column} <-> (SELECT qv FROM query_vector)
             LIMIT {vector_limit}
         ),
         filtered_docs AS (
@@ -2032,7 +2043,6 @@ def build_hybrid_search_arxiv_sql(
         values = (
             vector_candidate_k,
             limit,
-            vector,
             vector,
             *filter_values,
         )
@@ -2081,6 +2091,119 @@ def build_fetch_arxiv_paper_info_sql(
         WHERE {where_clause}
         """
     return sql, values
+
+
+def build_enriched_arxiv_search_sql(
+    *,
+    hybrid_sql: str,
+    hybrid_values: Sequence[Any],
+    table_name: str,
+    organization_table_name: str,
+) -> tuple[str, tuple[Any, ...]]:
+    sql = f"""WITH hybrid AS (
+        {hybrid_sql}
+    ),
+    hybrid_ranked AS (
+        SELECT hybrid.*, ROW_NUMBER() OVER () AS search_ordinal
+        FROM hybrid
+    ),
+    enriched_base AS (
+        SELECT
+            arxiv.id,
+            arxiv.submitter,
+            arxiv.authors,
+            arxiv.title,
+            arxiv.comments,
+            arxiv.journal_ref,
+            arxiv.doi,
+            arxiv.report_no,
+            arxiv.version,
+            arxiv.license,
+            arxiv.abstract,
+            arxiv.categories,
+            arxiv.citation_count,
+            COALESCE(arxiv.publish_date, 0) AS publish_date,
+            COALESCE(arxiv.introduction, '') AS introduction,
+            arxiv.orgs_ror,
+            arxiv.orgs_nk,
+            hybrid.vector_distance,
+            hybrid.bm25_score,
+            hybrid.vector_sim,
+            hybrid.bm25_norm,
+            hybrid.fusion_score,
+            hybrid.search_ordinal
+        FROM hybrid_ranked AS hybrid
+        JOIN {table_name} AS arxiv ON arxiv.id = hybrid.id
+    ),
+    org_refs AS (
+        SELECT matched.id, matched.name, MIN(matched.position) AS first_position
+        FROM (
+            SELECT
+                base.id,
+                org.name,
+                refs.ordinality::integer AS position
+            FROM enriched_base AS base
+            CROSS JOIN LATERAL unnest(
+                COALESCE(base.orgs_ror, ARRAY[]::text[])
+            ) WITH ORDINALITY AS refs(ror_id, ordinality)
+            JOIN {organization_table_name} AS org
+                ON org.ror_id = refs.ror_id
+            WHERE COALESCE(org.name, '') <> ''
+
+            UNION ALL
+
+            SELECT
+                base.id,
+                org.name,
+                (1000000 + refs.ordinality)::integer AS position
+            FROM enriched_base AS base
+            CROSS JOIN LATERAL unnest(
+                COALESCE(base.orgs_nk, ARRAY[]::text[])
+            ) WITH ORDINALITY AS refs(nk_id, ordinality)
+            JOIN {organization_table_name} AS org
+                ON org.nk_id = refs.nk_id
+            WHERE COALESCE(org.name, '') <> ''
+        ) AS matched
+        GROUP BY matched.id, matched.name
+    ),
+    orgs AS (
+        SELECT
+            org_refs.id,
+            array_agg(
+                org_refs.name
+                ORDER BY org_refs.first_position
+            ) AS organizations
+        FROM org_refs
+        GROUP BY org_refs.id
+    )
+    SELECT
+        base.id,
+        base.submitter,
+        base.authors,
+        base.title,
+        base.comments,
+        base.journal_ref,
+        base.doi,
+        base.report_no,
+        base.version,
+        base.license,
+        base.abstract,
+        base.categories,
+        base.citation_count,
+        base.publish_date,
+        base.introduction,
+        base.orgs_ror,
+        base.orgs_nk,
+        COALESCE(orgs.organizations, ARRAY[]::text[]) AS organizations,
+        base.vector_distance,
+        base.bm25_score,
+        base.vector_sim,
+        base.bm25_norm,
+        base.fusion_score
+    FROM enriched_base AS base
+    LEFT JOIN orgs ON orgs.id = base.id
+    ORDER BY base.search_ordinal"""
+    return sql, tuple(hybrid_values)
 
 
 def build_pubmed_filter_sql(
@@ -2233,6 +2356,62 @@ def build_fetch_pubmed_article_info_sql(
     return sql, (normalized_ids,)
 
 
+def build_enriched_pubmed_search_sql(
+    *,
+    hybrid_sql: str,
+    hybrid_values: Sequence[Any],
+    table_name: str,
+    publish_date_year_sql: str,
+    publish_date_month_sql: Callable[[str], str],
+    publish_date_day_sql: Callable[[str], str],
+    publish_date_start_sql: Callable[[str], str],
+    publish_date_end_sql: Callable[[str], str],
+) -> tuple[str, tuple[Any, ...]]:
+    publish_date = 'a.publish_date'
+    sql = f"""WITH hybrid AS (
+        {hybrid_sql}
+    ),
+    hybrid_ranked AS (
+        SELECT hybrid.*, ROW_NUMBER() OVER () AS search_ordinal
+        FROM hybrid
+    )
+    SELECT
+        a.pmcid AS id,
+        a.pmid,
+        a.pmcid,
+        a.doi,
+        a.article_uuid::text AS hash,
+        a.title,
+        COALESCE(a.abstract, '') AS abstract,
+        COALESCE(a.introduction, '') AS introduction,
+        COALESCE(a.categories, ARRAY[]::text[]) AS categories,
+        a.publish_date,
+        {publish_date_year_sql(publish_date)} AS pub_date_year,
+        (a.publish_date / 100)::integer AS pub_date_year_month,
+        a.publish_date AS pub_date_yyyymmdd,
+        {publish_date_start_sql(publish_date)} AS pub_date_first_day,
+        {publish_date_end_sql(publish_date)} AS pub_date_last_day,
+        NULL::text AS pub_date_source,
+        {publish_date_month_sql(publish_date)} AS pub_date_month,
+        {publish_date_day_sql(publish_date)} AS pub_date_day,
+        COALESCE(a.reference_count, 0) AS reference_count,
+        COALESCE(a.citation_count, 0) AS citation_count,
+        COALESCE(a.citation_score, 0) AS citation_score,
+        COALESCE(a.impact_score, 0) AS impact_score,
+        COALESCE(a.impact_meta, '{{}}'::jsonb) AS impact_meta,
+        COALESCE(a.journal_title::text, '') AS journal,
+        COALESCE(a.authors, ARRAY[]::text[]) AS authors,
+        hybrid.vector_distance,
+        hybrid.bm25_score,
+        hybrid.vector_sim,
+        hybrid.bm25_norm,
+        hybrid.fusion_score
+    FROM hybrid_ranked AS hybrid
+    JOIN {table_name} AS a ON a.pmcid = hybrid.id
+    ORDER BY hybrid.search_ordinal"""
+    return sql, tuple(hybrid_values)
+
+
 def build_hybrid_search_pubmed_sql(
     *,
     table_name: str,
@@ -2293,14 +2472,20 @@ def build_hybrid_search_pubmed_sql(
                 %s::int4 AS bm25_candidate_k,
                 %s::int4 AS final_k
         ),
+        query_vector AS (
+            SELECT quantize_to_rabitq8(%s::vector) AS qv
+        ),
         vector_candidates AS (
             SELECT
                 art.pmcid AS id,
-                (art.{vector_column} <-> quantize_to_rabitq8(%s::vector))::real
+                (
+                    art.{vector_column}
+                    <-> (SELECT qv FROM query_vector)
+                )::real
                     AS vector_distance
             FROM {table_name} AS art
             WHERE art.{vector_column} IS NOT NULL
-            ORDER BY art.{vector_column} <-> quantize_to_rabitq8(%s::vector)
+            ORDER BY art.{vector_column} <-> (SELECT qv FROM query_vector)
             LIMIT {vector_limit}
         ),
         bm25_candidates AS (
@@ -2403,7 +2588,6 @@ def build_hybrid_search_pubmed_sql(
             bm25_candidate_k,
             limit,
             vector,
-            vector,
             *filter_values,
         )
         return sql, values
@@ -2501,14 +2685,20 @@ def build_hybrid_search_pubmed_sql(
                 %s::int4 AS vector_candidate_k,
                 %s::int4 AS final_k
         ),
+        query_vector AS (
+            SELECT quantize_to_rabitq8(%s::vector) AS qv
+        ),
         vector_candidates AS (
             SELECT
                 art.pmcid AS id,
-                (art.{vector_column} <-> quantize_to_rabitq8(%s::vector))::real
+                (
+                    art.{vector_column}
+                    <-> (SELECT qv FROM query_vector)
+                )::real
                     AS vector_distance
             FROM {table_name} AS art
             WHERE art.{vector_column} IS NOT NULL
-            ORDER BY art.{vector_column} <-> quantize_to_rabitq8(%s::vector)
+            ORDER BY art.{vector_column} <-> (SELECT qv FROM query_vector)
             LIMIT {vector_limit}
         ),
         filtered_docs AS (
@@ -2550,7 +2740,6 @@ def build_hybrid_search_pubmed_sql(
         values = (
             vector_candidate_k,
             limit,
-            vector,
             vector,
             *filter_values,
         )
@@ -2677,6 +2866,9 @@ def build_hybrid_search_policy_sql(
                 %s::int4 AS bm25_candidate_k,
                 %s::int4 AS final_k
         ),
+        query_vector AS (
+            SELECT quantize_to_rabitq8(%s::vector) AS qv
+        ),
         vector_chunk_candidates AS (
             SELECT
                 c.id AS chunk_id,
@@ -2685,9 +2877,10 @@ def build_hybrid_search_policy_sql(
                 c.content,
                 COALESCE(c.content_chars, length(c.content)) AS content_chars,
                 c.ordinal,
-                (c.vector <-> quantize_to_rabitq8(%s::vector))::real AS vector_distance
+                (c.vector <-> (SELECT qv FROM query_vector))::real
+                    AS vector_distance
             FROM {chunk_table} AS c
-            ORDER BY c.vector <-> quantize_to_rabitq8(%s::vector) ASC
+            ORDER BY c.vector <-> (SELECT qv FROM query_vector) ASC
             LIMIT {vector_chunk_limit}
         ),
         vector_chunk_ranked AS (
@@ -2881,7 +3074,6 @@ def build_hybrid_search_policy_sql(
             bm25_candidate_k,
             limit,
             vector,
-            vector,
         )
         return sql, values
 
@@ -3011,6 +3203,9 @@ def build_hybrid_search_policy_sql(
                 %s::int4 AS vector_chunk_candidate_k,
                 %s::int4 AS final_k
         ),
+        query_vector AS (
+            SELECT quantize_to_rabitq8(%s::vector) AS qv
+        ),
         vector_chunk_candidates AS (
             SELECT
                 c.id AS chunk_id,
@@ -3019,9 +3214,10 @@ def build_hybrid_search_policy_sql(
                 c.content,
                 COALESCE(c.content_chars, length(c.content)) AS content_chars,
                 c.ordinal,
-                (c.vector <-> quantize_to_rabitq8(%s::vector))::real AS vector_distance
+                (c.vector <-> (SELECT qv FROM query_vector))::real
+                    AS vector_distance
             FROM {chunk_table} AS c
-            ORDER BY c.vector <-> quantize_to_rabitq8(%s::vector) ASC
+            ORDER BY c.vector <-> (SELECT qv FROM query_vector) ASC
             LIMIT {vector_chunk_limit}
         ),
         vector_chunk_ranked AS (
@@ -3129,7 +3325,6 @@ def build_hybrid_search_policy_sql(
             vector_chunk_candidate_k,
             limit,
             vector,
-            vector,
         )
         return sql, values
 
@@ -3235,16 +3430,19 @@ def template_hybrid_chunks_in_document(
 
     if has_vector:
         ctes.extend([
+            ', query_vector AS (',
+            '    SELECT quantize_to_rabitq8(%s::vector) AS qv',
+            ')',
             ', vector_candidates AS (',
             '    SELECT',
             f'        c.{candidate_id_column} AS candidate_id,',
             f'        c.{order_column} AS order_key,',
-            '        (c.vector <-> quantize_to_rabitq8(%s::vector))::real',
+            '        (c.vector <-> (SELECT qv FROM query_vector))::real',
             '            AS vector_distance',
             f'    FROM {table_name} AS c',
             f'    WHERE {document_filter_sql.format(alias="c")}',
             '    ORDER BY',
-            '        c.vector <-> quantize_to_rabitq8(%s::vector) ASC,',
+            '        c.vector <-> (SELECT qv FROM query_vector) ASC,',
             f'        c.{order_column} ASC',
             f'    LIMIT {vector_k}',
             ')',
@@ -3252,7 +3450,6 @@ def template_hybrid_chunks_in_document(
         values.extend([
             query_vector,
             document_id_value,
-            query_vector,
         ])
 
     if has_bm25:
@@ -3475,6 +3672,8 @@ __all__ = [
     'build_get_session_sql',
     'build_get_upstream_next_allowed_at_sql',
     'build_get_usage_plan_sql',
+    'build_enriched_arxiv_search_sql',
+    'build_enriched_pubmed_search_sql',
     'build_hybrid_search_arxiv_sql',
     'build_hybrid_search_policy_sql',
     'build_hybrid_search_pubmed_sql',
