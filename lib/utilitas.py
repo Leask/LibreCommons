@@ -561,6 +561,7 @@ async def fetch_async(
     *,
     rate_limit_key: Optional[str] = None,
     rate_limit_seconds: Optional[float] = None,
+    rate_limit_priority: Optional[str] = None,
 ) -> httpx.Response:
     if not url:
         raise ValueError('URL is required.')
@@ -585,6 +586,7 @@ async def fetch_async(
                 0.5 if rate_limit_seconds is None else rate_limit_seconds,
             ),
             do_fetch,
+            priority=rate_limit_priority,
         )
 
     return await do_fetch()

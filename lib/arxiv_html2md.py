@@ -17,6 +17,7 @@ from bs4 import BeautifulSoup, NavigableString
 from markdownify import markdownify as html_to_markdown
 
 from lib.retrieval import parse_identifier
+from lib.upstream import FOREGROUND_PRIORITY
 from lib.utilitas import fetch_async
 
 
@@ -5195,6 +5196,7 @@ async def download_arxiv_html(
                 timeout=timeout,
                 rate_limit_key='arxiv_html',
                 rate_limit_seconds=0.5,
+                rate_limit_priority=FOREGROUND_PRIORITY,
             )
             content_type = response.headers.get('Content-Type', '').lower()
             if 'text/html' not in content_type:

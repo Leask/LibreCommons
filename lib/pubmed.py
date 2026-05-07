@@ -60,7 +60,11 @@ from lib.sql import (
     hybrid_bm25_component_sql,
     hybrid_vector_component_sql,
 )
-from lib.upstream import UpstreamGateSpec, run_upstream_operation
+from lib.upstream import (
+    UpstreamBusyError,
+    UpstreamGateSpec,
+    run_upstream_operation,
+)
 # table names
 PUBMED_ARTICLE_TABLE = table_name('data_pubmed')
 PUBMED_CITATION_TABLE = table_name('data_pubmed_citation')
@@ -1124,6 +1128,8 @@ async def fetch_pmc_xml(pmcid: str) -> Optional[str]:
             if "<article" in content or "<pmc-articleset>" in content:
                 await upsert_cache_async(query_cache_key, content)
                 return content
+        except UpstreamBusyError:
+            raise
         except Exception as e:
             print(f"Error fetching XML for {pmcid}: {e}")
             return None
