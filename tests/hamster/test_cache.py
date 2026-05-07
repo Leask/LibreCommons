@@ -47,7 +47,7 @@ def test_markdown_cache_worker_skips_upstream_when_cache_exists():
 
     assert result == {
         'dataset': 'arxiv',
-        'stats': {'processed': 1, 'success': 1, 'errors': 0},
+        'stats': {'processed': 1, 'success': 1, 'deferred': 0, 'errors': 0},
         'operations': [],
         'active': True,
     }
@@ -108,7 +108,7 @@ def test_markdown_cache_worker_uses_upstream_when_cache_missing():
 
     assert result == {
         'dataset': 'arxiv',
-        'stats': {'processed': 1, 'success': 1, 'errors': 0},
+        'stats': {'processed': 1, 'success': 1, 'deferred': 0, 'errors': 0},
         'operations': [],
         'active': True,
     }
@@ -158,7 +158,7 @@ def test_markdown_cache_worker_touches_updated_at_on_failure():
 
     assert result == {
         'dataset': 'arxiv',
-        'stats': {'processed': 1, 'success': 0, 'errors': 1},
+        'stats': {'processed': 1, 'success': 0, 'deferred': 0, 'errors': 1},
         'operations': [],
         'active': True,
     }
@@ -206,16 +206,11 @@ def test_markdown_cache_worker_defers_when_upstream_busy():
 
     assert result == {
         'dataset': 'arxiv',
-        'stats': {'processed': 1, 'success': 0, 'errors': 0},
+        'stats': {'processed': 1, 'success': 0, 'deferred': 1, 'errors': 0},
         'operations': [],
         'active': True,
     }
-    assert execute_calls == [(
-        f'UPDATE {ARXIV_TABLE} '
-        f'SET updated_at = CURRENT_TIMESTAMP '
-        f'WHERE id = %s',
-        ('2411.01830',),
-    )]
+    assert execute_calls == []
 
 
 def test_markdown_cache_worker_can_treat_missing_cache_as_noop():
@@ -255,7 +250,7 @@ def test_markdown_cache_worker_can_treat_missing_cache_as_noop():
 
     assert result == {
         'dataset': 'pubmed',
-        'stats': {'processed': 1, 'success': 0, 'errors': 0},
+        'stats': {'processed': 1, 'success': 0, 'deferred': 0, 'errors': 0},
         'operations': [],
         'active': True,
     }

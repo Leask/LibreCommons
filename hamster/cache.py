@@ -1,6 +1,6 @@
 import logging
 from dataclasses import dataclass
-from typing import Any, Awaitable, Callable, Dict, List, Optional, Sequence
+from typing import Any, Awaitable, Callable, Dict, List, Literal, Optional, Sequence
 
 from lib.arxiv import (
     get_arxiv_markdown_content,
@@ -15,6 +15,7 @@ from lib.upstream import UpstreamBusyError, upstream_request_priority
 
 
 logger = logging.getLogger(__name__)
+CacheEnsureStatus = Literal['success', 'deferred', 'missing']
 
 
 @dataclass(frozen=True)
@@ -88,17 +89,17 @@ class MarkdownCacheWorker:
             (pk_val,),
         )
 
-    async def ensure_cached(self, pk_val: Any) -> bool:
+    async def ensure_cached(self, pk_val: Any) -> CacheEnsureStatus:
         document_id = self.document_id_for(pk_val)
         cached = await self.cached_markdown_fn(document_id)
         if cached:
-            return True
+            return 'success'
 
         try:
             with upstream_request_priority('background'):
                 await self.config.ensure_cache(document_id)
         except UpstreamBusyError:
-            return False
+            return 'deferred'
 
         cached = await self.cached_markdown_fn(document_id)
         if not cached:
@@ -108,30 +109,33 @@ class MarkdownCacheWorker:
                     self.config.name,
                     pk_val,
                 )
-                return False
+                return 'missing'
             raise RuntimeError(
                 f'{self.config.name}:{pk_val} did not populate markdown cache'
             )
-        return True
+        return 'success'
 
     async def run_cycle(self) -> Optional[Dict[str, Any]]:
         item = await self.get_next_item()
         if not item:
             return None
 
-        stats = {'processed': 1, 'success': 0, 'errors': 0}
+        stats = {'processed': 1, 'success': 0, 'deferred': 0, 'errors': 0}
         pk_val = item['id']
+        should_touch = True
 
         try:
-            ensured = await self.ensure_cached(pk_val)
-            if ensured:
+            status = await self.ensure_cached(pk_val)
+            if status == 'success':
                 stats['success'] = 1
                 logger.info(
                     'Ensured markdown cache for %s:%s',
                     self.config.name,
                     pk_val,
                 )
-            else:
+            elif status == 'deferred':
+                stats['deferred'] = 1
+                should_touch = False
                 logger.debug(
                     'Deferred markdown cache for %s:%s due to upstream gate',
                     self.config.name,
@@ -147,7 +151,8 @@ class MarkdownCacheWorker:
             )
             stats['errors'] = 1
         finally:
-            await self.touch_updated_at(pk_val)
+            if should_touch:
+                await self.touch_updated_at(pk_val)
 
         logger.info('Cycle finished (%s markdown): %s', self.config.name, stats)
         return {
