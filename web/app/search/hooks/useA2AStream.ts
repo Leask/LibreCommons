@@ -20,6 +20,20 @@ const TERMINAL_TASK_STATES = [
   'TASK_STATE_REJECTED',
 ]
 
+/**
+ * 判断是否为 Agent 内部状态消息（不应展示给用户）。
+ * 例如推理状态、工具调用日志等。
+ */
+function isInternalAgentText(text: string): boolean {
+  const trimmed = text.trim()
+  return (
+    trimmed === 'Reasoning about the request.' ||
+    trimmed === 'Finished reasoning.' ||
+    /^Running .* via .*$/.test(trimmed) ||
+    /^Finished .* via .*$/.test(trimmed)
+  )
+}
+
 function extractTextFromParts(candidate: unknown): string | null {
   const parts = toA2AParts(candidate)
   if (!parts) return null
@@ -197,6 +211,9 @@ export function useA2AStream(params: {
       }
 
       if (textFromEvent) {
+        if (isInternalAgentText(textFromEvent)) {
+          return
+        }
         updateAssistantContent(textFromEvent, isFinal)
       }
     }
