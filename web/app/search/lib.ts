@@ -233,6 +233,8 @@ const providerAuthHeaderBuilders: Record<string, (token: string) => Record<strin
  *   PMID:xxxxxxxx
  *   DOI:xx.xxxx/xxxxx
  *   Policy:US-CA:xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx
+ *   Policy:US-TX:xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx
+ *   Policy:US-WA:xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx
  *
  * References wrapped in backticks are also converted (backticks removed).
  * Already-linked references (inside `[...](...)`) are left untouched.
@@ -279,7 +281,7 @@ export function enrichDocumentReferences(content: string): string {
     },
   )
   protectedContent = protectedContent.replace(
-    /`Policy:US-CA:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}`/gi,
+    /`Policy:[A-Z]{2}-[A-Z]{2}:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}`/gi,
     (m) => {
       const id = m.slice(1, -1)
       return `[${id}](/documents/${id})`
@@ -304,7 +306,7 @@ export function enrichDocumentReferences(content: string): string {
     (m) => `[${m}](/documents/${m})`,
   )
   protectedContent = protectedContent.replace(
-    /\bPolicy:US-CA:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi,
+    /\bPolicy:[A-Z]{2}-[A-Z]{2}:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi,
     (m) => `[${m}](/documents/${m})`,
   )
 
