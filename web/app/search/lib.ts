@@ -238,72 +238,81 @@ const providerAuthHeaderBuilders: Record<string, (token: string) => Record<strin
  * Already-linked references (inside `[...](...)`) are left untouched.
  */
 export function enrichDocumentReferences(content: string): string {
-  let result = content
+  // 1. Protect existing markdown links [text](url) with placeholders
+  const placeholders: { token: string; original: string }[] = []
+  let protectedContent = content.replace(
+    /\[([^\]]*)\]\(([^)]*)\)/g,
+    (match) => {
+      const token = `\x00LINK${placeholders.length}\x00`
+      placeholders.push({ token, original: match })
+      return token
+    },
+  )
 
-  // arXiv (inline code + plain text)
-  result = result.replace(
+  // 2. Replace backtick-wrapped references (remove backticks and convert to links)
+  protectedContent = protectedContent.replace(
     /`arXiv:\d{4}\.\d{4,5}(?:v\d+)?`/gi,
     (m) => {
       const id = m.slice(1, -1)
       return `[${id}](/documents/${id})`
     },
   )
-  result = result.replace(
-    /(?<![\w/\[\(])(arXiv:\d{4}\.\d{4,5}(?:v\d+)?)(?![\w/\]\)])/gi,
-    (m) => `[${m}](/documents/${m})`,
-  )
-
-  // PMCID
-  result = result.replace(
+  protectedContent = protectedContent.replace(
     /`PMCID:PMC\d+`/gi,
     (m) => {
       const id = m.slice(1, -1)
       return `[${id}](/documents/${id})`
     },
   )
-  result = result.replace(
-    /(?<![\w/\[\(])(PMCID:PMC\d+)(?![\w/\]\)])/gi,
-    (m) => `[${m}](/documents/${m})`,
-  )
-
-  // PMID
-  result = result.replace(
+  protectedContent = protectedContent.replace(
     /`PMID:\d+`/gi,
     (m) => {
       const id = m.slice(1, -1)
       return `[${id}](/documents/${id})`
     },
   )
-  result = result.replace(
-    /(?<![\w/\[\(])(PMID:\d+)(?![\w/\]\)])/gi,
-    (m) => `[${m}](/documents/${m})`,
-  )
-
-  // DOI — stop at whitespace or ')' so we don't break surrounding markdown
-  result = result.replace(
+  protectedContent = protectedContent.replace(
     /`DOI:[^\s`]+`/gi,
     (m) => {
       const id = m.slice(1, -1)
       return `[${id}](/documents/${id})`
     },
   )
-  result = result.replace(
-    /(?<![\w/\[\(])(DOI:[^\s\)]+)(?![\w/\]\)])/gi,
-    (m) => `[${m}](/documents/${m})`,
-  )
-
-  // Policy (California)
-  result = result.replace(
+  protectedContent = protectedContent.replace(
     /`Policy:US-CA:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}`/gi,
     (m) => {
       const id = m.slice(1, -1)
       return `[${id}](/documents/${id})`
     },
   )
-  result = result.replace(
-    /(?<![\w/\[\(])(Policy:US-CA:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?![\w/\]\)])/gi,
+
+  // 3. Replace bare references in plain text
+  protectedContent = protectedContent.replace(
+    /\barXiv:\d{4}\.\d{4,5}(?:v\d+)?\b/gi,
     (m) => `[${m}](/documents/${m})`,
   )
+  protectedContent = protectedContent.replace(
+    /\bPMCID:PMC\d+\b/gi,
+    (m) => `[${m}](/documents/${m})`,
+  )
+  protectedContent = protectedContent.replace(
+    /\bPMID:\d+\b/gi,
+    (m) => `[${m}](/documents/${m})`,
+  )
+  protectedContent = protectedContent.replace(
+    /\bDOI:[^\s,)\]]+\b/gi,
+    (m) => `[${m}](/documents/${m})`,
+  )
+  protectedContent = protectedContent.replace(
+    /\bPolicy:US-CA:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi,
+    (m) => `[${m}](/documents/${m})`,
+  )
+
+  // 4. Restore protected links
+  let result = protectedContent
+  for (const { token, original } of placeholders) {
+    result = result.replace(token, original)
+  }
 
   return result
 }
