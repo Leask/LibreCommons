@@ -10,7 +10,7 @@ import rehypeRaw from 'rehype-raw'
 import { ScrollableThumbnails } from '@/components/ui/scrollable-thumbnails'
 import { FileText, MessageSquarePlus, type LucideIcon } from 'lucide-react'
 import type { ChatMessage, AgentKind } from '../types'
-import { extractMarkdownText, setMidHashInUrl } from '../lib'
+import { extractMarkdownText, enrichDocumentReferences, setMidHashInUrl } from '../lib'
 import { api } from '@/lib/api'
 import { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider } from '@/components/ui/tooltip'
 
@@ -160,25 +160,7 @@ const AssistantMarkdown = memo(
     content: string
     onAppendToInput?: (text: string) => void
   }) {
-    const renderParagraph = useCallback((raw: string, props: ComponentPropsWithoutRef<'p'>) => {
-      const cleaned = raw
-        .replace(/Change topic to:[^\n\r]*/gi, '')
-        .replace(/^\s*-\s*Article ID:[^\n\r]*$/gim, '')
-        .trim()
-      const idMatch = cleaned.match(/(^|[\n\r])\s*-?\s*ID:\s*([^\s:]+:[^\s:]+:[^\s]+)/i)
-      const identifier = idMatch ? idMatch[2] : null
-      if (identifier && /^arxiv:hash:[a-f0-9-]{32,64}$/i.test(identifier)) {
-        const hash = identifier.split(':')[2]
-        return (
-          <div>
-            <ScrollableThumbnails hash={ hash } paperTitle='Paper Preview' maxThumbnails={ 8 } />
-          </div>
-        )
-      }
-
-      if (!cleaned) return null
-      return <p { ...props }>{ cleaned }</p>
-    }, [])
+    const processedContent = enrichDocumentReferences(content)
 
     return (
       <ReactMarkdown
@@ -231,12 +213,27 @@ const AssistantMarkdown = memo(
           ),
           p: ({ children, ...props }) => {
             const raw = extractMarkdownText(children)
-            return renderParagraph(raw, props)
+            const cleaned = raw
+              .replace(/Change topic to:[^\n\r]*/gi, '')
+              .replace(/^\s*-\s*Article ID:[^\n\r]*$/gim, '')
+              .trim()
+            const idMatch = cleaned.match(/(^|[\n\r])\s*-?\s*ID:\s*([^\s:]+:[^\s:]+:[^\s]+)/i)
+            const identifier = idMatch ? idMatch[2] : null
+            if (identifier && /^arxiv:hash:[a-f0-9-]{32,64}$/i.test(identifier)) {
+              const hash = identifier.split(':')[2]
+              return (
+                <div>
+                  <ScrollableThumbnails hash={ hash } paperTitle='Paper Preview' maxThumbnails={ 8 } />
+                </div>
+              )
+            }
+            if (!cleaned) return null
+            return <p { ...props }>{ children }</p>
           },
           li: (props) => <ListItemRenderer { ...props } />,
         } }
       >
-        { content }
+        { processedContent }
       </ReactMarkdown>
     )
   },
@@ -256,7 +253,7 @@ const UserMarkdown = memo(
         remarkPlugins={remarkPluginsConst}
         rehypePlugins={rehypePluginsConst}
       >
-        { content }
+        { enrichDocumentReferences(content) }
       </ReactMarkdown>
     )
   },

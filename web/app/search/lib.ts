@@ -225,6 +225,90 @@ const providerAuthHeaderBuilders: Record<string, (token: string) => Record<strin
 }
 
 /**
+ * Converts bare document reference identifiers found in markdown text into
+ * clickable markdown links. Supported formats (matching the backend unified ID spec):
+ *
+ *   arXiv:xxxx.xxxxx
+ *   PMCID:PMCxxxxxxxxx
+ *   PMID:xxxxxxxx
+ *   DOI:xx.xxxx/xxxxx
+ *   Policy:US-CA:xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx
+ *
+ * References wrapped in backticks are also converted (backticks removed).
+ * Already-linked references (inside `[...](...)`) are left untouched.
+ */
+export function enrichDocumentReferences(content: string): string {
+  let result = content
+
+  // arXiv (inline code + plain text)
+  result = result.replace(
+    /`arXiv:\d{4}\.\d{4,5}(?:v\d+)?`/gi,
+    (m) => {
+      const id = m.slice(1, -1)
+      return `[${id}](/documents/${id})`
+    },
+  )
+  result = result.replace(
+    /(?<![\w/\[\(])(arXiv:\d{4}\.\d{4,5}(?:v\d+)?)(?![\w/\]\)])/gi,
+    (m) => `[${m}](/documents/${m})`,
+  )
+
+  // PMCID
+  result = result.replace(
+    /`PMCID:PMC\d+`/gi,
+    (m) => {
+      const id = m.slice(1, -1)
+      return `[${id}](/documents/${id})`
+    },
+  )
+  result = result.replace(
+    /(?<![\w/\[\(])(PMCID:PMC\d+)(?![\w/\]\)])/gi,
+    (m) => `[${m}](/documents/${m})`,
+  )
+
+  // PMID
+  result = result.replace(
+    /`PMID:\d+`/gi,
+    (m) => {
+      const id = m.slice(1, -1)
+      return `[${id}](/documents/${id})`
+    },
+  )
+  result = result.replace(
+    /(?<![\w/\[\(])(PMID:\d+)(?![\w/\]\)])/gi,
+    (m) => `[${m}](/documents/${m})`,
+  )
+
+  // DOI — stop at whitespace or ')' so we don't break surrounding markdown
+  result = result.replace(
+    /`DOI:[^\s`]+`/gi,
+    (m) => {
+      const id = m.slice(1, -1)
+      return `[${id}](/documents/${id})`
+    },
+  )
+  result = result.replace(
+    /(?<![\w/\[\(])(DOI:[^\s\)]+)(?![\w/\]\)])/gi,
+    (m) => `[${m}](/documents/${m})`,
+  )
+
+  // Policy (California)
+  result = result.replace(
+    /`Policy:US-CA:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}`/gi,
+    (m) => {
+      const id = m.slice(1, -1)
+      return `[${id}](/documents/${id})`
+    },
+  )
+  result = result.replace(
+    /(?<![\w/\[\(])(Policy:US-CA:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?![\w/\]\)])/gi,
+    (m) => `[${m}](/documents/${m})`,
+  )
+
+  return result
+}
+
+/**
  * Builds HTTP headers required to authenticate against the selected LLM provider.
  * Returns an empty object if `provider` or `token` is missing.
  */
