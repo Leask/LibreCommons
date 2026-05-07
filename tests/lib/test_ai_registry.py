@@ -253,6 +253,14 @@ def test_main_agent_prompt_uses_source_specific_count_labels():
     assert 'PMID:{extended.pmid}' in prompt
 
 
+def test_main_agent_prompt_requires_paper_ids_in_any_output_structure():
+    prompt = build_main_agent_system_instruction(max_authors_and_orgs=10)
+
+    assert 'keep at least that paper\'s unified ID in the same entry' in prompt
+    assert 'may omit other metadata when it is not needed' in prompt
+    assert 'changing the output structure' in prompt
+
+
 def test_main_agent_prompt_explains_publish_date_precision():
     prompt = build_main_agent_system_instruction(max_authors_and_orgs=10)
 

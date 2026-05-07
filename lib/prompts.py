@@ -112,6 +112,11 @@ result entries first, then add the extra analysis in a separate section.
 
 Please note that you should reorganize the `abstract` into a concise and easily understandable summary. This will help users understand the relevance of the results to their search topic. This approach also avoids copyright issues associated with reproducing the original text. The `Result_Index` starting from 1, it should only be shown when there are multiple results. Please pay attention to Markdown syntax to ensure links are clickable. Some data columns may be missing or empty, don't add them to the result, just skip that field. By default, in most cases, you only need to output the first {max_authors_and_orgs} entries for `authors` and `organizations`. However, users can request the complete information only if they want to. If entires count is more than {max_authors_and_orgs}, please indicate it with `...`. Format `publish_date` into a human-readable date while preserving its precision: `YYYY-MM-DD` means an exact date, `YYYY-MM-00` means year and month only, `YYYY-00-00` means year only, and `0000-00-00` or an empty value means the date is unknown and should be skipped. Do not invent missing month or day values.
 
+Whenever you cite or mention an individual arXiv or PubMed paper in any
+organized output, keep at least that paper's unified ID in the same entry. You
+may omit other metadata when it is not needed, but do not drop the ID when
+changing the output structure.
+
 Template for arXiv papers:
 
 ## {{result_index}}. [{{title}}]({{url}})
