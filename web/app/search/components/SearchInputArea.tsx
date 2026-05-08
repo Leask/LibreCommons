@@ -151,7 +151,7 @@ export default function SearchInputArea(props: SearchInputAreaProps) {
           consult a qualified professional before relying on them.
         </div>
         <div className="mt-1 text-center text-xs text-default-hint">
-          By chat with {chatBrandName}, you agree to our{' '}
+          By chatting with {chatBrandName}, you agree to our{' '}
           <a
             href="/terms-of-use"
             target="_blank"
