@@ -11,7 +11,7 @@ from uuid import uuid4
 from psycopg.rows import dict_row
 from psycopg.conninfo import make_conninfo
 from psycopg.types.json import Jsonb
-from psycopg_pool import AsyncConnectionPool
+from psycopg_pool import AsyncConnectionPool, PoolTimeout
 
 from lib import logger
 from lib.env import GlobalConfig, load_root_env
@@ -26,6 +26,20 @@ def _env_flag(*names: str, default: str = 'false') -> bool:
         if value is not None:
             return value.lower() == 'true'
     return default.lower() == 'true'
+
+
+def _env_int(name: str, default: int) -> int:
+    value = os.getenv(name)
+    if value is None or not value.strip():
+        return default
+    return int(value)
+
+
+def _env_float(name: str, default: float) -> float:
+    value = os.getenv(name)
+    if value is None or not value.strip():
+        return default
+    return float(value)
 
 
 DEBUG = _env_flag('DEBUG')
@@ -214,8 +228,25 @@ async def _ensure_pools() -> None:
                 'missing.'
             )
 
-        min_size = max(1, int(_pool_runtime_config.get('min_size', 1)))
-        max_size = max(min_size, int(_pool_runtime_config.get('max_size', 16)))
+        min_size = max(
+            1,
+            int(
+                _pool_runtime_config.get(
+                    'min_size',
+                    _env_int('POSTGRES_POOL_MIN_SIZE', 1),
+                )
+            ),
+        )
+        max_size = max(
+            min_size,
+            int(
+                _pool_runtime_config.get(
+                    'max_size',
+                    _env_int('POSTGRES_POOL_MAX_SIZE', 32),
+                )
+            ),
+        )
+        pool_timeout = max(1.0, _env_float('POSTGRES_POOL_TIMEOUT', 30.0))
         primary_only = bool(_pool_runtime_config.get('primary_only', False))
         application_name = _pool_runtime_config.get(
             'application_name',
@@ -239,6 +270,7 @@ async def _ensure_pools() -> None:
                 kwargs={'autocommit': True},
                 min_size=min_size,
                 max_size=max_size,
+                timeout=pool_timeout,
                 open=False,
             )
             await pool.open()
@@ -460,18 +492,32 @@ async def execute_query(sql, values=None, *, access_mode: str = 'auto'):
     )
     role = 'primary' if pool is _primary_pool else 'read'
     node_label = _pool_labels.get(id(pool), 'unknown')
-    async with pool.connection() as conn:
-        async with conn.cursor(row_factory=dict_row) as cur:
-            return await query_db(
-                cur,
-                sql,
-                values,
-                query_meta={
-                    'requested_access': access_mode,
-                    'role': role,
-                    'node_label': node_label,
-                },
-            )
+    try:
+        async with pool.connection() as conn:
+            async with conn.cursor(row_factory=dict_row) as cur:
+                return await query_db(
+                    cur,
+                    sql,
+                    values,
+                    query_meta={
+                        'requested_access': access_mode,
+                        'role': role,
+                        'node_label': node_label,
+                    },
+                )
+    except PoolTimeout:
+        stats = getattr(pool, 'get_stats', lambda: {})()
+        sql_preview = ' '.join(str(sql or '').split())[:220]
+        logger.error(
+            'PostgreSQL pool timeout role=%s node=%s requested_access=%s '
+            'stats=%s sql=%s',
+            role,
+            node_label,
+            access_mode,
+            stats,
+            sql_preview,
+        )
+        raise
 
 
 async def ensure_extensions() -> None:

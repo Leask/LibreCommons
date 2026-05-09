@@ -54,6 +54,13 @@ def test_request_markdown_priority_soon_is_best_effort(monkeypatch):
 
     monkeypatch.setattr(
         markdown_queue,
+        'MARKDOWN_PRIORITY_FLUSH_DELAY_SECONDS',
+        0,
+    )
+    monkeypatch.setattr(markdown_queue, '_pending_items', {})
+    monkeypatch.setattr(markdown_queue, '_pending_flush_task', None)
+    monkeypatch.setattr(
+        markdown_queue,
         'enqueue_markdown_priority',
         fake_enqueue,
     )
@@ -64,11 +71,51 @@ def test_request_markdown_priority_soon_is_best_effort(monkeypatch):
             MarkdownPriorityItem('arXiv:2501.09398', 'arxiv', 1),
         ])
         await asyncio.sleep(0)
+        await asyncio.sleep(0)
 
     asyncio.run(run())
 
     assert calls == [[
         MarkdownPriorityItem('arXiv:2501.09398', 'arxiv', 1),
+    ]]
+
+
+def test_request_markdown_priority_soon_batches_bursts(monkeypatch):
+    calls = []
+
+    async def fake_enqueue(items):
+        calls.append(list(items))
+
+    monkeypatch.setattr(
+        markdown_queue,
+        'MARKDOWN_PRIORITY_FLUSH_DELAY_SECONDS',
+        0,
+    )
+    monkeypatch.setattr(markdown_queue, '_pending_items', {})
+    monkeypatch.setattr(markdown_queue, '_pending_flush_task', None)
+    monkeypatch.setattr(
+        markdown_queue,
+        'enqueue_markdown_priority',
+        fake_enqueue,
+    )
+
+    async def run():
+        request_markdown_priority_soon([
+            MarkdownPriorityItem('arXiv:2501.09398', 'arxiv', 3),
+        ])
+        request_markdown_priority_soon([
+            MarkdownPriorityItem('PMCID:PMC10554290', 'pubmed', 2),
+            MarkdownPriorityItem('arXiv:2501.09398', 'arxiv', 1),
+        ])
+        await asyncio.sleep(0)
+        await asyncio.sleep(0)
+        await asyncio.sleep(0)
+
+    asyncio.run(run())
+
+    assert calls == [[
+        MarkdownPriorityItem('arXiv:2501.09398', 'arxiv', 1),
+        MarkdownPriorityItem('PMCID:PMC10554290', 'pubmed', 2),
     ]]
 
 

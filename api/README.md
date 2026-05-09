@@ -141,6 +141,18 @@ For the full schema summary, see
   agent surface rather than a structured RPC surface.
 - arXiv and PubMed document analysis may trigger on-the-fly markdown and chunk
   preparation.
+- PubMed XML markdown cache misses are concurrency-limited by
+  `PUBMED_XML_FETCH_CONCURRENCY` (default `4`) so a page of uncached PMCID
+  cards cannot exhaust the API database pool while each request checks rate
+  gates and query-cache state.
+- Markdown priority hints from search/meta responses are coalesced and written
+  in batches. Tune `MARKDOWN_PRIORITY_FLUSH_DELAY_SECONDS` and
+  `MARKDOWN_PRIORITY_BATCH_SIZE` only if the default background behavior
+  becomes too slow for cache preparation.
+- API PostgreSQL pools default to `POSTGRES_POOL_MIN_SIZE=1`,
+  `POSTGRES_POOL_MAX_SIZE=32`, and `POSTGRES_POOL_TIMEOUT=30`. The database
+  stores BM25 generations in shared preload memory, so this pool size does not
+  duplicate resident BM25 payloads per connection.
 - policy documents use precomputed chunks and do not expose chunk IDs as a
   public contract.
 - The live agent path uses the OpenAI Responses API and can call both local

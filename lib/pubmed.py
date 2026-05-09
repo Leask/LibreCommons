@@ -3,6 +3,7 @@ import calendar
 import hashlib
 import json
 import logging
+import os
 import re
 import httpx
 import xml.etree.ElementTree as ET
@@ -1023,10 +1024,28 @@ EUROPE_PMC_RATE_LIMIT_KEY = 'europe_pmc'
 EUROPE_PMC_MIN_INTERVAL_SECONDS = 0.5
 NCBI_EUTILS_RATE_LIMIT_KEY = 'ncbi_eutils'
 NCBI_EUTILS_MIN_INTERVAL_SECONDS = 0.34
+PUBMED_XML_FETCH_CONCURRENCY = max(
+    1,
+    int(os.getenv('PUBMED_XML_FETCH_CONCURRENCY', '4')),
+)
+_PUBMED_XML_FETCH_SEMAPHORE = asyncio.Semaphore(
+    PUBMED_XML_FETCH_CONCURRENCY
+)
+_PUBMED_XML_LOCK_GUARD = asyncio.Lock()
+_PUBMED_XML_LOCKS: dict[str, asyncio.Lock] = {}
 
 # User-agent and email for NCBI compliance (should be configured via env vars ideally, setting defaults here)
 TOOL_NAME = "ii-commons-agent"
 EMAIL = "agent@ii.inc"  # Replace with actual email if available in env
+
+
+async def _get_pubmed_xml_lock(pmcid: str) -> asyncio.Lock:
+    async with _PUBMED_XML_LOCK_GUARD:
+        lock = _PUBMED_XML_LOCKS.get(pmcid)
+        if lock is None:
+            lock = asyncio.Lock()
+            _PUBMED_XML_LOCKS[pmcid] = lock
+        return lock
 
 
 async def fetch_id_conversion(ids: str) -> Optional[dict]:
@@ -1115,28 +1134,39 @@ async def fetch_pmc_xml(pmcid: str) -> Optional[str]:
     if cached_result:
         return cached_result
 
-    url = f"{EUROPE_PMC_BASE_URL}/{pmcid}/fullTextXML"
+    doc_lock = await _get_pubmed_xml_lock(pmcid)
+    async with doc_lock:
+        cached_result = await query_cache_async(query_cache_key)
+        if cached_result:
+            return cached_result
 
-    async with httpx.AsyncClient(follow_redirects=True) as client:
-        try:
-            response = await run_upstream_operation(
-                UpstreamGateSpec(
-                    EUROPE_PMC_RATE_LIMIT_KEY,
-                    EUROPE_PMC_MIN_INTERVAL_SECONDS,
-                ),
-                lambda: client.get(url, timeout=30.0),
-            )
-            response.raise_for_status()
-            content = response.text
-            # Basic check if it's valid XML
-            if "<article" in content or "<pmc-articleset>" in content:
-                await upsert_cache_async(query_cache_key, content)
-                return content
-        except UpstreamBusyError:
-            raise
-        except Exception as e:
-            print(f"Error fetching XML for {pmcid}: {e}")
-            return None
+        # Cache misses can trigger one Europe PMC request plus several small
+        # DB operations for rate gates and query-cache writes. Keep miss
+        # concurrency bounded so a grid of document cards cannot exhaust the
+        # API process database pool while foreground meta requests are queued.
+        async with _PUBMED_XML_FETCH_SEMAPHORE:
+            url = f"{EUROPE_PMC_BASE_URL}/{pmcid}/fullTextXML"
+
+            async with httpx.AsyncClient(follow_redirects=True) as client:
+                try:
+                    response = await run_upstream_operation(
+                        UpstreamGateSpec(
+                            EUROPE_PMC_RATE_LIMIT_KEY,
+                            EUROPE_PMC_MIN_INTERVAL_SECONDS,
+                        ),
+                        lambda: client.get(url, timeout=30.0),
+                    )
+                    response.raise_for_status()
+                    content = response.text
+                    # Basic check if it's valid XML
+                    if "<article" in content or "<pmc-articleset>" in content:
+                        await upsert_cache_async(query_cache_key, content)
+                        return content
+                except UpstreamBusyError:
+                    raise
+                except Exception as e:
+                    print(f"Error fetching XML for {pmcid}: {e}")
+                    return None
     return None
 
 
