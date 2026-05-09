@@ -383,7 +383,7 @@ CREATE INDEX data_arxiv__vector__vchord_idx ON commons.data_arxiv USING vchordrq
     lists = [8000]
     build_threads = 4
     spherical_centroids = false
-', probes='512') WHERE (vector IS NOT NULL);
+', probes='256') WHERE (vector IS NOT NULL);
 
 
 --
@@ -607,7 +607,7 @@ CREATE INDEX data_pubmed__vector__vchord_idx ON commons.data_pubmed USING vchord
     lists = [15000]
     build_threads = 4
     spherical_centroids = false
-', probes='512') WHERE (vector IS NOT NULL);
+', probes='256') WHERE (vector IS NOT NULL);
 
 
 --
