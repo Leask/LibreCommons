@@ -225,7 +225,8 @@ const providerAuthHeaderBuilders: Record<string, (token: string) => Record<strin
 }
 
 function documentReferenceLink(id: string): string {
-  return `[${id}](/documents/${encodeURIComponent(id)})`
+  const encoded = encodeURIComponent(id).replace(/%3A/gi, ':')
+  return `[${id}](/documents/${encoded})`
 }
 
 /**
@@ -244,10 +245,13 @@ function documentReferenceLink(id: string): string {
  * Already-linked references (inside `[...](...)`) are left untouched.
  */
 export function enrichDocumentReferences(content: string): string {
-  // 1. Protect existing markdown links [text](url) with placeholders
+  // 1. Protect existing markdown links [text](url) with placeholders.
+  // The regex supports nested square brackets in link text and balanced
+  // parentheses in the URL, so GPT-generated links like
+  // [arXiv:2303.07909 [cs.CV]](/documents/arXiv:2303.07909) are preserved.
   const placeholders: { token: string; original: string }[] = []
   let protectedContent = content.replace(
-    /\[([^\]]*)\]\(([^)]*)\)/g,
+    /\[((?:[^\[\]]|\[(?:[^\[\]]|\[[^\]]*\])*\])*)\]\(([^)]*(?:\([^)]*\)[^()]*)*)\)/g,
     (match) => {
       const token = `\x00LINK${placeholders.length}\x00`
       placeholders.push({ token, original: match })
@@ -319,6 +323,15 @@ export function enrichDocumentReferences(content: string): string {
   for (const { token, original } of placeholders) {
     result = result.replace(token, original)
   }
+
+  // 5. Flatten accidentally nested markdown links.
+  // If GPT already output [id](url) and the bare-reference replacer
+  // wrapped it again, we end up with [[id](url)](url2). Collapse
+  // back to the inner link.
+  result = result.replace(
+    /\[(\[[^\]]+\]\([^)]+\))\]\(([^)]+)\)/g,
+    '$1',
+  )
 
   return result
 }
