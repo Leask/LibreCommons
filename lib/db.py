@@ -42,6 +42,13 @@ def _env_float(name: str, default: float) -> float:
     return float(value)
 
 
+def _env_list(name: str, default: Sequence[str]) -> list[str]:
+    value = os.getenv(name)
+    if value is None or not value.strip():
+        return list(default)
+    return [item.strip() for item in value.split(',') if item.strip()]
+
+
 DEBUG = _env_flag('DEBUG')
 ENABLE_DB_REPLAY_LOGGING = _env_flag(
     'REPLAY_DB_LOGGING',
@@ -57,6 +64,8 @@ _pool_runtime_config: Dict[str, Any] = {}
 
 _extensions_ensured = False
 _EXTENSION_LOCK = asyncio.Lock()
+_vector_prewarm_done = False
+_VECTOR_PREWARM_LOCK = asyncio.Lock()
 
 _READ_KEYWORDS = {'SELECT', 'SHOW', 'DESCRIBE'}
 _WRITE_KEYWORDS = {
@@ -83,6 +92,15 @@ DEFAULT_BM25_CANDIDATE_MULTIPLIER = int(
     os.getenv('BM25_CANDIDATE_MULTIPLIER', '5')
 )
 SCHEMA = 'commons'
+DEFAULT_VECTOR_PREWARM_INDEXES = (
+    f'{SCHEMA}.data_pubmed__vector__vchord_idx',
+    f'{SCHEMA}.data_policy_ca_chunks__vector__vchord_idx',
+    f'{SCHEMA}.data_arxiv__vector__vchord_idx',
+    f'{SCHEMA}.data_policy_wa_chunks__vector__vchord_idx',
+    f'{SCHEMA}.data_policy_tx_chunks__vector__vchord_idx',
+    f'{SCHEMA}.sys_chunks__vector__vchord_idx',
+)
+VECTOR_PREWARM_LOCK_KEY = 'commons_vector_prewarm'
 
 _JSONB_FIELDS = {
     'article_ids',
@@ -304,7 +322,7 @@ async def init_db(
 
 
 async def clean_db() -> None:
-    global _primary_pool, _read_pools
+    global _primary_pool, _read_pools, _vector_prewarm_done
     if _primary_pool:
         await _primary_pool.close()
     for read_pool in _read_pools:
@@ -312,6 +330,7 @@ async def clean_db() -> None:
             await read_pool.close()
     _primary_pool = None
     _read_pools = []
+    _vector_prewarm_done = False
     _pool_labels.clear()
 
 
@@ -539,6 +558,113 @@ async def ensure_extensions() -> None:
         _extensions_ensured = True
 
 
+async def _prewarm_vector_indexes_on_pool(
+    pool: AsyncConnectionPool,
+    *,
+    node_label: str,
+    indexes: Sequence[str],
+    timeout: str,
+) -> None:
+    async with pool.connection() as conn:
+        async with conn.cursor(row_factory=dict_row) as cur:
+            await cur.execute(
+                'SELECT set_config(%s, %s, false)',
+                ('statement_timeout', timeout),
+            )
+            locked = False
+            try:
+                rows = await cur.execute(
+                    'SELECT pg_try_advisory_lock(hashtext(%s)) AS locked',
+                    (VECTOR_PREWARM_LOCK_KEY,),
+                )
+                row = await rows.fetchone()
+                locked = bool(row and row.get('locked'))
+                if not locked:
+                    logger.info(
+                        'Vector index prewarm skipped node=%s: advisory lock '
+                        'already held by another worker.',
+                        node_label,
+                    )
+                    return
+
+                logger.info(
+                    'Vector index prewarm started node=%s indexes=%s',
+                    node_label,
+                    len(indexes),
+                )
+                for index in indexes:
+                    try:
+                        await cur.execute(
+                            'SELECT vchordrq_prewarm(%s::regclass) AS result',
+                            (index,),
+                        )
+                        logger.info(
+                            'Vector index prewarmed node=%s index=%s',
+                            node_label,
+                            index,
+                        )
+                    except Exception as exc:
+                        logger.warning(
+                            'Vector index prewarm failed node=%s index=%s: %s',
+                            node_label,
+                            index,
+                            exc,
+                        )
+                logger.info('Vector index prewarm finished node=%s', node_label)
+            finally:
+                if locked:
+                    await cur.execute(
+                        'SELECT pg_advisory_unlock(hashtext(%s))',
+                        (VECTOR_PREWARM_LOCK_KEY,),
+                    )
+                await cur.execute('RESET statement_timeout')
+
+
+async def prewarm_vector_indexes(
+    *,
+    indexes: Optional[Sequence[str]] = None,
+    timeout: Optional[str] = None,
+) -> None:
+    global _vector_prewarm_done
+    if _vector_prewarm_done:
+        return
+    if not _env_flag('VECTOR_INDEX_PREWARM', default='true'):
+        logger.info('Vector index prewarm disabled by VECTOR_INDEX_PREWARM.')
+        _vector_prewarm_done = True
+        return
+
+    async with _VECTOR_PREWARM_LOCK:
+        if _vector_prewarm_done:
+            return
+        await _ensure_pools()
+        selected_indexes = list(
+            indexes if indexes is not None else _env_list(
+                'VECTOR_PREWARM_INDEXES',
+                DEFAULT_VECTOR_PREWARM_INDEXES,
+            )
+        )
+        if not selected_indexes:
+            logger.info('Vector index prewarm skipped: no indexes configured.')
+            _vector_prewarm_done = True
+            return
+
+        selected_timeout = timeout or os.getenv(
+            'VECTOR_PREWARM_STATEMENT_TIMEOUT',
+            '10min',
+        )
+        pools = list(dict.fromkeys(_read_pools))
+        await asyncio.gather(*[
+            _prewarm_vector_indexes_on_pool(
+                pool,
+                node_label=_pool_labels.get(id(pool), 'unknown'),
+                indexes=selected_indexes,
+                timeout=selected_timeout,
+            )
+            for pool in pools
+        ])
+        _vector_prewarm_done = True
+
+
 async def execute(
     sql,
     values=None,
@@ -643,6 +769,7 @@ __all__ = [
     'insert_rows',
     'normalize_keywords',
     'normalize_row_data',
+    'prewarm_vector_indexes',
     'query',
     'schema_name',
     'table_name',

@@ -153,6 +153,12 @@ For the full schema summary, see
   `POSTGRES_POOL_MAX_SIZE=32`, and `POSTGRES_POOL_TIMEOUT=30`. The database
   stores BM25 generations in shared preload memory, so this pool size does not
   duplicate resident BM25 payloads per connection.
+- API startup prewarms the configured VectorChord `vchordrq` indexes once per
+  read DB instance before serving traffic. It uses a PostgreSQL advisory lock
+  so concurrent app workers do not repeat the same work. Disable with
+  `VECTOR_INDEX_PREWARM=false`; tune the index list with
+  `VECTOR_PREWARM_INDEXES` and timeout with
+  `VECTOR_PREWARM_STATEMENT_TIMEOUT`.
 - policy documents use precomputed chunks and do not expose chunk IDs as a
   public contract.
 - The live agent path uses the OpenAI Responses API and can call both local
