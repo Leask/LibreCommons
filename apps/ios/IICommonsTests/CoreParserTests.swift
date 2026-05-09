@@ -63,4 +63,22 @@ final class CoreParserTests: XCTestCase {
         XCTAssertTrue(enriched.contains("[PMCID:PMC1234567](/documents/PMCID:PMC1234567)"))
         XCTAssertTrue(enriched.contains("[arXiv:2501.12345](/documents/arXiv:2501.12345)"))
     }
+
+    func testDocumentLinksEncodeDoiSlash() {
+        let markdown = "Open DOI:10.1073/pnas.2410698122."
+
+        let enriched = DocumentReferenceParser.enrichMarkdownLinks(markdown)
+
+        XCTAssertTrue(enriched.contains(
+            "[DOI:10.1073/pnas.2410698122](/documents/DOI:10.1073%2Fpnas.2410698122)"
+        ))
+    }
+
+    func testApiIdentifierEncodingKeepsColonButEscapesSlash() {
+        let encoded = APIClient.encodeIdentifier(
+            "DOI:10.1073/pnas.2410698122"
+        )
+
+        XCTAssertEqual(encoded, "DOI:10.1073%2Fpnas.2410698122")
+    }
 }

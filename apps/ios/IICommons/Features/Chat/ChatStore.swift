@@ -135,7 +135,7 @@ final class ChatStore: ObservableObject {
 
     private func apply(_ chunk: A2AStreamChunk, to messageId: String) {
         let cleaned = sanitize(chunk.text)
-        guard !cleaned.isEmpty else {
+        guard !cleaned.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             return
         }
         guard let index = messages.firstIndex(where: { $0.id == messageId }) else {
@@ -146,7 +146,7 @@ final class ChatStore: ObservableObject {
         if chunk.append, current != "Processing..." {
             next = current + cleaned
         } else if current == "Processing..." || chunk.isFinal {
-            next = cleaned
+            next = cleaned.trimmingCharacters(in: .whitespacesAndNewlines)
         } else if cleaned.hasPrefix(current) {
             next = cleaned
         } else {
@@ -174,6 +174,5 @@ final class ChatStore: ObservableObject {
                 with: "",
                 options: .regularExpression
             )
-            .trimmingCharacters(in: .whitespacesAndNewlines)
     }
 }

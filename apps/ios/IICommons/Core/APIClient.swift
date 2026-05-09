@@ -15,7 +15,7 @@ struct APIClient {
         AsyncThrowingStream { continuation in
             let task = Task {
                 do {
-                    let url = serverRoot.appending(path: "/api/a2a/")
+                    let url = makeURL(path: "/api/a2a/")
                     var request = URLRequest(url: url)
                     request.httpMethod = "POST"
                     request.setValue(
@@ -74,7 +74,7 @@ struct APIClient {
     }
 
     func fetchSession(id: String) async throws -> [ChatMessage] {
-        let url = serverRoot.appending(path: "/api/session/\(id)")
+        let url = makeURL(path: "/api/session/\(Self.encodeIdentifier(id))")
         let (data, response) = try await session.data(from: url)
         try validate(response)
         let payload = try JSONDecoder.commons.decode(
@@ -109,7 +109,7 @@ struct APIClient {
     }
 
     func fetchMeta(identifier: String) async throws -> PaperMeta? {
-        let url = serverRoot.appending(
+        let url = makeURL(
             path: "/api/meta/\(Self.encodeIdentifier(identifier))"
         )
         let (data, response) = try await session.data(from: url)
@@ -121,7 +121,7 @@ struct APIClient {
     }
 
     func fetchMarkdown(identifier: String) async throws -> String {
-        let url = serverRoot.appending(
+        let url = makeURL(
             path: "/api/markdown/json/\(Self.encodeIdentifier(identifier))"
         )
         let (data, response) = try await session.data(from: url)
@@ -143,9 +143,22 @@ struct APIClient {
     }
 
     static func encodeIdentifier(_ identifier: String) -> String {
-        identifier.addingPercentEncoding(
-            withAllowedCharacters: .urlPathAllowed
+        let allowed = CharacterSet(
+            charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+                + "abcdefghijklmnopqrstuvwxyz"
+                + "0123456789"
+                + "-._~:"
+        )
+        return identifier.addingPercentEncoding(
+            withAllowedCharacters: allowed
         ) ?? identifier
+    }
+
+    private func makeURL(path: String) -> URL {
+        guard let url = URL(string: path, relativeTo: serverRoot)?.absoluteURL else {
+            preconditionFailure("Invalid API path: \(path)")
+        }
+        return url
     }
 
     private func makeA2ARequest(

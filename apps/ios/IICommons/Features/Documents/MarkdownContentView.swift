@@ -106,9 +106,7 @@ struct MarkdownWebView: UIViewRepresentable {
                 decisionHandler(.allow)
                 return
             }
-            if url.path.hasPrefix("/documents/") {
-                let raw = String(url.path.dropFirst("/documents/".count))
-                let id = raw.removingPercentEncoding ?? raw
+            if let id = Self.documentIdentifier(from: url) {
                 Task { @MainActor in
                     openDocument(id)
                 }
@@ -123,15 +121,31 @@ struct MarkdownWebView: UIViewRepresentable {
             decisionHandler(.allow)
         }
 
+        private static func documentIdentifier(from url: URL) -> String? {
+            let components = URLComponents(
+                url: url,
+                resolvingAgainstBaseURL: false
+            )
+            let path = components?.percentEncodedPath ?? url.path
+            let prefix = "/documents/"
+            guard path.hasPrefix(prefix) else {
+                return nil
+            }
+            let raw = String(path.dropFirst(prefix.count))
+            return raw.removingPercentEncoding ?? raw
+        }
+
         private static func html(markdown: String, compact: Bool) -> String {
             let encoded = Data(markdown.utf8).base64EncodedString()
-            let fontSize = compact ? "15px" : "17px"
-            let padding = compact ? "0" : "4px"
+            let fontSize = compact ? "15px" : "16px"
+            let padding = compact ? "0" : "8px 4px"
+            let headingScale = compact ? "0.86" : "1"
             return """
             <!doctype html>
             <html>
             <head>
               <meta name="viewport" content="width=device-width, initial-scale=1">
+              <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/github-markdown-css@5.8.1/github-markdown.min.css">
               <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
               <script src="https://cdn.jsdelivr.net/npm/markdown-it@14.1.0/dist/markdown-it.min.js"></script>
               <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
@@ -142,42 +156,73 @@ struct MarkdownWebView: UIViewRepresentable {
                   margin: 0;
                   padding: \(padding);
                   background: transparent;
-                  font: -apple-system-body;
-                  font-size: \(fontSize);
-                  line-height: 1.48;
+                }
+                .markdown-body {
+                  box-sizing: border-box;
+                  min-width: 0;
+                  max-width: 100%;
+                  margin: 0;
+                  padding: 0;
+                  background: transparent;
                   color: CanvasText;
+                  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+                  font-size: \(fontSize);
+                  line-height: 1.5;
+                  overflow-wrap: anywhere;
                 }
-                a { color: #0a84ff; text-decoration: none; }
-                pre {
+                .markdown-body > :first-child {
+                  margin-top: 0 !important;
+                }
+                .markdown-body > :last-child {
+                  margin-bottom: 0 !important;
+                }
+                .markdown-body h1 {
+                  font-size: calc(2em * \(headingScale));
+                }
+                .markdown-body h2 {
+                  font-size: calc(1.5em * \(headingScale));
+                }
+                .markdown-body h3 {
+                  font-size: calc(1.25em * \(headingScale));
+                }
+                .markdown-body h1,
+                .markdown-body h2 {
+                  border-bottom-color: color-mix(in srgb, CanvasText 12%, transparent);
+                }
+                .markdown-body a {
+                  color: #0969da;
+                  text-decoration: none;
+                }
+                @media (prefers-color-scheme: dark) {
+                  .markdown-body a {
+                    color: #58a6ff;
+                  }
+                }
+                .markdown-body pre,
+                .markdown-body code {
+                  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+                }
+                .markdown-body pre {
                   overflow-x: auto;
-                  padding: 12px;
-                  border-radius: 12px;
-                  background: color-mix(in srgb, CanvasText 8%, transparent);
+                  border-radius: 8px;
                 }
-                code {
-                  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-                }
-                table {
-                  border-collapse: collapse;
+                .markdown-body table {
+                  display: block;
                   width: 100%;
                   overflow-x: auto;
-                  display: block;
                 }
-                th, td {
-                  border: 1px solid color-mix(in srgb, CanvasText 20%, transparent);
-                  padding: 6px 8px;
+                .markdown-body img {
+                  max-width: 100%;
+                  height: auto;
                 }
-                img { max-width: 100%; height: auto; }
-                blockquote {
-                  margin-left: 0;
-                  padding-left: 12px;
-                  border-left: 3px solid color-mix(in srgb, CanvasText 25%, transparent);
-                  color: color-mix(in srgb, CanvasText 72%, transparent);
+                .markdown-body .katex-display {
+                  overflow-x: auto;
+                  overflow-y: hidden;
                 }
               </style>
             </head>
             <body>
-              <main id="content"></main>
+              <article id="content" class="markdown-body"></article>
               <script>
                 const raw = atob("\(encoded)");
                 const md = window.markdownit({

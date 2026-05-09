@@ -45,11 +45,19 @@ enum DocumentReferenceParser {
                 options: [.caseInsensitive]
             ) {
                 let nsRange = NSRange(protected.startIndex..., in: protected)
-                protected = regex.stringByReplacingMatches(
-                    in: protected,
-                    range: nsRange,
-                    withTemplate: "[$0](/documents/$0)"
-                )
+                let matches = regex.matches(in: protected, range: nsRange)
+                    .reversed()
+                for match in matches {
+                    guard let range = Range(match.range, in: protected) else {
+                        continue
+                    }
+                    let identifier = String(protected[range])
+                    let target = documentPath(for: identifier)
+                    protected.replaceSubrange(
+                        range,
+                        with: "[\(identifier)](\(target))"
+                    )
+                }
             }
         }
 
@@ -57,5 +65,9 @@ enum DocumentReferenceParser {
             protected = protected.replacingOccurrences(of: token, with: original)
         }
         return protected
+    }
+
+    static func documentPath(for identifier: String) -> String {
+        "/documents/\(APIClient.encodeIdentifier(identifier))"
     }
 }
