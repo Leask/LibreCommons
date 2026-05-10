@@ -388,6 +388,72 @@ def test_pubmed_hybrid_search_filters_after_candidate_lookup():
     )
 
 
+def test_pubmed_candidate_sql_filters_after_candidate_lookup():
+    vector_sql, vector_values = sql.build_pubmed_vector_candidate_sql(
+        table_name='commons.data_pubmed',
+        vector_column='vector',
+        vector_candidate_k=300,
+        publish_date_start_sql=lambda expr: expr,
+        publish_date_end_sql=lambda expr: expr,
+        publish_date_day_sql=lambda expr: expr,
+        vector='[0,0,0]',
+        categories=['Review'],
+        journals=[],
+        date_range_start=0,
+        date_range_end=0,
+        date_range_start_precision=None,
+        date_range_end_precision=None,
+    )
+    bm25_sql, bm25_values = sql.build_pubmed_bm25_candidate_sql(
+        table_name='commons.data_pubmed',
+        bm25_index_name='commons.data_pubmed__title_abstract__bm25_idx',
+        bm25_fields=['title', 'abstract'],
+        bm25_field_weights=[2.0, 1.0],
+        bm25_candidate_k=300,
+        publish_date_start_sql=lambda expr: expr,
+        publish_date_end_sql=lambda expr: expr,
+        publish_date_day_sql=lambda expr: expr,
+        keywords=['ai cancer diagnosis'],
+        categories=['Review'],
+        journals=[],
+        date_range_start=0,
+        date_range_end=0,
+        date_range_start_precision=None,
+        date_range_end_precision=None,
+    )
+
+    for generated_sql in (vector_sql, bm25_sql):
+        compact_sql = ' '.join(generated_sql.split())
+        assert 'candidates AS MATERIALIZED' in generated_sql
+        assert 'JOIN LATERAL' in generated_sql
+        assert 'OFFSET 0' in generated_sql
+        assert 'ILIKE ANY' in generated_sql
+        assert (
+            'JOIN commons.data_pubmed AS art ON art.pmcid = candidates.id'
+            not in compact_sql
+        )
+    assert vector_values[-1] == ['%Review%']
+    assert bm25_values[-1] == ['%Review%']
+
+
+def test_pubmed_parallel_candidate_merge_preserves_hybrid_order():
+    candidates = pubmed._merge_pubmed_hybrid_candidates(
+        vector_rows=[
+            {'id': 1, 'publish_date': 20250101, 'vector_distance': 0.0},
+        ],
+        bm25_rows=[
+            {'id': 2, 'publish_date': 20250101, 'bm25_score': 10.0},
+            {'id': 3, 'publish_date': 20250101, 'bm25_score': 1.0},
+        ],
+        final_k=3,
+    )
+
+    assert [item['id'] for item in candidates] == [1, 2, 3]
+    assert candidates[0]['vector_sim'] > candidates[1]['vector_sim']
+    assert candidates[1]['bm25_norm'] == 1.0
+    assert candidates[2].get('vector_distance') is None
+
+
 def test_arxiv_category_filter_uses_fuzzy_matching():
     filter_sql, values = sql.build_arxiv_filter_sql(
         categories=['cs', 'cs.LG'],
@@ -401,6 +467,46 @@ def test_arxiv_category_filter_uses_fuzzy_matching():
 
     assert 'ILIKE ANY' in filter_sql
     assert values == [['%cs%', '%cs.LG%']]
+
+
+def test_arxiv_hybrid_search_filters_after_candidate_lookup():
+    generated_sql, _values = sql.build_hybrid_search_arxiv_sql(
+        table_name='commons.data_arxiv',
+        vector_column='vector',
+        bm25_index_name='commons.data_arxiv__title_abstract__bm25_idx',
+        bm25_fields=['title', 'abstract'],
+        bm25_field_weights=[2.0, 1.0],
+        vector_candidate_k=300,
+        bm25_candidate_k=300,
+        hybrid_vector_component_sql='0.0::double precision',
+        hybrid_bm25_component_sql='0.0::double precision',
+        vector_only_sim_sql='0.0::double precision',
+        vector_only_component_sql='0.0::double precision',
+        semantic_score_max=1.6,
+        semantic_weight=0.95,
+        recency_weight=0.05,
+        recency_window_days=1825,
+        vector='[0,0,0]',
+        keywords=['graph neural networks'],
+        categories=['cs.LG'],
+        organizations=[],
+        date_range_start=20250101,
+        date_range_end=20260510,
+        min_date_range=0,
+        max_date_range=99999999,
+        final_k=20,
+    )
+    compact_sql = ' '.join(generated_sql.split())
+
+    assert 'vector_candidates AS MATERIALIZED' in generated_sql
+    assert 'bm25_candidates AS MATERIALIZED' in generated_sql
+    assert 'candidate_pool AS MATERIALIZED' in generated_sql
+    assert 'filtered_docs AS MATERIALIZED' in generated_sql
+    assert 'pool_max AS MATERIALIZED' in generated_sql
+    assert 'JOIN LATERAL' in generated_sql
+    assert 'arxiv.id = pool.id' in generated_sql
+    assert 'OFFSET 0' in generated_sql
+    assert 'JOIN commons.data_arxiv AS arxiv ON arxiv.id = pool.id' not in compact_sql
 
 
 @pytest.mark.anyio
@@ -470,15 +576,15 @@ async def test_query_pubmed_list_topic_skips_refine_and_splits_query_paths(
         captured['embedding'] = (value, query)
         return [0.1, 0.2]
 
-    def fake_template_hybrid_search_pubmed(
-        table_name,
-        vector,
+    async def fake_parallel_hybrid(
+        *,
+        query_vector,
         keywords,
         **kwargs,
     ):
-        del table_name, vector, kwargs
+        del query_vector, kwargs
         captured['keywords'] = keywords
-        return 'SELECT 1 WHERE false', ()
+        return []
 
     async def fake_execute_query(*_args, **_kwargs):
         return []
@@ -487,8 +593,8 @@ async def test_query_pubmed_list_topic_skips_refine_and_splits_query_paths(
     monkeypatch.setattr(pubmed, 'text_encode', fake_text_encode)
     monkeypatch.setattr(
         pubmed,
-        'template_hybrid_search_pubmed',
-        fake_template_hybrid_search_pubmed,
+        '_query_pubmed_parallel_hybrid',
+        fake_parallel_hybrid,
     )
     monkeypatch.setattr(pubmed, 'execute_query', fake_execute_query)
 
