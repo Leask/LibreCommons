@@ -35,8 +35,10 @@ probe or exact reference result.
 | Index | Lists | Selected probes | Reason |
 | --- | ---: | ---: | --- |
 | `data_arxiv__vector__vchord_idx` | 8000 | 256 | Engineering tradeoff for hybrid retrieval: 256 preserved representative hybrid top-20 results versus 512 while lowering the cost of the vector leg. 128 changed arXiv tail ranks in the top-20 candidate set, so it is too aggressive for the current SQL path. |
-| `data_pubmed__vector__vchord_idx` | 15000 | 256 | Engineering tradeoff for hybrid retrieval: keep PubMed aligned with arXiv for a more conservative production default while still avoiding the heavier 512-probe path. |
+| `data_pubmed__vector__vchord_idx` | 15000 | 128 | Follow-up live checks showed PubMed does not need the arXiv-specific 256-probe setting for the current hybrid path. 128 keeps the vector leg cheaper; a fixed-query-vector AWS primary spot check returned vector top-300 in about 26 ms, with the actual vchord index scan around 10.5 ms. |
 | `data_policy_ca_chunks__vector__vchord_idx` | 9000 | 128 | Policy chunks already had strong `LIMIT 30` recall at 128 and lower latency than higher probe counts; hybrid retrieval should not pay the larger 256 cost by default. |
+| `data_policy_wa_chunks__vector__vchord_idx` | 6000 | 128 | Washington policy chunks follow the same chunk-level retrieval policy as California: 128 is the default balance for document-internal and policy hybrid retrieval. |
+| `data_policy_tx_chunks__vector__vchord_idx` | 1000 | 128 | Texas policy chunks are smaller than CA/WA; 128 remains the standard chunk-level setting and avoids per-source query GUC divergence. |
 | `sys_chunks__vector__vchord_idx` | 512 | 128 | This table can grow with hot document chunks, but it is operational hot data rather than source-of-truth corpus data; 128 is a practical balance. |
 
 `data_policy_ca_chunks_reordered_exp.vector` is also `rabitq8(256)`, but it has
@@ -130,8 +132,12 @@ The following metadata-only changes were applied to both elm and production:
 
 ```sql
 ALTER INDEX commons.data_arxiv__vector__vchord_idx SET (probes = '256');
-ALTER INDEX commons.data_pubmed__vector__vchord_idx SET (probes = '256');
+ALTER INDEX commons.data_pubmed__vector__vchord_idx SET (probes = '128');
 ALTER INDEX commons.data_policy_ca_chunks__vector__vchord_idx
+    SET (probes = '128');
+ALTER INDEX commons.data_policy_wa_chunks__vector__vchord_idx
+    SET (probes = '128');
+ALTER INDEX commons.data_policy_tx_chunks__vector__vchord_idx
     SET (probes = '128');
 ALTER INDEX commons.sys_chunks__vector__vchord_idx SET (probes = '128');
 ```
@@ -144,8 +150,9 @@ latency was spot-checked on the AWS primary without explicitly setting
 
 | Server | arXiv ms | PubMed ms |
 | --- | ---: | ---: |
-| AWS primary | 26.11 | 38.92 |
+| AWS primary | 26.11 | 26.39 |
 
 The current settings are chosen against the database-side hybrid query, not as
-pure vector-only recall targets. 256 probes keeps arXiv and PubMed on the same
-conservative production default while avoiding the heavier 512-probe path.
+pure vector-only recall targets. Only arXiv remains at 256 probes because 128
+changed representative hybrid top-20 tail ranks. PubMed and chunk-level vector
+indexes use 128 probes on both AWS and elm.

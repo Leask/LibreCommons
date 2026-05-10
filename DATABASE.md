@@ -132,6 +132,23 @@ The runtime assumes the database environment already supports:
   so query behavior does not depend on per-connection GUC state.
 - BM25 indexes used by `psql_bm25s`
 
+Current Commons VectorChord `probes` policy, applied on AWS and elm as of
+2026-05-10:
+
+| Index | Lists | Probes |
+| --- | ---: | ---: |
+| `commons.data_arxiv__vector__vchord_idx` | 8000 | 256 |
+| `commons.data_pubmed__vector__vchord_idx` | 15000 | 128 |
+| `commons.data_policy_ca_chunks__vector__vchord_idx` | 9000 | 128 |
+| `commons.data_policy_wa_chunks__vector__vchord_idx` | 6000 | 128 |
+| `commons.data_policy_tx_chunks__vector__vchord_idx` | 1000 | 128 |
+| `commons.sys_chunks__vector__vchord_idx` | 512 | 128 |
+
+Only arXiv remains at `256`: earlier hybrid-result checks showed `128` changed
+the arXiv top-20 candidate tail. PubMed and all chunk-level vector indexes use
+`128`, which keeps the vector leg cheaper while preserving the current observed
+search behavior.
+
 The runtime also ensures smaller operational dependencies when possible:
 
 - `pgcrypto`
