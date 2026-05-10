@@ -40,8 +40,6 @@ from lib.retrieval import (
     HYBRID_SEMANTIC_SCORE_MAX,
     HYBRID_VECTOR_CONF_FULL_DISTANCE,
     HYBRID_VECTOR_CONF_ZERO_DISTANCE,
-    hybrid_vector_component,
-    hybrid_vector_similarity,
     normalize_doi,
     normalize_topic_items,
     normalize_identifier, pack_max_score, pack_resp_for_agent,
@@ -54,12 +52,9 @@ from lib.retrieval import (
 )
 from lib.db import index_name, table_name
 from lib.sql import (
-    build_pubmed_bm25_candidate_sql,
     build_enriched_pubmed_search_sql,
     build_fetch_pubmed_article_info_sql,
     build_hybrid_search_pubmed_sql,
-    build_pubmed_filter_sql,
-    build_pubmed_vector_candidate_sql,
     build_upsert_pubmed_article_sql,
     build_upsert_pubmed_citations_sql,
     build_upsert_pubmed_journal_sql,
@@ -305,179 +300,6 @@ def template_hybrid_search_pubmed(
         publish_date_start_sql=publish_date_start_sql,
         publish_date_end_sql=publish_date_end_sql,
     )
-
-
-def _pubmed_recency_score(publish_date: Optional[int]) -> float:
-    if not publish_date or publish_date <= 0:
-        return 0.0
-    year = publish_date // 10000
-    month = (publish_date // 100) % 100
-    day = publish_date % 100
-    if month == 0:
-        published_on = date(year, 7, 1)
-    elif day == 0:
-        published_on = date(year, month, 15)
-    else:
-        published_on = date(year, month, day)
-    elapsed_days = min(
-        max((date.today() - published_on).days, 0),
-        PUBMED_RECENCY_WINDOW_DAYS,
-    )
-    return max(0.0, 1.0 - elapsed_days / PUBMED_RECENCY_WINDOW_DAYS)
-
-
-def _pubmed_fusion_score(
-    *,
-    vector_distance: Optional[float],
-    bm25_norm: float,
-    publish_date: Optional[int],
-) -> float:
-    semantic_score = (
-        hybrid_vector_component(vector_distance)
-        + HYBRID_BM25_WEIGHT * bm25_norm
-    ) / HYBRID_SEMANTIC_SCORE_MAX
-    return (
-        PUBMED_SEMANTIC_WEIGHT * semantic_score
-        + PUBMED_RECENCY_WEIGHT * _pubmed_recency_score(publish_date)
-    )
-
-
-def _merge_pubmed_hybrid_candidates(
-    vector_rows: list[dict],
-    bm25_rows: list[dict],
-    *,
-    final_k: int,
-) -> list[dict]:
-    merged: dict[int, dict] = {}
-    for row in vector_rows:
-        doc_id = row.get('id')
-        if doc_id is None:
-            continue
-        merged.setdefault(doc_id, {
-            'id': doc_id,
-            'publish_date': row.get('publish_date'),
-        })['vector_distance'] = row.get('vector_distance')
-    for row in bm25_rows:
-        doc_id = row.get('id')
-        if doc_id is None:
-            continue
-        entry = merged.setdefault(doc_id, {
-            'id': doc_id,
-            'publish_date': row.get('publish_date'),
-        })
-        entry['bm25_score'] = row.get('bm25_score') or 0.0
-        if entry.get('publish_date') is None:
-            entry['publish_date'] = row.get('publish_date')
-
-    max_bm25 = max(
-        (row.get('bm25_score') or 0.0 for row in merged.values()),
-        default=0.0,
-    )
-    for row in merged.values():
-        vector_distance = row.get('vector_distance')
-        bm25_score = row.get('bm25_score') or 0.0
-        bm25_norm = bm25_score / max_bm25 if max_bm25 > 0.0 else 0.0
-        row['bm25_score'] = bm25_score
-        row['vector_sim'] = hybrid_vector_similarity(vector_distance)
-        row['bm25_norm'] = bm25_norm
-        row['fusion_score'] = _pubmed_fusion_score(
-            vector_distance=vector_distance,
-            bm25_norm=bm25_norm,
-            publish_date=row.get('publish_date'),
-        )
-    limit = max(int(final_k or 0), 1)
-    return sorted(
-        merged.values(),
-        key=lambda item: (-item['fusion_score'], item['id']),
-    )[:limit]
-
-
-async def _fetch_pubmed_search_rows_for_candidates(
-    candidates: list[dict],
-) -> list[dict]:
-    if not candidates:
-        return []
-    candidate_by_id = {row['id']: row for row in candidates}
-    sql, values = template_fetch_pubmed_article_info(
-        [row['id'] for row in candidates],
-        id_type='pmcid',
-    )
-    meta_rows = await execute_query(sql, values, access_mode='read')
-    meta_by_id = {row['id']: row for row in meta_rows}
-    enriched_rows: list[dict] = []
-    for candidate in candidates:
-        meta = meta_by_id.get(candidate['id'])
-        if not meta:
-            continue
-        candidate_scores = candidate_by_id[candidate['id']]
-        meta['vector_distance'] = candidate_scores.get('vector_distance')
-        meta['bm25_score'] = candidate_scores.get('bm25_score') or 0.0
-        meta['vector_sim'] = candidate_scores.get('vector_sim') or 0.0
-        meta['bm25_norm'] = candidate_scores.get('bm25_norm') or 0.0
-        meta['fusion_score'] = candidate_scores.get('fusion_score') or 0.0
-        enriched_rows.append(meta)
-    return enriched_rows
-
-
-async def _query_pubmed_parallel_hybrid(
-    *,
-    query_vector: str,
-    keywords: Sequence[str],
-    categories: list[str],
-    journal: list[str],
-    date_range_start: int,
-    date_range_end: int,
-    date_range_start_precision: Optional[str],
-    date_range_end_precision: Optional[str],
-    final_k: int,
-    bm25_task: Optional[asyncio.Task] = None,
-) -> list[dict]:
-    vector_sql, vector_values = build_pubmed_vector_candidate_sql(
-        table_name=PUBMED_ARTICLE_TABLE,
-        vector_column=PUBMED_VECTOR_COLUMN,
-        vector_candidate_k=PUBMED_HYBRID_VECTOR_CANDIDATE_K,
-        publish_date_start_sql=publish_date_start_sql,
-        publish_date_end_sql=publish_date_end_sql,
-        publish_date_day_sql=publish_date_day_sql,
-        vector=query_vector,
-        categories=categories,
-        journals=journal,
-        date_range_start=date_range_start,
-        date_range_end=date_range_end,
-        date_range_start_precision=date_range_start_precision,
-        date_range_end_precision=date_range_end_precision,
-    )
-    vector_task = asyncio.create_task(
-        execute_query(vector_sql, vector_values, access_mode='read')
-    )
-    if bm25_task is None:
-        bm25_sql, bm25_values = build_pubmed_bm25_candidate_sql(
-            table_name=PUBMED_ARTICLE_TABLE,
-            bm25_index_name=PUBMED_TITLE_ABSTRACT_BM25_INDEX,
-            bm25_fields=PUBMED_HYBRID_BM25_FIELDS,
-            bm25_field_weights=PUBMED_HYBRID_BM25_FIELD_WEIGHTS,
-            bm25_candidate_k=PUBMED_HYBRID_BM25_CANDIDATE_K,
-            publish_date_start_sql=publish_date_start_sql,
-            publish_date_end_sql=publish_date_end_sql,
-            publish_date_day_sql=publish_date_day_sql,
-            keywords=keywords,
-            categories=categories,
-            journals=journal,
-            date_range_start=date_range_start,
-            date_range_end=date_range_end,
-            date_range_start_precision=date_range_start_precision,
-            date_range_end_precision=date_range_end_precision,
-        )
-        bm25_task = asyncio.create_task(
-            execute_query(bm25_sql, bm25_values, access_mode='read')
-        )
-    vector_rows, bm25_rows = await asyncio.gather(vector_task, bm25_task)
-    candidates = _merge_pubmed_hybrid_candidates(
-        vector_rows,
-        bm25_rows,
-        final_k=final_k,
-    )
-    return await _fetch_pubmed_search_rows_for_candidates(candidates)
 
 
 def assert_journal(journal: Optional[list[str]] = None) -> list[str]:
@@ -1112,34 +934,7 @@ async def query_pubmed(
         "items": topic_items,
         "query_text": query_text,
     })
-    bm25_task = None
-    if bm25_keywords:
-        bm25_sql, bm25_values = build_pubmed_bm25_candidate_sql(
-            table_name=PUBMED_ARTICLE_TABLE,
-            bm25_index_name=PUBMED_TITLE_ABSTRACT_BM25_INDEX,
-            bm25_fields=PUBMED_HYBRID_BM25_FIELDS,
-            bm25_field_weights=PUBMED_HYBRID_BM25_FIELD_WEIGHTS,
-            bm25_candidate_k=PUBMED_HYBRID_BM25_CANDIDATE_K,
-            publish_date_start_sql=publish_date_start_sql,
-            publish_date_end_sql=publish_date_end_sql,
-            publish_date_day_sql=publish_date_day_sql,
-            keywords=bm25_keywords,
-            categories=config.categories,
-            journals=config.journal,
-            date_range_start=config.date_range_start,
-            date_range_end=config.date_range_end,
-            date_range_start_precision=start_precision,
-            date_range_end_precision=end_precision,
-        )
-        bm25_task = asyncio.create_task(
-            execute_query(bm25_sql, bm25_values, access_mode='read')
-        )
-    try:
-        query_vector = await text_encode(query_text, query=True)
-    except Exception:
-        if bm25_task:
-            bm25_task.cancel()
-        raise
+    query_vector = await text_encode(query_text, query=True)
     if debug:
         print("[DEBUG] Parsed query payload:")
         print(json.dumps({
@@ -1147,40 +942,24 @@ async def query_pubmed(
             "query_text": query_text,
         }, indent=2))
     rerank_input_limit = get_rerank_input_limit(max_results)
-    if query_vector and bm25_keywords:
-        enriched_results = await _query_pubmed_parallel_hybrid(
-            query_vector=query_vector,
-            keywords=bm25_keywords,
-            categories=config.categories,
-            journal=config.journal,
-            date_range_start=config.date_range_start,
-            date_range_end=config.date_range_end,
-            date_range_start_precision=start_precision,
-            date_range_end_precision=end_precision,
-            final_k=rerank_input_limit,
-            bm25_task=bm25_task,
-        )
-    else:
-        if bm25_task:
-            bm25_task.cancel()
-        sql, values = template_hybrid_search_pubmed(
-            PUBMED_ARTICLE_TABLE,
-            query_vector,
-            bm25_keywords,
-            categories=config.categories,
-            journal=config.journal,
-            date_range_start=config.date_range_start,
-            date_range_end=config.date_range_end,
-            date_range_start_precision=start_precision,
-            date_range_end_precision=end_precision,
-            final_k=rerank_input_limit,
-        )
-        if debug:
-            print("[DEBUG] Hybrid SQL:")
-            print(sql)
-            print("[DEBUG] Hybrid SQL values:")
-            print(values)
-        enriched_results = await execute_query(sql, values, access_mode='read')
+    sql, values = template_hybrid_search_pubmed(
+        PUBMED_ARTICLE_TABLE,
+        query_vector,
+        bm25_keywords,
+        categories=config.categories,
+        journal=config.journal,
+        date_range_start=config.date_range_start,
+        date_range_end=config.date_range_end,
+        date_range_start_precision=start_precision,
+        date_range_end_precision=end_precision,
+        final_k=rerank_input_limit,
+    )
+    if debug:
+        print("[DEBUG] Hybrid SQL:")
+        print(sql)
+        print("[DEBUG] Hybrid SQL values:")
+        print(values)
+    enriched_results = await execute_query(sql, values, access_mode='read')
     _prepare_pubmed_raw_rows(enriched_results)
 
     rerank_success = False
