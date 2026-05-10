@@ -607,7 +607,7 @@ CREATE INDEX data_pubmed__vector__vchord_idx ON commons.data_pubmed USING vchord
     lists = [15000]
     build_threads = 4
     spherical_centroids = false
-', probes='256') WHERE (vector IS NOT NULL);
+', probes='128') WHERE (vector IS NOT NULL);
 
 
 --
