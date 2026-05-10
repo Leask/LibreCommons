@@ -342,6 +342,52 @@ def test_pubmed_category_filter_uses_fuzzy_matching():
     assert values == [['%Review%']]
 
 
+def test_pubmed_hybrid_search_filters_after_candidate_lookup():
+    generated_sql, _values = sql.build_hybrid_search_pubmed_sql(
+        table_name='commons.data_pubmed',
+        vector_column='vector',
+        bm25_index_name='commons.data_pubmed__title_abstract__bm25_idx',
+        bm25_fields=['title', 'abstract'],
+        bm25_field_weights=[2.0, 1.0],
+        vector_candidate_k=300,
+        bm25_candidate_k=300,
+        hybrid_vector_component_sql='0.0::double precision',
+        hybrid_bm25_component_sql='0.0::double precision',
+        vector_only_sim_sql='0.0::double precision',
+        vector_only_component_sql='0.0::double precision',
+        semantic_score_max=1.6,
+        semantic_weight=0.95,
+        recency_weight=0.05,
+        recency_window_days=1825,
+        publish_date_year_sql=lambda expr: f'({expr} / 10000)',
+        publish_date_month_sql=lambda expr: f'(({expr} / 100) % 100)',
+        publish_date_day_sql=lambda expr: f'({expr} % 100)',
+        publish_date_start_sql=lambda expr: expr,
+        publish_date_end_sql=lambda expr: expr,
+        vector='[0,0,0]',
+        keywords=['ai cancer diagnosis'],
+        categories=['Review'],
+        journals=[],
+        date_range_start=0,
+        date_range_end=0,
+        date_range_start_precision=None,
+        date_range_end_precision=None,
+        final_k=20,
+    )
+    compact_sql = ' '.join(generated_sql.split())
+
+    assert 'candidate_pool AS MATERIALIZED' in generated_sql
+    assert 'filtered_docs AS MATERIALIZED' in generated_sql
+    assert 'pool_max AS MATERIALIZED' in generated_sql
+    assert 'JOIN LATERAL' in generated_sql
+    assert 'art.pmcid = pool.id' in generated_sql
+    assert 'OFFSET 0' in generated_sql
+    assert (
+        'JOIN commons.data_pubmed AS art ON art.pmcid = pool.id'
+        not in compact_sql
+    )
+
+
 def test_arxiv_category_filter_uses_fuzzy_matching():
     filter_sql, values = sql.build_arxiv_filter_sql(
         categories=['cs', 'cs.LG'],

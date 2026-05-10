@@ -2570,20 +2570,25 @@ def build_hybrid_search_pubmed_sql(
             ) AS h
             JOIN {table_name} AS art ON art.ctid = h.ctid
         ),
-        candidate_pool AS (
+        candidate_pool AS MATERIALIZED (
             SELECT id FROM vector_candidates
             UNION
             SELECT id FROM bm25_candidates
         ),
-        filtered_docs AS (
+        filtered_docs AS MATERIALIZED (
             SELECT
                 art.pmcid AS id,
                 art.publish_date
             FROM candidate_pool AS pool
-            JOIN {table_name} AS art ON art.pmcid = pool.id
-            WHERE {filter_sql}
+            JOIN LATERAL (
+                SELECT art.pmcid, art.publish_date
+                FROM {table_name} AS art
+                WHERE art.pmcid = pool.id
+                  AND {filter_sql}
+                OFFSET 0
+            ) AS art ON TRUE
         ),
-        pool_max AS (
+        pool_max AS MATERIALIZED (
             SELECT COALESCE(
                 MAX(b.bm25_score),
                 0.0::real
@@ -2683,16 +2688,21 @@ def build_hybrid_search_pubmed_sql(
             ) AS h
             JOIN {table_name} AS art ON art.ctid = h.ctid
         ),
-        filtered_docs AS (
+        filtered_docs AS MATERIALIZED (
             SELECT
                 art.pmcid AS id,
                 art.publish_date,
                 candidates.bm25_score
             FROM bm25_candidates AS candidates
-            JOIN {table_name} AS art ON art.pmcid = candidates.id
-            WHERE {filter_sql}
+            JOIN LATERAL (
+                SELECT art.pmcid, art.publish_date
+                FROM {table_name} AS art
+                WHERE art.pmcid = candidates.id
+                  AND {filter_sql}
+                OFFSET 0
+            ) AS art ON TRUE
         ),
-        pool_max AS (
+        pool_max AS MATERIALIZED (
             SELECT COALESCE(
                 MAX(bm25_score),
                 0.0::real
@@ -2769,14 +2779,19 @@ def build_hybrid_search_pubmed_sql(
             ORDER BY art.{vector_column} <-> (SELECT qv FROM query_vector)
             LIMIT {vector_limit}
         ),
-        filtered_docs AS (
+        filtered_docs AS MATERIALIZED (
             SELECT
                 art.pmcid AS id,
                 art.publish_date,
                 candidates.vector_distance
             FROM vector_candidates AS candidates
-            JOIN {table_name} AS art ON art.pmcid = candidates.id
-            WHERE {filter_sql}
+            JOIN LATERAL (
+                SELECT art.pmcid, art.publish_date
+                FROM {table_name} AS art
+                WHERE art.pmcid = candidates.id
+                  AND {filter_sql}
+                OFFSET 0
+            ) AS art ON TRUE
         )
         SELECT
             docs.id,
