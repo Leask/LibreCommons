@@ -261,6 +261,95 @@ async def test_execute_query_keeps_regular_reads_on_read_pool(monkeypatch):
 
 
 @pytest.mark.anyio
+async def test_execute_query_retries_read_after_db_restart(monkeypatch):
+    primary_pool = _DummyPool('primary')
+    read_pool = _DummyPool('read')
+
+    monkeypatch.setattr(db, '_primary_pool', primary_pool)
+    monkeypatch.setattr(db, '_read_pools', [read_pool])
+    monkeypatch.setattr(
+        db,
+        '_pool_labels',
+        {
+            id(primary_pool): 'primary',
+            id(read_pool): 'read',
+        },
+    )
+    monkeypatch.setattr(db, 'DB_RETRY_ATTEMPTS', 2)
+
+    prewarm_reasons: list[str] = []
+    attempts = 0
+
+    def fake_schedule(reason: str) -> None:
+        prewarm_reasons.append(reason)
+
+    async def fake_query_db(
+        cur, sql=None, values=None, *, query_meta=None, **kwargs
+    ):
+        del cur, sql, values, kwargs
+        nonlocal attempts
+        attempts += 1
+        if attempts == 1:
+            raise db.OperationalError(
+                'terminating connection due to administrator command'
+            )
+        return query_meta
+
+    monkeypatch.setattr(db, '_schedule_vector_prewarm_refresh', fake_schedule)
+    monkeypatch.setattr(db, 'query_db', fake_query_db)
+
+    result = await db.execute_query(
+        f'SELECT * FROM {POLICY_DOC_TABLE}',
+        access_mode='read',
+    )
+
+    assert attempts == 2
+    assert prewarm_reasons == ['database reconnect on read']
+    assert result['role'] == 'read'
+    assert result['node_label'] == 'read'
+
+
+@pytest.mark.anyio
+async def test_execute_query_does_not_retry_writes_after_db_restart(
+    monkeypatch,
+):
+    primary_pool = _DummyPool('primary')
+
+    monkeypatch.setattr(db, '_primary_pool', primary_pool)
+    monkeypatch.setattr(db, '_read_pools', [primary_pool])
+    monkeypatch.setattr(db, '_pool_labels', {id(primary_pool): 'primary'})
+    monkeypatch.setattr(db, 'DB_RETRY_ATTEMPTS', 2)
+
+    prewarm_reasons: list[str] = []
+    attempts = 0
+
+    def fake_schedule(reason: str) -> None:
+        prewarm_reasons.append(reason)
+
+    async def fake_query_db(
+        cur, sql=None, values=None, *, query_meta=None, **kwargs
+    ):
+        del cur, sql, values, query_meta, kwargs
+        nonlocal attempts
+        attempts += 1
+        raise db.OperationalError(
+            'terminating connection due to administrator command'
+        )
+
+    monkeypatch.setattr(db, '_schedule_vector_prewarm_refresh', fake_schedule)
+    monkeypatch.setattr(db, 'query_db', fake_query_db)
+
+    with pytest.raises(db.OperationalError):
+        await db.execute_query(
+            f'UPDATE {POLICY_DOC_TABLE} SET updated_at = now()',
+            access_mode='primary',
+        )
+
+    assert attempts == 1
+    assert prewarm_reasons == ['database reconnect on primary']
+
+
+@pytest.mark.anyio
 async def test_ensure_extensions_uses_existing_pool_without_reinit(monkeypatch):
     primary_pool = _DummyPool('primary')
     monkeypatch.setattr(db, '_primary_pool', primary_pool)

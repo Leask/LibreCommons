@@ -8,6 +8,8 @@ import sys
 from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 from uuid import uuid4
 
+from psycopg import OperationalError
+from psycopg import errors as psycopg_errors
 from psycopg.rows import dict_row
 from psycopg.conninfo import make_conninfo
 from psycopg.types.json import Jsonb
@@ -65,6 +67,7 @@ _pool_runtime_config: Dict[str, Any] = {}
 _extensions_ensured = False
 _EXTENSION_LOCK = asyncio.Lock()
 _vector_prewarm_done = False
+_vector_prewarm_refresh_task: Optional[asyncio.Task] = None
 _VECTOR_PREWARM_LOCK = asyncio.Lock()
 
 _READ_KEYWORDS = {'SELECT', 'SHOW', 'DESCRIBE'}
@@ -101,6 +104,15 @@ DEFAULT_VECTOR_PREWARM_INDEXES = (
     f'{SCHEMA}.sys_chunks__vector__vchord_idx',
 )
 VECTOR_PREWARM_LOCK_KEY = 'commons_vector_prewarm'
+DB_RETRY_ATTEMPTS = max(0, _env_int('POSTGRES_RETRY_ATTEMPTS', 2))
+_RETRIABLE_DB_ERROR_TEXT = (
+    'terminating connection due to administrator command',
+    'server closed the connection unexpectedly',
+    'connection is closed',
+    'connection is lost',
+    'consuming input failed',
+    'the connection is closed',
+)
 
 _JSONB_FIELDS = {
     'article_ids',
@@ -364,6 +376,59 @@ def _should_use_read_pool(sql: Optional[str], access_mode: str) -> bool:
     return _is_read_query(sql)
 
 
+def _is_retriable_db_connection_error(exc: Exception) -> bool:
+    if isinstance(
+        exc,
+        (
+            psycopg_errors.AdminShutdown,
+            psycopg_errors.CrashShutdown,
+            psycopg_errors.CannotConnectNow,
+        ),
+    ):
+        return True
+
+    message = str(exc).lower()
+    if isinstance(exc, OperationalError):
+        return any(text in message for text in _RETRIABLE_DB_ERROR_TEXT)
+    return any(text in message for text in _RETRIABLE_DB_ERROR_TEXT)
+
+
+async def _background_vector_prewarm_refresh(reason: str) -> None:
+    global _vector_prewarm_refresh_task
+    try:
+        logger.info('Refreshing vector index prewarm after %s.', reason)
+        await prewarm_vector_indexes()
+    except Exception as exc:
+        logger.warning(
+            'Vector index prewarm refresh failed after %s: %s',
+            reason,
+            exc,
+            exc_info=True,
+        )
+    finally:
+        _vector_prewarm_refresh_task = None
+
+
+def _schedule_vector_prewarm_refresh(reason: str) -> None:
+    global _vector_prewarm_done, _vector_prewarm_refresh_task
+    _vector_prewarm_done = False
+
+    try:
+        loop = asyncio.get_running_loop()
+    except RuntimeError:
+        return
+
+    if (
+        _vector_prewarm_refresh_task is not None
+        and not _vector_prewarm_refresh_task.done()
+    ):
+        return
+
+    _vector_prewarm_refresh_task = loop.create_task(
+        _background_vector_prewarm_refresh(reason)
+    )
+
+
 def _render_sql_for_logging(sql, values):
     del values
     return sql or ''
@@ -503,40 +568,81 @@ async def query_db(cur, sql=None, values=None, *, query_meta=None, **kwargs):
         raise
 
 
-async def execute_query(sql, values=None, *, access_mode: str = 'auto'):
-    pool = (
-        await _get_random_read_pool()
-        if _should_use_read_pool(sql, access_mode)
-        else await get_pool()
+def _log_pool_timeout(
+    pool: AsyncConnectionPool,
+    *,
+    role: str,
+    node_label: str,
+    access_mode: str,
+    sql: Optional[str],
+) -> None:
+    stats = getattr(pool, 'get_stats', lambda: {})()
+    sql_preview = ' '.join(str(sql or '').split())[:220]
+    logger.error(
+        'PostgreSQL pool timeout role=%s node=%s requested_access=%s '
+        'stats=%s sql=%s',
+        role,
+        node_label,
+        access_mode,
+        stats,
+        sql_preview,
     )
-    role = 'primary' if pool is _primary_pool else 'read'
-    node_label = _pool_labels.get(id(pool), 'unknown')
-    try:
-        async with pool.connection() as conn:
-            async with conn.cursor(row_factory=dict_row) as cur:
-                return await query_db(
-                    cur,
-                    sql,
-                    values,
-                    query_meta={
-                        'requested_access': access_mode,
-                        'role': role,
-                        'node_label': node_label,
-                    },
-                )
-    except PoolTimeout:
-        stats = getattr(pool, 'get_stats', lambda: {})()
-        sql_preview = ' '.join(str(sql or '').split())[:220]
-        logger.error(
-            'PostgreSQL pool timeout role=%s node=%s requested_access=%s '
-            'stats=%s sql=%s',
-            role,
-            node_label,
-            access_mode,
-            stats,
-            sql_preview,
+
+
+async def execute_query(sql, values=None, *, access_mode: str = 'auto'):
+    use_read_pool = _should_use_read_pool(sql, access_mode)
+    max_attempts = 1 + (DB_RETRY_ATTEMPTS if use_read_pool else 0)
+    for attempt in range(max_attempts):
+        pool = (
+            await _get_random_read_pool()
+            if use_read_pool
+            else await get_pool()
         )
-        raise
+        role = 'primary' if pool is _primary_pool else 'read'
+        node_label = _pool_labels.get(id(pool), 'unknown')
+        try:
+            async with pool.connection() as conn:
+                async with conn.cursor(row_factory=dict_row) as cur:
+                    return await query_db(
+                        cur,
+                        sql,
+                        values,
+                        query_meta={
+                            'requested_access': access_mode,
+                            'role': role,
+                            'node_label': node_label,
+                        },
+                    )
+        except PoolTimeout:
+            _log_pool_timeout(
+                pool,
+                role=role,
+                node_label=node_label,
+                access_mode=access_mode,
+                sql=sql,
+            )
+            raise
+        except Exception as exc:
+            if _is_retriable_db_connection_error(exc):
+                _schedule_vector_prewarm_refresh(
+                    f'database reconnect on {node_label}'
+                )
+                if attempt + 1 < max_attempts:
+                    logger.warning(
+                        'PostgreSQL connection error role=%s node=%s '
+                        'requested_access=%s attempt=%s/%s; retrying read '
+                        'query: %s',
+                        role,
+                        node_label,
+                        access_mode,
+                        attempt + 1,
+                        max_attempts,
+                        exc,
+                    )
+                    continue
+            raise
+
+    raise RuntimeError('PostgreSQL query retry loop exhausted unexpectedly.')
 
 
 async def ensure_extensions() -> None:

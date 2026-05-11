@@ -1,10 +1,17 @@
 import logging
 from dataclasses import dataclass
 from typing import Any, Awaitable, Callable, Dict, List, Optional, Sequence
+from uuid import uuid4
 
 from lib.embedding import TEI_TOKEN_LIMIT, text_encode, trim_tokens
 from lib.db import execute, query
 from lib.db import table_name
+from lib.sql import build_claim_preprocess_item_sql
+from lib.worker_claims import (
+    DEFAULT_WORKER_CLAIM_LEASE_SECONDS,
+    WORKER_CLAIMS_TABLE,
+    release_worker_claim_safely,
+)
 
 from .postprocess import _build_paper_vector_parts
 
@@ -46,23 +53,38 @@ class PreprocessWorker:
         query_fn: Callable[..., Awaitable[List[dict]]] = query,
         execute_fn: Callable[..., Awaitable[Any]] = execute,
         encode_fn: Callable[..., Awaitable[Optional[list]]] = text_encode,
+        release_claim_fn: Callable[..., Awaitable[None]] = (
+            release_worker_claim_safely
+        ),
+        worker_id: Optional[str] = None,
+        lease_seconds: int = DEFAULT_WORKER_CLAIM_LEASE_SECONDS,
     ) -> None:
         self.config = config
         self.query_fn = query_fn
         self.execute_fn = execute_fn
         self.encode_fn = encode_fn
+        self.release_claim_fn = release_claim_fn
+        self.worker_id = worker_id or str(uuid4())
+        self.lease_seconds = int(lease_seconds)
         self.dataset_name = config.name
 
     async def get_next_item(self) -> Optional[dict]:
-        sql = (
-            f'SELECT {self.config.pk_field} AS id, title, abstract, '
-            f'introduction '
-            f'FROM {self.config.table_name} '
-            f'WHERE vector IS NULL '
-            f'ORDER BY updated_at ASC, {self.config.pk_field} ASC '
-            f'LIMIT 1'
+        task_type = f'preprocess:{self.config.name}'
+        rows = await self.query_fn(
+            build_claim_preprocess_item_sql(
+                item_table_name=self.config.table_name,
+                claim_table_name=WORKER_CLAIMS_TABLE,
+                pk_field=self.config.pk_field,
+            ),
+            (
+                task_type,
+                task_type,
+                task_type,
+                self.worker_id,
+                self.lease_seconds,
+            ),
+            access_mode='primary',
         )
-        rows = await self.query_fn(sql)
         return rows[0] if rows else None
 
     @staticmethod
@@ -121,6 +143,7 @@ class PreprocessWorker:
 
         stats = {'processed': 1, 'success': 0, 'skipped': 0, 'errors': 0}
         pk_val = item['id']
+        claim_key = item.get('claim_key')
 
         try:
             processed = await self.process_item(item)
@@ -143,6 +166,11 @@ class PreprocessWorker:
             )
             await self.mark_attempted(pk_val)
             stats['errors'] = 1
+        finally:
+            await self.release_claim_fn(
+                task_key=claim_key,
+                worker_id=self.worker_id,
+            )
 
         logger.info('Cycle finished (%s): %s', self.config.name, stats)
         return {

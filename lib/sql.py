@@ -829,6 +829,243 @@ def build_markdown_priority_queue_storage_statements(
     ]
 
 
+def build_worker_claim_storage_statements(
+    *,
+    table_name: str,
+) -> list[str]:
+    return [
+        f"""
+        CREATE TABLE IF NOT EXISTS {table_name} (
+            task_key TEXT PRIMARY KEY,
+            task_type TEXT NOT NULL,
+            worker_id UUID NOT NULL,
+            claimed_until TIMESTAMPTZ NOT NULL,
+            created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            CHECK (btrim(task_key) <> ''),
+            CHECK (btrim(task_type) <> '')
+        )
+        """.strip(),
+        f"""
+        CREATE INDEX IF NOT EXISTS sys_worker_claims__type_until__idx
+        ON {table_name} (task_type, claimed_until)
+        """.strip(),
+        f"""
+        CREATE INDEX IF NOT EXISTS sys_worker_claims__claimed_until__idx
+        ON {table_name} (claimed_until)
+        """.strip(),
+    ]
+
+
+def build_try_claim_worker_task_sql(
+    *,
+    table_name: str,
+) -> str:
+    return f"""
+        INSERT INTO {table_name} AS claims (
+            task_key,
+            task_type,
+            worker_id,
+            claimed_until
+        )
+        VALUES (
+            %s,
+            %s,
+            %s::uuid,
+            CURRENT_TIMESTAMP + (%s * interval '1 second')
+        )
+        ON CONFLICT (task_key) DO UPDATE
+        SET task_type = EXCLUDED.task_type,
+            worker_id = EXCLUDED.worker_id,
+            claimed_until = EXCLUDED.claimed_until,
+            updated_at = CURRENT_TIMESTAMP
+        WHERE claims.claimed_until <= CURRENT_TIMESTAMP
+           OR claims.worker_id = EXCLUDED.worker_id
+        RETURNING task_key
+    """.strip()
+
+
+def build_release_worker_claim_sql(
+    *,
+    table_name: str,
+) -> str:
+    return f"""
+        DELETE FROM {table_name}
+        WHERE task_key = %s
+          AND worker_id = %s::uuid
+    """.strip()
+
+
+def build_claim_preprocess_item_sql(
+    *,
+    item_table_name: str,
+    claim_table_name: str,
+    pk_field: str,
+) -> str:
+    task_key_expr = f"(%s || ':' || item.{pk_field}::text)"
+    return f"""
+        WITH candidate AS MATERIALIZED (
+            SELECT
+                item.{pk_field} AS id,
+                item.title,
+                item.abstract,
+                item.introduction,
+                {task_key_expr} AS claim_key
+            FROM {item_table_name} AS item
+            WHERE item.vector IS NULL
+              AND NOT EXISTS (
+                  SELECT 1
+                  FROM {claim_table_name} AS active_claim
+                  WHERE active_claim.task_key = {task_key_expr}
+                    AND active_claim.claimed_until > CURRENT_TIMESTAMP
+              )
+            ORDER BY item.updated_at ASC, item.{pk_field} ASC
+            LIMIT 1
+        ),
+        claimed AS (
+            INSERT INTO {claim_table_name} AS claims (
+                task_key,
+                task_type,
+                worker_id,
+                claimed_until
+            )
+            SELECT
+                candidate.claim_key,
+                %s,
+                %s::uuid,
+                CURRENT_TIMESTAMP + (%s * interval '1 second')
+            FROM candidate
+            ON CONFLICT (task_key) DO UPDATE
+            SET task_type = EXCLUDED.task_type,
+                worker_id = EXCLUDED.worker_id,
+                claimed_until = EXCLUDED.claimed_until,
+                updated_at = CURRENT_TIMESTAMP
+            WHERE claims.claimed_until <= CURRENT_TIMESTAMP
+               OR claims.worker_id = EXCLUDED.worker_id
+            RETURNING task_key
+        )
+        SELECT
+            candidate.id,
+            candidate.title,
+            candidate.abstract,
+            candidate.introduction,
+            candidate.claim_key
+        FROM candidate
+        JOIN claimed ON claimed.task_key = candidate.claim_key
+    """.strip()
+
+
+def build_claim_markdown_backfill_item_sql(
+    *,
+    item_table_name: str,
+    claim_table_name: str,
+    pk_field: str,
+) -> str:
+    task_key_expr = f"(%s || ':' || item.{pk_field}::text)"
+    return f"""
+        WITH candidate AS MATERIALIZED (
+            SELECT
+                item.{pk_field} AS id,
+                {task_key_expr} AS claim_key
+            FROM {item_table_name} AS item
+            WHERE NOT EXISTS (
+                SELECT 1
+                FROM {claim_table_name} AS active_claim
+                WHERE active_claim.task_key = {task_key_expr}
+                  AND active_claim.claimed_until > CURRENT_TIMESTAMP
+            )
+            ORDER BY item.updated_at ASC, item.{pk_field} ASC
+            LIMIT 1
+        ),
+        claimed AS (
+            INSERT INTO {claim_table_name} AS claims (
+                task_key,
+                task_type,
+                worker_id,
+                claimed_until
+            )
+            SELECT
+                candidate.claim_key,
+                %s,
+                %s::uuid,
+                CURRENT_TIMESTAMP + (%s * interval '1 second')
+            FROM candidate
+            ON CONFLICT (task_key) DO UPDATE
+            SET task_type = EXCLUDED.task_type,
+                worker_id = EXCLUDED.worker_id,
+                claimed_until = EXCLUDED.claimed_until,
+                updated_at = CURRENT_TIMESTAMP
+            WHERE claims.claimed_until <= CURRENT_TIMESTAMP
+               OR claims.worker_id = EXCLUDED.worker_id
+            RETURNING task_key
+        )
+        SELECT candidate.id, candidate.claim_key
+        FROM candidate
+        JOIN claimed ON claimed.task_key = candidate.claim_key
+    """.strip()
+
+
+def build_claim_markdown_priority_queue_item_sql(
+    *,
+    queue_table_name: str,
+    claim_table_name: str,
+) -> str:
+    task_key_expr = "(%s || ':' || queue.unified_id)"
+    return f"""
+        WITH candidate AS MATERIALIZED (
+            SELECT
+                queue.unified_id,
+                queue.dataset,
+                queue.priority,
+                queue.requested_at,
+                {task_key_expr} AS claim_key
+            FROM {queue_table_name} AS queue
+            WHERE queue.dataset = %s
+              AND NOT EXISTS (
+                  SELECT 1
+                  FROM {claim_table_name} AS active_claim
+                  WHERE active_claim.task_key = {task_key_expr}
+                    AND active_claim.claimed_until > CURRENT_TIMESTAMP
+              )
+            ORDER BY
+                queue.priority ASC,
+                queue.requested_at ASC,
+                queue.unified_id ASC
+            LIMIT 1
+        ),
+        claimed AS (
+            INSERT INTO {claim_table_name} AS claims (
+                task_key,
+                task_type,
+                worker_id,
+                claimed_until
+            )
+            SELECT
+                candidate.claim_key,
+                %s,
+                %s::uuid,
+                CURRENT_TIMESTAMP + (%s * interval '1 second')
+            FROM candidate
+            ON CONFLICT (task_key) DO UPDATE
+            SET task_type = EXCLUDED.task_type,
+                worker_id = EXCLUDED.worker_id,
+                claimed_until = EXCLUDED.claimed_until,
+                updated_at = CURRENT_TIMESTAMP
+            WHERE claims.claimed_until <= CURRENT_TIMESTAMP
+               OR claims.worker_id = EXCLUDED.worker_id
+            RETURNING task_key
+        )
+        SELECT
+            candidate.unified_id,
+            candidate.dataset,
+            candidate.priority,
+            candidate.requested_at,
+            candidate.claim_key
+        FROM candidate
+        JOIN claimed ON claimed.task_key = candidate.claim_key
+    """.strip()
+
+
 def build_upsert_markdown_priority_queue_sql(
     *,
     table_name: str,
@@ -847,20 +1084,6 @@ def build_upsert_markdown_priority_queue_sql(
         ON CONFLICT (unified_id) DO UPDATE
         SET priority = LEAST(queue.priority, EXCLUDED.priority)
         WHERE EXCLUDED.priority < queue.priority
-    """.strip()
-
-
-def build_next_markdown_priority_queue_item_sql(
-    *,
-    table_name: str,
-) -> str:
-    return f"""
-        SELECT unified_id, dataset, priority, requested_at
-        FROM {table_name}
-        WHERE dataset = %s
-        ORDER BY priority ASC, requested_at ASC, unified_id ASC
-        LIMIT 1
-        FOR UPDATE SKIP LOCKED
     """.strip()
 
 
@@ -3229,47 +3452,53 @@ def build_hybrid_search_policy_sql(
                 0.0::real
             ) AS max_bm25_score
             FROM filtered_docs
+        ),
+        scored AS (
+            SELECT
+                docs.*,
+                CASE
+                    WHEN max_scores.max_bm25_score > 0.0::real
+                        THEN docs.bm25_score
+                            / max_scores.max_bm25_score
+                    ELSE 0.0::real
+                END AS bm25_norm
+            FROM filtered_docs AS docs
+            CROSS JOIN pool_max AS max_scores
         )
         SELECT
-            docs.doc_id::text AS doc_id,
-            docs.doc_title,
-            docs.description,
-            docs.source_slug,
-            docs.instrument,
-            docs.bindingness,
-            docs.binding_scope,
-            docs.canonical_citation,
-            docs.canonical_key,
-            docs.jurisdiction_code,
-            docs.jurisdiction_name,
-            docs.issuing_body_id::text AS issuing_body_id,
-            docs.issuing_body,
-            docs.doc_status,
-            docs.version_kind,
-            docs.authored_at,
-            docs.publish_date,
-            docs.published_at,
-            docs.effective_from,
-            docs.effective_to,
-            docs.as_of_date,
-            docs.source_homepage,
+            scored.doc_id::text AS doc_id,
+            scored.doc_title,
+            scored.description,
+            scored.source_slug,
+            scored.instrument,
+            scored.bindingness,
+            scored.binding_scope,
+            scored.canonical_citation,
+            scored.canonical_key,
+            scored.jurisdiction_code,
+            scored.jurisdiction_name,
+            scored.issuing_body_id::text AS issuing_body_id,
+            scored.issuing_body,
+            scored.doc_status,
+            scored.version_kind,
+            scored.authored_at,
+            scored.publish_date,
+            scored.published_at,
+            scored.effective_from,
+            scored.effective_to,
+            scored.as_of_date,
+            scored.source_homepage,
             NULL::text AS top_chunk_id,
             NULL::text AS top_chunk_content,
             NULL::integer AS top_chunk_chars,
             NULL::int4 AS matched_chunks,
             NULL::real AS vector_distance,
-            docs.bm25_score,
+            scored.bm25_score,
             0.0::double precision AS vector_sim,
-            CASE
-                WHEN max_scores.max_bm25_score > 0.0::real
-                    THEN docs.bm25_score
-                        / max_scores.max_bm25_score
-                ELSE 0.0::real
-            END AS bm25_norm,
+            scored.bm25_norm,
             {hybrid_bm25_component_sql} AS fusion_score
-        FROM filtered_docs AS docs
-        CROSS JOIN pool_max AS max_scores
-        ORDER BY fusion_score DESC, docs.doc_id
+        FROM scored
+        ORDER BY fusion_score DESC, scored.doc_id
         LIMIT {limit}"""
         values = (
             query_text,
@@ -3766,6 +3995,9 @@ __all__ = [
     'build_load_oai_task_sql',
     'build_mark_oai_completed_sql',
     'build_markdown_priority_queue_storage_statements',
+    'build_claim_markdown_backfill_item_sql',
+    'build_claim_markdown_priority_queue_item_sql',
+    'build_claim_preprocess_item_sql',
     'build_note_upstream_error_sql',
     'build_oai_progress_storage_statements',
     'build_policy_knowledge_cutoff_sql',
@@ -3773,8 +4005,8 @@ __all__ = [
     'build_policy_publish_date_as_date_sql',
     'build_pubmed_filter_sql',
     'build_record_oai_attempt_sql',
-    'build_next_markdown_priority_queue_item_sql',
     'build_delete_markdown_priority_queue_item_sql',
+    'build_release_worker_claim_sql',
     'build_resolve_policy_doc_id_sql',
     'build_revoke_api_key_sql',
     'build_upsert_arxiv_metadata_sql',
@@ -3796,6 +4028,8 @@ __all__ = [
     'build_upsert_document_chunk_sql',
     'build_upstream_gate_storage_statements',
     'build_usage_storage_statements',
+    'build_try_claim_worker_task_sql',
+    'build_worker_claim_storage_statements',
     'CHUNK_HYBRID_BM25_CANDIDATE_K',
     'CHUNK_HYBRID_VECTOR_CANDIDATE_K',
     'hybrid_bm25_component_sql',

@@ -9,6 +9,8 @@ from hamster.pubmed_citations import (
 
 def test_pubmed_impact_worker_updates_oldest_article():
     query_calls = []
+    claim_calls = []
+    release_calls = []
 
     async def fake_query(sql, params=None, **kwargs):
         query_calls.append((sql, params, kwargs))
@@ -32,7 +34,19 @@ def test_pubmed_impact_worker_updates_oldest_article():
             'impact_score_changed': True,
         }]
 
-    worker = PubMedImpactMaintenanceWorker(query_fn=fake_query)
+    async def fake_claim(**kwargs):
+        claim_calls.append(kwargs)
+        return True
+
+    async def fake_release(**kwargs):
+        release_calls.append(kwargs)
+
+    worker = PubMedImpactMaintenanceWorker(
+        query_fn=fake_query,
+        claim_fn=fake_claim,
+        release_claim_fn=fake_release,
+        worker_id='00000000-0000-0000-0000-000000000005',
+    )
 
     result = asyncio.run(worker.run_cycle())
 
@@ -80,6 +94,16 @@ def test_pubmed_impact_worker_updates_oldest_article():
     assert 'impact_score = metrics.impact_score::real' in sql
     assert 'impact_meta = jsonb_build_object(' in sql
     assert 'updated_at = CURRENT_TIMESTAMP' in sql
+    assert claim_calls == [{
+        'task_key': 'maintenance:pubmed_impact',
+        'task_type': 'pubmed_impact_maintenance',
+        'worker_id': '00000000-0000-0000-0000-000000000005',
+        'lease_seconds': worker.lease_seconds,
+    }]
+    assert release_calls == [{
+        'task_key': 'maintenance:pubmed_impact',
+        'worker_id': '00000000-0000-0000-0000-000000000005',
+    }]
 
 
 def test_pubmed_impact_worker_reports_idle_when_no_articles():
@@ -87,7 +111,18 @@ def test_pubmed_impact_worker_reports_idle_when_no_articles():
         del sql, params, kwargs
         return []
 
-    worker = PubMedImpactMaintenanceWorker(query_fn=fake_query)
+    async def fake_claim(**kwargs):
+        del kwargs
+        return True
+
+    async def fake_release(**kwargs):
+        del kwargs
+
+    worker = PubMedImpactMaintenanceWorker(
+        query_fn=fake_query,
+        claim_fn=fake_claim,
+        release_claim_fn=fake_release,
+    )
 
     result = asyncio.run(worker.run_cycle())
 
@@ -112,7 +147,18 @@ def test_pubmed_impact_worker_reports_errors():
         del sql, params, kwargs
         raise RuntimeError('boom')
 
-    worker = PubMedImpactMaintenanceWorker(query_fn=fake_query)
+    async def fake_claim(**kwargs):
+        del kwargs
+        return True
+
+    async def fake_release(**kwargs):
+        del kwargs
+
+    worker = PubMedImpactMaintenanceWorker(
+        query_fn=fake_query,
+        claim_fn=fake_claim,
+        release_claim_fn=fake_release,
+    )
 
     result = asyncio.run(worker.run_cycle())
 

@@ -13,15 +13,18 @@ def test_preprocess_worker_updates_vector_and_updated_at():
     query_calls = []
     execute_calls = []
     encode_calls = []
+    release_calls = []
 
-    async def fake_query(sql, params=None):
-        query_calls.append((sql, params))
-        assert 'WHERE vector IS NULL' in sql
+    async def fake_query(sql, params=None, **kwargs):
+        query_calls.append((sql, params, kwargs))
+        assert 'WHERE item.vector IS NULL' in sql
+        assert 'INSERT INTO commons.sys_worker_claims' in sql
         return [{
             'id': '1',
             'title': 'Title',
             'abstract': 'Abstract',
             'introduction': 'Introduction',
+            'claim_key': 'preprocess:arxiv:1',
         }]
 
     async def fake_execute(sql, params):
@@ -31,6 +34,9 @@ def test_preprocess_worker_updates_vector_and_updated_at():
     async def fake_encode(text):
         encode_calls.append(text)
         return [0.1, 0.2]
+
+    async def fake_release(**kwargs):
+        release_calls.append(kwargs)
 
     worker = PreprocessWorker(
         DatasetConfig(
@@ -42,6 +48,8 @@ def test_preprocess_worker_updates_vector_and_updated_at():
         query_fn=fake_query,
         execute_fn=fake_execute,
         encode_fn=fake_encode,
+        release_claim_fn=fake_release,
+        worker_id='00000000-0000-0000-0000-000000000001',
     )
 
     result = asyncio.run(worker.run_cycle())
@@ -57,14 +65,12 @@ def test_preprocess_worker_updates_vector_and_updated_at():
         'operations': [],
         'active': True,
     }
-    assert query_calls == [(
-        f'SELECT id AS id, title, abstract, introduction '
-        f'FROM {ARXIV_TABLE} '
-        f'WHERE vector IS NULL '
-        f'ORDER BY updated_at ASC, id ASC '
-        f'LIMIT 1',
-        None,
-    )]
+    assert len(query_calls) == 1
+    sql, params, kwargs = query_calls[0]
+    assert f'FROM {ARXIV_TABLE} AS item' in sql
+    assert 'ORDER BY item.updated_at ASC, item.id ASC' in sql
+    assert params[:3] == ('preprocess:arxiv',) * 3
+    assert kwargs == {'access_mode': 'primary'}
     assert encode_calls == [
         'Title\nTitle\nAbstract\nAbstract\nIntroduction\nIntroduction',
     ]
@@ -75,27 +81,28 @@ def test_preprocess_worker_updates_vector_and_updated_at():
         f'WHERE id = %s',
         ([0.1, 0.2], '1'),
     )]
+    assert release_calls == [{
+        'task_key': 'preprocess:arxiv:1',
+        'worker_id': '00000000-0000-0000-0000-000000000001',
+    }]
 
 
 def test_pubmed_preprocess_worker_updates_vector_and_updated_at():
     execute_calls = []
     encode_calls = []
+    release_calls = []
 
-    async def fake_query(sql, params=None):
-        del params
-        assert (
-            sql
-            == f'SELECT pmcid AS id, title, abstract, introduction '
-            f'FROM {PUBMED_TABLE} '
-            f'WHERE vector IS NULL '
-            f'ORDER BY updated_at ASC, pmcid ASC '
-            f'LIMIT 1'
-        )
+    async def fake_query(sql, params=None, **kwargs):
+        assert f'FROM {PUBMED_TABLE} AS item' in sql
+        assert 'ORDER BY item.updated_at ASC, item.pmcid ASC' in sql
+        assert params[:3] == ('preprocess:pubmed',) * 3
+        assert kwargs == {'access_mode': 'primary'}
         return [{
             'id': '11839593',
             'title': 'Title',
             'abstract': 'Abstract',
             'introduction': '',
+            'claim_key': 'preprocess:pubmed:11839593',
         }]
 
     async def fake_execute(sql, params):
@@ -105,6 +112,9 @@ def test_pubmed_preprocess_worker_updates_vector_and_updated_at():
     async def fake_encode(text):
         encode_calls.append(text)
         return [0.3, 0.4]
+
+    async def fake_release(**kwargs):
+        release_calls.append(kwargs)
 
     worker = PreprocessWorker(
         DatasetConfig(
@@ -116,6 +126,8 @@ def test_pubmed_preprocess_worker_updates_vector_and_updated_at():
         query_fn=fake_query,
         execute_fn=fake_execute,
         encode_fn=fake_encode,
+        release_claim_fn=fake_release,
+        worker_id='00000000-0000-0000-0000-000000000002',
     )
 
     result = asyncio.run(worker.run_cycle())
@@ -139,18 +151,24 @@ def test_pubmed_preprocess_worker_updates_vector_and_updated_at():
         f'WHERE pmcid = %s',
         ([0.3, 0.4], '11839593'),
     )]
+    assert release_calls == [{
+        'task_key': 'preprocess:pubmed:11839593',
+        'worker_id': '00000000-0000-0000-0000-000000000002',
+    }]
 
 
 def test_preprocess_worker_touches_updated_at_on_failure():
     execute_calls = []
+    release_calls = []
 
-    async def fake_query(sql, params=None):
-        del sql, params
+    async def fake_query(sql, params=None, **kwargs):
+        del sql, params, kwargs
         return [{
             'id': '2',
             'title': 'Title',
             'abstract': 'Abstract',
             'introduction': '',
+            'claim_key': 'preprocess:arxiv:2',
         }]
 
     async def fake_execute(sql, params):
@@ -160,6 +178,9 @@ def test_preprocess_worker_touches_updated_at_on_failure():
     async def fake_encode(text):
         del text
         raise RuntimeError('boom')
+
+    async def fake_release(**kwargs):
+        release_calls.append(kwargs)
 
     worker = PreprocessWorker(
         DatasetConfig(
@@ -171,6 +192,8 @@ def test_preprocess_worker_touches_updated_at_on_failure():
         query_fn=fake_query,
         execute_fn=fake_execute,
         encode_fn=fake_encode,
+        release_claim_fn=fake_release,
+        worker_id='00000000-0000-0000-0000-000000000003',
     )
 
     result = asyncio.run(worker.run_cycle())
@@ -192,6 +215,10 @@ def test_preprocess_worker_touches_updated_at_on_failure():
         f'WHERE id = %s',
         ('2',),
     )]
+    assert release_calls == [{
+        'task_key': 'preprocess:arxiv:2',
+        'worker_id': '00000000-0000-0000-0000-000000000003',
+    }]
 
 
 def test_preprocess_worker_returns_none_when_no_work():
@@ -205,8 +232,8 @@ def test_preprocess_worker_returns_none_when_no_work():
         query_fn=lambda sql, params=None: [],
     )
 
-    async def _empty_query(sql, params=None):
-        del sql, params
+    async def _empty_query(sql, params=None, **kwargs):
+        del sql, params, kwargs
         return []
 
     worker.query_fn = _empty_query
@@ -216,14 +243,16 @@ def test_preprocess_worker_returns_none_when_no_work():
 
 def test_preprocess_worker_skips_empty_vector_text_without_error():
     execute_calls = []
+    release_calls = []
 
-    async def fake_query(sql, params=None):
-        del sql, params
+    async def fake_query(sql, params=None, **kwargs):
+        del sql, params, kwargs
         return [{
             'id': '3',
             'title': '',
             'abstract': '',
             'introduction': '',
+            'claim_key': 'preprocess:pubmed:3',
         }]
 
     async def fake_execute(sql, params):
@@ -232,6 +261,9 @@ def test_preprocess_worker_skips_empty_vector_text_without_error():
 
     async def fake_encode(text):
         raise AssertionError(f'encode should not be called: {text!r}')
+
+    async def fake_release(**kwargs):
+        release_calls.append(kwargs)
 
     worker = PreprocessWorker(
         DatasetConfig(
@@ -243,6 +275,8 @@ def test_preprocess_worker_skips_empty_vector_text_without_error():
         query_fn=fake_query,
         execute_fn=fake_execute,
         encode_fn=fake_encode,
+        release_claim_fn=fake_release,
+        worker_id='00000000-0000-0000-0000-000000000004',
     )
 
     result = asyncio.run(worker.run_cycle())
@@ -264,6 +298,10 @@ def test_preprocess_worker_skips_empty_vector_text_without_error():
         f'WHERE pmcid = %s',
         ('3',),
     )]
+    assert release_calls == [{
+        'task_key': 'preprocess:pubmed:3',
+        'worker_id': '00000000-0000-0000-0000-000000000004',
+    }]
 
 
 def test_preprocess_worker_uses_one_second_cadence():

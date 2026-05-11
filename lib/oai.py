@@ -7,6 +7,7 @@ from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from typing import Any, Awaitable, Callable, Generic, List, Optional, Sequence, Tuple, TypeVar
+from uuid import uuid4
 
 import requests
 
@@ -28,6 +29,11 @@ from lib.upstream import (
     run_upstream_operation,
 )
 from lib.utilitas import HEADERS
+from lib.worker_claims import (
+    DEFAULT_WORKER_CLAIM_LEASE_SECONDS,
+    release_worker_claim_safely,
+    try_claim_worker_task,
+)
 
 
 RecordType = TypeVar('RecordType')
@@ -169,6 +175,10 @@ class BaseOAIHarvester(ABC, Generic[RecordType]):
         self.too_many_requests_backoff_seconds = (
             too_many_requests_backoff_seconds
         )
+        self.worker_id = str(uuid4())
+        self.claim_key = f'oai:{self.dataset_name}'
+        self.claim_type = f'oai:{self.dataset_name}'
+        self.claim_lease_seconds = DEFAULT_WORKER_CLAIM_LEASE_SECONDS
 
         self._prepared = False
         self.operations: Optional[List[dict]] = None
@@ -262,10 +272,29 @@ class BaseOAIHarvester(ABC, Generic[RecordType]):
             operations = self._handle_dryrun_ops('Dryrun: no operations to execute.')
             return None, operations
 
-        stats = await self.process_task(task)
-        self.log_task_complete(stats)
-        operations = self._handle_dryrun_ops('Dryrun: cycle completed (no operations recorded).')
-        return stats, operations
+        if not GlobalConfig.DRYRUN:
+            claimed = await try_claim_worker_task(
+                task_key=self.claim_key,
+                task_type=self.claim_type,
+                worker_id=self.worker_id,
+                lease_seconds=self.claim_lease_seconds,
+            )
+            if not claimed:
+                return None, []
+
+        try:
+            stats = await self.process_task(task)
+            self.log_task_complete(stats)
+            operations = self._handle_dryrun_ops(
+                'Dryrun: cycle completed (no operations recorded).'
+            )
+            return stats, operations
+        finally:
+            if not GlobalConfig.DRYRUN:
+                await release_worker_claim_safely(
+                    task_key=self.claim_key,
+                    worker_id=self.worker_id,
+                )
 
     # --- lifecycle helpers ---------------------------------------------
 

@@ -1,5 +1,6 @@
 import logging
 from typing import Any, Awaitable, Callable, Dict, Optional
+from uuid import uuid4
 
 from lib.db import query
 from lib.retrieval import ensure_query_cache_storage
@@ -9,6 +10,11 @@ from lib.sql import (
     build_cleanup_sys_chunks_sql,
 )
 from lib.tools import ensure_document_chunk_storage
+from lib.worker_claims import (
+    DEFAULT_WORKER_CLAIM_LEASE_SECONDS,
+    release_worker_claim_safely,
+    try_claim_worker_task,
+)
 
 
 logger = logging.getLogger(__name__)
@@ -33,12 +39,23 @@ class CleanupWorker:
         cache_entry_retention_limit: int = (
             DEFAULT_CACHE_ENTRY_RETENTION_LIMIT
         ),
+        claim_fn: Callable[..., Awaitable[bool]] = try_claim_worker_task,
+        release_claim_fn: Callable[..., Awaitable[None]] = (
+            release_worker_claim_safely
+        ),
+        worker_id: Optional[str] = None,
+        lease_seconds: int = DEFAULT_WORKER_CLAIM_LEASE_SECONDS,
     ) -> None:
         self.query_fn = query_fn
         self.ensure_chunk_storage_fn = ensure_chunk_storage_fn
         self.chunk_document_retention_limit = chunk_document_retention_limit
         self.cache_entry_retention_limit = cache_entry_retention_limit
+        self.claim_fn = claim_fn
+        self.release_claim_fn = release_claim_fn
+        self.worker_id = worker_id or str(uuid4())
+        self.lease_seconds = int(lease_seconds)
         self.dataset_name = 'cleanup'
+        self.claim_key = 'maintenance:cleanup'
 
     async def cleanup_sys_chunks(self) -> dict[str, int]:
         await self.ensure_chunk_storage_fn()
@@ -70,6 +87,15 @@ class CleanupWorker:
         }
 
     async def run_cycle(self) -> Optional[Dict[str, Any]]:
+        claimed = await self.claim_fn(
+            task_key=self.claim_key,
+            task_type=self.dataset_name,
+            worker_id=self.worker_id,
+            lease_seconds=self.lease_seconds,
+        )
+        if not claimed:
+            return None
+
         stats = {
             'checked': 2,
             'deleted_documents': 0,
@@ -114,6 +140,11 @@ class CleanupWorker:
                 'Cleanup worker failed: %s',
                 exc,
                 exc_info=True,
+            )
+        finally:
+            await self.release_claim_fn(
+                task_key=self.claim_key,
+                worker_id=self.worker_id,
             )
 
         return {

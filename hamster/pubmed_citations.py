@@ -1,8 +1,14 @@
 import logging
 from typing import Any, Awaitable, Callable, Dict, Optional
+from uuid import uuid4
 
 from lib.db import query, table_name
 from lib.sql import build_update_pubmed_impact_metrics_sql
+from lib.worker_claims import (
+    DEFAULT_WORKER_CLAIM_LEASE_SECONDS,
+    release_worker_claim_safely,
+    try_claim_worker_task,
+)
 
 
 logger = logging.getLogger(__name__)
@@ -18,11 +24,31 @@ class PubMedImpactMaintenanceWorker:
         self,
         *,
         query_fn: Callable[..., Awaitable[list[dict]]] = query,
+        claim_fn: Callable[..., Awaitable[bool]] = try_claim_worker_task,
+        release_claim_fn: Callable[..., Awaitable[None]] = (
+            release_worker_claim_safely
+        ),
+        worker_id: Optional[str] = None,
+        lease_seconds: int = DEFAULT_WORKER_CLAIM_LEASE_SECONDS,
     ) -> None:
         self.query_fn = query_fn
+        self.claim_fn = claim_fn
+        self.release_claim_fn = release_claim_fn
+        self.worker_id = worker_id or str(uuid4())
+        self.lease_seconds = int(lease_seconds)
         self.dataset_name = 'pubmed_impact_maintenance'
+        self.claim_key = 'maintenance:pubmed_impact'
 
     async def run_cycle(self) -> Optional[Dict[str, Any]]:
+        claimed = await self.claim_fn(
+            task_key=self.claim_key,
+            task_type=self.dataset_name,
+            worker_id=self.worker_id,
+            lease_seconds=self.lease_seconds,
+        )
+        if not claimed:
+            return None
+
         sql = build_update_pubmed_impact_metrics_sql(
             article_table_name=PUBMED_ARTICLE_TABLE,
             citation_table_name=PUBMED_CITATION_TABLE,
@@ -49,6 +75,11 @@ class PubMedImpactMaintenanceWorker:
                 'operations': [],
                 'active': True,
             }
+        finally:
+            await self.release_claim_fn(
+                task_key=self.claim_key,
+                worker_id=self.worker_id,
+            )
 
         if not rows:
             return {

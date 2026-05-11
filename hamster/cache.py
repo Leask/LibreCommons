@@ -1,6 +1,7 @@
 import logging
 from dataclasses import dataclass
 from typing import Any, Awaitable, Callable, Dict, List, Literal, Optional, Sequence
+from uuid import uuid4
 
 from lib.arxiv import (
     get_arxiv_markdown_content,
@@ -13,10 +14,16 @@ from lib.pubmed import (
 )
 from lib.retrieval import parse_identifier
 from lib.sql import (
+    build_claim_markdown_backfill_item_sql,
+    build_claim_markdown_priority_queue_item_sql,
     build_delete_markdown_priority_queue_item_sql,
-    build_next_markdown_priority_queue_item_sql,
 )
 from lib.upstream import UpstreamBusyError, upstream_request_priority
+from lib.worker_claims import (
+    DEFAULT_WORKER_CLAIM_LEASE_SECONDS,
+    WORKER_CLAIMS_TABLE,
+    release_worker_claim_safely,
+)
 
 
 logger = logging.getLogger(__name__)
@@ -66,48 +73,97 @@ class MarkdownCacheWorker:
         query_fn: Callable[..., Awaitable[List[dict]]] = query,
         execute_fn: Callable[..., Awaitable[Any]] = execute,
         cached_markdown_fn: Callable[..., Awaitable[Any]] = cached_markdown,
+        release_claim_fn: Callable[..., Awaitable[None]] = (
+            release_worker_claim_safely
+        ),
+        worker_id: Optional[str] = None,
+        lease_seconds: int = DEFAULT_WORKER_CLAIM_LEASE_SECONDS,
     ) -> None:
         self.config = config
         self.query_fn = query_fn
         self.execute_fn = execute_fn
         self.cached_markdown_fn = cached_markdown_fn
+        self.release_claim_fn = release_claim_fn
+        self.worker_id = worker_id or str(uuid4())
+        self.lease_seconds = int(lease_seconds)
         self.dataset_name = config.name
 
     async def get_next_item(self) -> Optional[dict]:
-        queue_sql = build_next_markdown_priority_queue_item_sql(
-            table_name=MARKDOWN_PRIORITY_QUEUE_TABLE,
-        )
-        queue_rows = await self.query_fn(
-            queue_sql,
-            (self.config.name,),
-            access_mode='primary',
-        )
-        for queue_row in queue_rows:
+        while True:
+            queue_task_type = f'markdown_priority:{self.config.name}'
+            queue_rows = await self.query_fn(
+                build_claim_markdown_priority_queue_item_sql(
+                    queue_table_name=MARKDOWN_PRIORITY_QUEUE_TABLE,
+                    claim_table_name=WORKER_CLAIMS_TABLE,
+                ),
+                (
+                    queue_task_type,
+                    self.config.name,
+                    queue_task_type,
+                    queue_task_type,
+                    self.worker_id,
+                    self.lease_seconds,
+                ),
+                access_mode='primary',
+            )
+            if not queue_rows:
+                break
+
+            queue_row = queue_rows[0]
             queue_id = str(queue_row.get('unified_id') or '').strip()
+            claim_key = queue_row.get('claim_key')
             try:
                 source, id_type, id_value = parse_identifier(queue_id)
             except ValueError:
-                await self.delete_priority_item(queue_id)
+                try:
+                    await self.delete_priority_item(queue_id)
+                finally:
+                    await self.release_claim_fn(
+                        task_key=claim_key,
+                        worker_id=self.worker_id,
+                    )
                 continue
             if source != self.config.name:
-                await self.delete_priority_item(queue_id)
+                try:
+                    await self.delete_priority_item(queue_id)
+                finally:
+                    await self.release_claim_fn(
+                        task_key=claim_key,
+                        worker_id=self.worker_id,
+                    )
                 continue
             if source == 'pubmed' and id_type != 'pmcid':
-                await self.delete_priority_item(queue_id)
+                try:
+                    await self.delete_priority_item(queue_id)
+                finally:
+                    await self.release_claim_fn(
+                        task_key=claim_key,
+                        worker_id=self.worker_id,
+                    )
                 continue
             return {
                 'id': id_value,
                 'document_id': self.document_id_for(id_value),
                 'queue_unified_id': queue_id,
+                'claim_key': claim_key,
             }
 
-        sql = (
-            f'SELECT {self.config.pk_field} AS id '
-            f'FROM {self.config.table_name} '
-            f'ORDER BY updated_at ASC, {self.config.pk_field} ASC '
-            f'LIMIT 1'
+        backfill_task_type = f'markdown_backfill:{self.config.name}'
+        rows = await self.query_fn(
+            build_claim_markdown_backfill_item_sql(
+                item_table_name=self.config.table_name,
+                claim_table_name=WORKER_CLAIMS_TABLE,
+                pk_field=self.config.pk_field,
+            ),
+            (
+                backfill_task_type,
+                backfill_task_type,
+                backfill_task_type,
+                self.worker_id,
+                self.lease_seconds,
+            ),
+            access_mode='primary',
         )
-        rows = await self.query_fn(sql)
         return rows[0] if rows else None
 
     def document_id_for(self, pk_val: Any) -> str:
@@ -169,6 +225,7 @@ class MarkdownCacheWorker:
         pk_val = item['id']
         document_id = item.get('document_id')
         queue_unified_id = item.get('queue_unified_id')
+        claim_key = item.get('claim_key')
         should_touch = True
         should_delete_priority_item = False
 
@@ -206,10 +263,16 @@ class MarkdownCacheWorker:
             stats['errors'] = 1
             should_delete_priority_item = True
         finally:
-            if should_touch:
-                await self.touch_updated_at(pk_val)
-            if queue_unified_id and should_delete_priority_item:
-                await self.delete_priority_item(queue_unified_id)
+            try:
+                if should_touch:
+                    await self.touch_updated_at(pk_val)
+                if queue_unified_id and should_delete_priority_item:
+                    await self.delete_priority_item(queue_unified_id)
+            finally:
+                await self.release_claim_fn(
+                    task_key=claim_key,
+                    worker_id=self.worker_id,
+                )
 
         logger.info('Cycle finished (%s markdown): %s', self.config.name, stats)
         return {

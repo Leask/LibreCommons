@@ -9,6 +9,7 @@ from lib.env import GlobalConfig, load_root_env
 from lib.markdown_queue import ensure_markdown_priority_queue_storage
 from lib.reranker import ensure_reranker_ready
 from lib.sql import build_reset_oai_progress_sql
+from lib.worker_claims import ensure_worker_claim_storage
 
 from .cache import MarkdownCacheWorker, build_default_markdown_cache_workers
 from .cleanup import CleanupWorker
@@ -100,6 +101,7 @@ def run(name: Optional[str]) -> None:
             primary_only=True,
             application_name=f'hamster@{os.getpid()}',
         )
+        await ensure_worker_claim_storage()
         await ensure_markdown_priority_queue_storage()
         dataset_names = select_datasets(name)
         logger.info(

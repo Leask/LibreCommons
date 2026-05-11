@@ -6,6 +6,8 @@ from hamster.cleanup import CleanupWorker, SYS_CACHE_TABLE, SYS_CHUNKS_TABLE
 def test_cleanup_worker_deletes_old_documents_by_document_group():
     query_calls = []
     ensure_calls = []
+    claim_calls = []
+    release_calls = []
 
     async def fake_query(sql, params=None, **kwargs):
         query_calls.append((sql, params, kwargs))
@@ -23,9 +25,19 @@ def test_cleanup_worker_deletes_old_documents_by_document_group():
     async def fake_ensure_storage():
         ensure_calls.append(True)
 
+    async def fake_claim(**kwargs):
+        claim_calls.append(kwargs)
+        return True
+
+    async def fake_release(**kwargs):
+        release_calls.append(kwargs)
+
     worker = CleanupWorker(
         query_fn=fake_query,
         ensure_chunk_storage_fn=fake_ensure_storage,
+        claim_fn=fake_claim,
+        release_claim_fn=fake_release,
+        worker_id='00000000-0000-0000-0000-000000000006',
     )
 
     result = asyncio.run(worker.run_cycle())
@@ -57,6 +69,16 @@ def test_cleanup_worker_deletes_old_documents_by_document_group():
     assert f'DELETE FROM {SYS_CACHE_TABLE} AS cache' in sql
     assert params == (100000,)
     assert kwargs == {'access_mode': 'primary'}
+    assert claim_calls == [{
+        'task_key': 'maintenance:cleanup',
+        'task_type': 'cleanup',
+        'worker_id': '00000000-0000-0000-0000-000000000006',
+        'lease_seconds': worker.lease_seconds,
+    }]
+    assert release_calls == [{
+        'task_key': 'maintenance:cleanup',
+        'worker_id': '00000000-0000-0000-0000-000000000006',
+    }]
 
 
 def test_cleanup_worker_runs_every_cycle():
@@ -79,9 +101,18 @@ def test_cleanup_worker_runs_every_cycle():
     async def fake_ensure_storage():
         return None
 
+    async def fake_claim(**kwargs):
+        del kwargs
+        return True
+
+    async def fake_release(**kwargs):
+        del kwargs
+
     worker = CleanupWorker(
         query_fn=fake_query,
         ensure_chunk_storage_fn=fake_ensure_storage,
+        claim_fn=fake_claim,
+        release_claim_fn=fake_release,
     )
 
     first = asyncio.run(worker.run_cycle())
@@ -104,9 +135,18 @@ def test_cleanup_worker_reports_errors_and_runs_again_next_cycle():
     async def fake_ensure_storage():
         ensure_calls.append(True)
 
+    async def fake_claim(**kwargs):
+        del kwargs
+        return True
+
+    async def fake_release(**kwargs):
+        del kwargs
+
     worker = CleanupWorker(
         query_fn=fake_query,
         ensure_chunk_storage_fn=fake_ensure_storage,
+        claim_fn=fake_claim,
+        release_claim_fn=fake_release,
     )
 
     first = asyncio.run(worker.run_cycle())
