@@ -16,6 +16,10 @@ on:
         required: false
         type: string
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
   id-token: write
@@ -262,8 +266,10 @@ jobs:
           token: ${{ secrets.II_INFRAS_MONO_TOKEN }}
           path: ii-infras-mono
           base: main
-          branch: deploy/ii-commons-aws-${{ steps.determine-sha.outputs.sha }}
+          branch: deploy/ii-commons-aws-${{ github.ref_name }}
           delete-branch: true
+          committer: ii-deploy-bot <deploy-bot@ii.inc>
+          author: ii-deploy-bot <deploy-bot@ii.inc>
           commit-message: Update ii-commons AWS dev image tags
           title: Update ii-commons AWS dev image tags
           body: |
