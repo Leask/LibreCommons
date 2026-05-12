@@ -34,7 +34,8 @@ cp .env.example .env.local
 
 Environment variables:
 
-- `API_PUBLIC_ROOT`: Optional API service root for server-side proxy requests
+- `SEARCH_API_URL`: Optional internal API service root for server-side proxy requests. Recommended in containerized deployments.
+- `API_PUBLIC_ROOT`: Optional public API service root for server-side proxy requests
 - `NEXT_PUBLIC_BASE_URL`: Public base URL of the frontend (used for OAuth callback redirects and client-side requests). Must match your site origin (e.g., `http://localhost:3000` or `https://yourdomain.com`).
 
 Optional:
@@ -83,7 +84,8 @@ npm run start
 
 | Variable | Description | Required |
 |----------|-------------|----------|
-| API_PUBLIC_ROOT | Optional API service root for server-side proxy requests | No |
+| SEARCH_API_URL | Optional internal API service root for server-side proxy requests; preferred for in-cluster callback proxying | No |
+| API_PUBLIC_ROOT | Optional public API service root for server-side proxy requests | No |
 | NEXT_PUBLIC_BASE_URL | Public base URL of the frontend (used for redirects and client-side requests) | Yes |
 | NEXT_PUBLIC_DEMOSITE_THEME | Theme identifier (`default` or `sage`) | No |
 
