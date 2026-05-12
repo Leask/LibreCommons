@@ -72,7 +72,9 @@ class AuthSettings:
                 )
             client_id = 'auth-disabled'
 
-        redirect_uri = build_api_public_url('/api/auth/callback')
+        # Hydra returns to the frontend callback bridge, which forwards the
+        # request to the backend callback endpoint and then redirects home.
+        redirect_uri = build_api_public_url('/callback')
 
         auth_root = os.getenv(
             'AUTH_ROOT',

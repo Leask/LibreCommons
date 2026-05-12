@@ -13,7 +13,7 @@ def test_redirect_uri_uses_api_public_root(monkeypatch):
     settings = AuthSettings.from_env()
 
     assert settings.redirect_uri == (
-        'https://commons.kalos.art/api/auth/callback'
+        'https://commons.kalos.art/callback'
     )
 
 
@@ -24,7 +24,7 @@ def test_redirect_uri_falls_back_to_api_server_port(monkeypatch):
 
     settings = AuthSettings.from_env()
 
-    assert settings.redirect_uri == 'http://localhost:18081/api/auth/callback'
+    assert settings.redirect_uri == 'http://localhost:18081/callback'
 
 
 def test_auth_endpoints_are_derived_from_auth_root(monkeypatch):
