@@ -4,15 +4,10 @@ on:
   push:
     branches:
       - main
-      - performance
   workflow_dispatch:
     inputs:
       ref:
         description: "Git ref to build (defaults to build ref)"
-        required: false
-        type: string
-      env_ref:
-        description: "Git ref whose deployment target should be used (defaults to build ref)"
         required: false
         type: string
 
@@ -52,7 +47,6 @@ jobs:
         id: resolve-ref
         env:
           REF_INPUT: ${{ inputs.ref }}
-          ENV_REF_INPUT: ${{ inputs.env_ref }}
           EVENT_NAME: ${{ github.event_name }}
           DEFAULT_REF: ${{ github.ref }}
         run: |
@@ -73,14 +67,7 @@ jobs:
             target_ref="$DEFAULT_REF"
           fi
 
-          if [[ "$EVENT_NAME" == "workflow_dispatch" && -n "$ENV_REF_INPUT" ]]; then
-            target_env_ref="$(resolve_ref "$ENV_REF_INPUT")"
-          else
-            target_env_ref="$target_ref"
-          fi
-
           echo "ref=$target_ref" >> "$GITHUB_OUTPUT"
-          echo "env_ref=$target_env_ref" >> "$GITHUB_OUTPUT"
 
       - name: Checkout code
         uses: actions/checkout@v4
@@ -90,7 +77,6 @@ jobs:
       - name: Show build configuration
         run: |
           echo "Source ref: ${{ steps.resolve-ref.outputs.ref }}"
-          echo "Deployment target ref: ${{ steps.resolve-ref.outputs.env_ref }}"
           echo "Image: ${{ matrix.image }}"
           echo "Context: ${{ matrix.context }}"
           echo "Dockerfile: ${{ matrix.dockerfile }}"
@@ -102,8 +88,8 @@ jobs:
       - name: Determine AWS publish target
         id: aws-publish
         run: |
-          case "${{ steps.resolve-ref.outputs.env_ref }}" in
-            refs/heads/main|refs/heads/performance)
+          case "${{ steps.resolve-ref.outputs.ref }}" in
+            refs/heads/main)
               echo "enabled=true" >> "$GITHUB_OUTPUT"
               ;;
             *)
@@ -178,7 +164,7 @@ jobs:
     runs-on: ubuntu-latest
     if: |
       github.event_name == 'push' &&
-      (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/performance')
+      github.ref == 'refs/heads/main'
     steps:
       - name: Checkout ii-commons
         uses: actions/checkout@v4
