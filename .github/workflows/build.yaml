@@ -11,6 +11,10 @@ on:
         required: false
         type: string
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
   id-token: write
@@ -242,23 +246,24 @@ jobs:
           path.write_text("".join(lines))
           PY
 
-      - name: Create ii-infras-mono deployment PR
-        uses: peter-evans/create-pull-request@v6
-        with:
-          token: ${{ secrets.II_INFRAS_MONO_TOKEN }}
-          path: ii-infras-mono
-          base: main
-          branch: deploy/ii-commons-aws-${{ steps.determine-sha.outputs.sha }}
-          delete-branch: true
-          commit-message: Update ii-commons AWS dev image tags
-          title: Update ii-commons AWS dev image tags
-          body: |
-            Update `ii-commons` AWS dev images to the build from Intelligent-Internet/II-Commons-dev@${{ steps.determine-sha.outputs.sha }}.
+      - name: Push ii-infras-mono deployment update
+        env:
+          IMAGE_TAG: ${{ steps.determine-sha.outputs.sha }}
+        run: |
+          cd ii-infras-mono
 
-            Updated values:
+          if [[ -z "$(git status --porcelain charts/ii-commons/envs/aws-dev.yaml)" ]]; then
+            echo "ii-infras-mono already points at ii-commons image tag $IMAGE_TAG"
+            exit 0
+          fi
 
-            ```text
-            charts/ii-commons/envs/aws-dev.yaml
-            imageTag: ${{ steps.determine-sha.outputs.sha }}
-            services.demositeArxiv.image.tag: ${{ steps.determine-sha.outputs.sha }}
-            ```
+          git config user.name "ii-deploy-bot"
+          git config user.email "deploy-bot@ii.inc"
+          git add charts/ii-commons/envs/aws-dev.yaml
+          git commit -m "Update ii-commons AWS dev image tags" \
+            -m "Update ii-commons AWS dev images to the build from Intelligent-Internet/II-Commons-dev@$IMAGE_TAG." \
+            -m "Updated values:" \
+            -m "charts/ii-commons/envs/aws-dev.yaml" \
+            -m "imageTag: $IMAGE_TAG" \
+            -m "services.demositeArxiv.image.tag: $IMAGE_TAG"
+          git push origin HEAD:main
