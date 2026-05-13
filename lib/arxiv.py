@@ -1474,8 +1474,6 @@ async def _load_arxiv_image_bytes(
             response = await fetch_async(
                 src,
                 timeout=timeout,
-                rate_limit_key='arxiv_html',
-                rate_limit_seconds=ARXIV_FETCH_MIN_INTERVAL_SECONDS,
             )
             content_type = response.headers.get('Content-Type', '')
             if 'image/' not in content_type.lower():
@@ -1498,11 +1496,10 @@ async def _cache_arxiv_html_images(
     standard_id: str,
     timeout: Union[float, tuple] = ARXIV_HTML_TIMEOUT,
 ) -> int:
-    image_count = 0
-    for img in root.find_all('img'):
+    async def cache_one(img) -> bool:
         src = img.get('src')
         if not src:
-            continue
+            return False
 
         try:
             data, content_type = await _load_arxiv_image_bytes(
@@ -1518,15 +1515,21 @@ async def _cache_arxiv_html_images(
                 upload_type,
             )
             img['src'] = public_url
-            image_count += 1
+            return True
         except Exception as exc:
+            # Keep the source document usable when an asset cannot be cached.
+            img['src'] = src
             logger.warning(
                 'arXiv HTML image cache failed src=%s error=%s',
                 _summarize_arxiv_image_src(src),
                 exc,
             )
+            return False
 
-    return image_count
+    results = await asyncio.gather(
+        *(cache_one(img) for img in root.find_all('img')),
+    )
+    return sum(1 for cached in results if cached)
 
 
 def _build_local_arxiv_image_filename(
@@ -1564,13 +1567,12 @@ async def _mirror_arxiv_html_images_locally(
     url_prefix: Optional[str] = None,
     timeout: Union[float, tuple] = ARXIV_HTML_TIMEOUT,
 ) -> int:
-    image_count = 0
     os.makedirs(local_dir, exist_ok=True)
 
-    for img in root.find_all('img'):
+    async def mirror_one(img) -> bool:
         src = img.get('src')
         if not src:
-            continue
+            return False
 
         try:
             data, content_type = await _load_arxiv_image_bytes(
@@ -1588,15 +1590,21 @@ async def _mirror_arxiv_html_images_locally(
                 img['src'] = f"{url_prefix.rstrip('/')}/{filename}"
             else:
                 img['src'] = filename
-            image_count += 1
+            return True
         except Exception as exc:
+            # Keep the original source URL in Markdown when mirroring fails.
+            img['src'] = src
             logger.warning(
                 'arXiv HTML local image mirror failed src=%s error=%s',
                 _summarize_arxiv_image_src(src),
                 exc,
             )
+            return False
 
-    return image_count
+    results = await asyncio.gather(
+        *(mirror_one(img) for img in root.find_all('img')),
+    )
+    return sum(1 for mirrored in results if mirrored)
 
 
 async def pack_arxiv_html_markdown(
