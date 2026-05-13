@@ -145,6 +145,23 @@ def _upstream_owner_id() -> str:
     return _OWNER_ID
 
 
+def upstream_process_label(prefix: str) -> str:
+    """Build a compact process label for DB application_name.
+
+    PostgreSQL application_name is intentionally short and visible in
+    pg_stat_activity, so keep the detailed owner string in sys_locks and use a
+    compact egress-or-host label here.
+    """
+    hostname = (
+        os.getenv('HOSTNAME')
+        or os.getenv('TAILSCALE_HOSTNAME')
+        or socket.gethostname()
+        or 'unknown-host'
+    )
+    identity = _EGRESS_IDENTITY or hostname
+    return f'{prefix}@{identity}#{os.getpid()}'
+
+
 def _egress_resolve_timeout_seconds() -> float:
     raw = os.getenv('UPSTREAM_EGRESS_RESOLVE_TIMEOUT_SECONDS', '5')
     return max(0.5, float(raw))

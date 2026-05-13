@@ -10,6 +10,7 @@ from lib.markdown_queue import ensure_markdown_priority_queue_storage
 from lib.reranker import ensure_reranker_ready
 from lib.sql import build_reset_oai_progress_sql
 from lib.upstream import initialize_upstream_egress_identity
+from lib.upstream import upstream_process_label
 from lib.worker_claims import ensure_worker_claim_storage
 
 from .cache import MarkdownCacheWorker, build_default_markdown_cache_workers
@@ -106,7 +107,7 @@ def run(name: Optional[str]) -> None:
             min_size=1,
             max_size=_hamster_db_pool_max_size(len(tasks)),
             primary_only=True,
-            application_name=f'hamster@{os.getpid()}',
+            application_name=upstream_process_label('hamster'),
         )
         await ensure_worker_claim_storage()
         await ensure_markdown_priority_queue_storage()
