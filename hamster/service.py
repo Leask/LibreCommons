@@ -9,6 +9,7 @@ from lib.env import GlobalConfig, load_root_env
 from lib.markdown_queue import ensure_markdown_priority_queue_storage
 from lib.reranker import ensure_reranker_ready
 from lib.sql import build_reset_oai_progress_sql
+from lib.upstream import initialize_upstream_egress_identity
 from lib.worker_claims import ensure_worker_claim_storage
 
 from .cache import MarkdownCacheWorker, build_default_markdown_cache_workers
@@ -88,12 +89,18 @@ def build_pipeline(name: Optional[str]) -> List[object]:
 
     if not tasks:
         raise ValueError('Hamster requires at least one supported dataset.')
+    logger.info(
+        'Built hamster pipeline with %s tasks for datasets: %s',
+        len(tasks),
+        ', '.join(dataset_names),
+    )
     return tasks
 
 
 def run(name: Optional[str]) -> None:
     async def _run() -> None:
         ensure_reranker_ready()
+        await initialize_upstream_egress_identity()
         tasks = build_pipeline(name)
         await init_db(
             min_size=1,

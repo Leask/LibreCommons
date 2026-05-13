@@ -88,6 +88,15 @@ It also exercises shared operational paths that may lazily ensure:
 - PubMed harvesting includes the active PMC OAI routes used by the current
   runtime.
 - Cleanup is operational, not a historical stage-based migration tool.
+- Upstream request gates can be scoped by egress identity. Set
+  `UPSTREAM_LIMIT_SCOPE=egress_ip` to resolve the public egress address at
+  startup through `UPSTREAM_EGRESS_IP_URL` and fail startup if it cannot be
+  resolved. Use `UPSTREAM_EGRESS_ID` when the deployment has a known stable
+  NAT or egress gateway identity.
+- `HAMSTER_PREPROCESS_WORKERS_PER_DATASET` and
+  `HAMSTER_MARKDOWN_WORKERS_PER_DATASET` scale the local vector and markdown
+  worker count per dataset. OAI harvesters remain single-worker per dataset
+  because their cursor and resumption-token chains are sequential.
 
 ## Testing
 

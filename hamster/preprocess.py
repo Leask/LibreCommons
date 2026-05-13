@@ -1,4 +1,5 @@
 import logging
+import os
 from dataclasses import dataclass
 from typing import Any, Awaitable, Callable, Dict, List, Optional, Sequence
 from uuid import uuid4
@@ -17,6 +18,7 @@ from .postprocess import _build_paper_vector_parts
 
 
 logger = logging.getLogger(__name__)
+DEFAULT_PREPROCESS_WORKER_COUNT = 1
 
 
 @dataclass(frozen=True)
@@ -41,6 +43,13 @@ DATASETS = [
         id_template='PMCID:PMC{id}',
     ),
 ]
+
+
+def _read_preprocess_worker_count() -> int:
+    value = os.getenv('HAMSTER_PREPROCESS_WORKERS_PER_DATASET', '').strip()
+    if not value:
+        return DEFAULT_PREPROCESS_WORKER_COUNT
+    return max(1, int(value))
 
 
 class PreprocessWorker:
@@ -183,10 +192,14 @@ class PreprocessWorker:
 
 def build_default_preprocessors(
     dataset_names: Optional[Sequence[str]] = None,
+    *,
+    worker_count: Optional[int] = None,
 ) -> List[PreprocessWorker]:
     allowed = {name.strip().lower() for name in dataset_names} if dataset_names else None
+    count = max(1, worker_count or _read_preprocess_worker_count())
     return [
         PreprocessWorker(cfg)
         for cfg in DATASETS
         if allowed is None or cfg.name in allowed
+        for _ in range(count)
     ]

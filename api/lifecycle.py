@@ -10,6 +10,7 @@ from lib.db import clean_db, init_db, prewarm_vector_indexes
 from lib.embedding import close_tei_client
 from lib.reranker import ensure_reranker_ready
 from lib.retrieval import ensure_query_cache_storage
+from lib.upstream import initialize_upstream_egress_identity
 
 
 logger = logging.getLogger(__name__)
@@ -18,6 +19,8 @@ logger = logging.getLogger(__name__)
 async def init() -> None:
     logger.info('Validating reranker configuration...')
     ensure_reranker_ready()
+    logger.info('Initializing upstream egress identity...')
+    await initialize_upstream_egress_identity()
     logger.info('Initializing PostgreSQL connection pools...')
     await init_db(application_name=f'api@{os.getpid()}')
     logger.info('Prewarming vector indexes...')
