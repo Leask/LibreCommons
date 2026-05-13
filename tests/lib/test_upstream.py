@@ -128,6 +128,7 @@ def test_run_upstream_operation_raises_busy_for_background(monkeypatch):
 def test_delay_upstream_start_slot_records_cooldown(monkeypatch):
     calls = []
     monkeypatch.setenv('UPSTREAM_LIMIT_SCOPE', 'global')
+    monkeypatch.setenv('UPSTREAM_OWNER_ID', 'test-owner')
 
     async def fake_ensure():
         calls.append(('ensure',))
@@ -147,7 +148,12 @@ def test_delay_upstream_start_slot_records_cooldown(monkeypatch):
     )
 
     assert calls[0] == ('ensure',)
-    assert calls[1][1] == ('pmc_oai', 120.0, 'too many requests')
+    assert calls[1][1] == (
+        'pmc_oai',
+        120.0,
+        'too many requests',
+        'test-owner',
+    )
     assert calls[1][2] == 'primary'
 
 
@@ -155,6 +161,7 @@ def test_upstream_gate_scopes_public_ip_limited_keys(monkeypatch):
     calls = []
     _reset_upstream_egress_identity_for_tests()
     monkeypatch.setenv('UPSTREAM_EGRESS_ID', '203.0.113.10')
+    monkeypatch.setenv('UPSTREAM_OWNER_ID', 'test-owner')
 
     async def fake_execute(*_args, **_kwargs):
         return None
@@ -175,6 +182,7 @@ def test_upstream_gate_scopes_public_ip_limited_keys(monkeypatch):
 
     assert acquired is True
     assert calls[0][1][0] == 'arxiv_html@egress:203.0.113.10'
+    assert calls[0][1][2] == 'test-owner'
     _reset_upstream_egress_identity_for_tests()
 
 
@@ -186,6 +194,7 @@ def test_upstream_gate_keeps_account_limited_keys_global(
     calls = []
     _reset_upstream_egress_identity_for_tests()
     monkeypatch.setenv('UPSTREAM_EGRESS_ID', '203.0.113.10')
+    monkeypatch.setenv('UPSTREAM_OWNER_ID', 'test-owner')
 
     async def fake_execute(*_args, **_kwargs):
         return None
@@ -206,6 +215,7 @@ def test_upstream_gate_keeps_account_limited_keys_global(
 
     assert acquired is True
     assert calls[0][1][0] == lock_key
+    assert calls[0][1][2] == 'test-owner'
     _reset_upstream_egress_identity_for_tests()
 
 

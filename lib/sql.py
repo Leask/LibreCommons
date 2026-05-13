@@ -800,8 +800,13 @@ def build_upstream_gate_storage_statements(
             last_acquired_at TIMESTAMPTZ NULL,
             updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
             last_error_at TIMESTAMPTZ NULL,
-            last_error_message TEXT NULL
+            last_error_message TEXT NULL,
+            last_owner TEXT NULL
         )
+        """.strip(),
+        f"""
+        ALTER TABLE {table_name}
+        ADD COLUMN IF NOT EXISTS last_owner TEXT NULL
         """.strip(),
     ]
 
@@ -1106,19 +1111,22 @@ def build_try_acquire_upstream_start_slot_sql(
             lock_key,
             next_allowed_at,
             last_acquired_at,
-            updated_at
+            updated_at,
+            last_owner
         )
         VALUES (
             %s,
             CURRENT_TIMESTAMP + (%s * interval '1 second'),
             CURRENT_TIMESTAMP,
-            CURRENT_TIMESTAMP
+            CURRENT_TIMESTAMP,
+            %s
         )
         ON CONFLICT (lock_key) DO UPDATE
         SET next_allowed_at = CURRENT_TIMESTAMP
             + (%s * interval '1 second'),
             last_acquired_at = CURRENT_TIMESTAMP,
-            updated_at = CURRENT_TIMESTAMP
+            updated_at = CURRENT_TIMESTAMP,
+            last_owner = EXCLUDED.last_owner
         WHERE locks.next_allowed_at <= CURRENT_TIMESTAMP
         RETURNING next_allowed_at
     """.strip()
@@ -1144,18 +1152,21 @@ def build_note_upstream_error_sql(
             lock_key,
             updated_at,
             last_error_at,
-            last_error_message
+            last_error_message,
+            last_owner
         )
         VALUES (
             %s,
             CURRENT_TIMESTAMP,
             CURRENT_TIMESTAMP,
+            %s,
             %s
         )
         ON CONFLICT (lock_key) DO UPDATE
         SET updated_at = CURRENT_TIMESTAMP,
             last_error_at = CURRENT_TIMESTAMP,
-            last_error_message = EXCLUDED.last_error_message
+            last_error_message = EXCLUDED.last_error_message,
+            last_owner = EXCLUDED.last_owner
     """.strip()
 
 
@@ -1169,13 +1180,15 @@ def build_delay_upstream_start_slot_sql(
             next_allowed_at,
             updated_at,
             last_error_at,
-            last_error_message
+            last_error_message,
+            last_owner
         )
         VALUES (
             %s,
             CURRENT_TIMESTAMP + (%s * interval '1 second'),
             CURRENT_TIMESTAMP,
             CURRENT_TIMESTAMP,
+            %s,
             %s
         )
         ON CONFLICT (lock_key) DO UPDATE
@@ -1185,7 +1198,8 @@ def build_delay_upstream_start_slot_sql(
             ),
             updated_at = CURRENT_TIMESTAMP,
             last_error_at = CURRENT_TIMESTAMP,
-            last_error_message = EXCLUDED.last_error_message
+            last_error_message = EXCLUDED.last_error_message,
+            last_owner = EXCLUDED.last_owner
     """.strip()
 
 

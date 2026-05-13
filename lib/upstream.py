@@ -5,6 +5,7 @@ import ipaddress
 import inspect
 import logging
 import os
+import socket
 import time
 import urllib.request
 from contextlib import contextmanager
@@ -51,6 +52,7 @@ _PREPARE_LOCK = asyncio.Lock()
 _EGRESS_INITIALIZED = False
 _EGRESS_IDENTITY: Optional[str] = None
 _EGRESS_INIT_LOCK = asyncio.Lock()
+_OWNER_ID: Optional[str] = None
 
 
 class UpstreamBusyError(RuntimeError):
@@ -115,6 +117,32 @@ def _verbose_gate_log_keys() -> frozenset[str]:
 def _should_log_gate(lock_key: str) -> bool:
     keys = _verbose_gate_log_keys()
     return '*' in keys or lock_key in keys
+
+
+def _upstream_owner_id() -> str:
+    global _OWNER_ID
+    if _OWNER_ID is not None:
+        return _OWNER_ID
+
+    configured = (os.getenv('UPSTREAM_OWNER_ID') or '').strip()
+    if configured:
+        _OWNER_ID = configured
+        return _OWNER_ID
+
+    hostname = (
+        os.getenv('HOSTNAME')
+        or os.getenv('TAILSCALE_HOSTNAME')
+        or socket.gethostname()
+        or 'unknown-host'
+    )
+    parts = [
+        f'host={hostname}',
+        f'pid={os.getpid()}',
+    ]
+    if _EGRESS_IDENTITY:
+        parts.append(f'egress={_EGRESS_IDENTITY}')
+    _OWNER_ID = ';'.join(parts)
+    return _OWNER_ID
 
 
 def _egress_resolve_timeout_seconds() -> float:
@@ -221,9 +249,10 @@ def _effective_lock_key(
 
 
 def _reset_upstream_egress_identity_for_tests() -> None:
-    global _EGRESS_IDENTITY, _EGRESS_INITIALIZED
+    global _EGRESS_IDENTITY, _EGRESS_INITIALIZED, _OWNER_ID
     _EGRESS_IDENTITY = None
     _EGRESS_INITIALIZED = False
+    _OWNER_ID = None
 
 
 def current_upstream_priority() -> str:
@@ -278,6 +307,7 @@ async def try_acquire_upstream_start_slot(
         (
             lock_key,
             interval_seconds,
+            _upstream_owner_id(),
             interval_seconds,
         ),
         access_mode='primary',
@@ -286,11 +316,12 @@ async def try_acquire_upstream_start_slot(
         if _should_log_gate(spec.key):
             logger.info(
                 'Upstream gate acquired key=%s effective_key=%s '
-                'min_interval=%.3fs next_allowed_at=%s',
+                'min_interval=%.3fs next_allowed_at=%s owner=%s',
                 spec.key,
                 lock_key,
                 interval_seconds,
                 rows[0]['next_allowed_at'],
+                _upstream_owner_id(),
             )
         return True, rows[0]['next_allowed_at']
 
@@ -323,7 +354,11 @@ async def note_upstream_error(
         build_note_upstream_error_sql(
             table_name=SYS_LOCKS_TABLE,
         ),
-        (effective_lock_key, message),
+        (
+            effective_lock_key,
+            message,
+            _upstream_owner_id(),
+        ),
         access_mode='primary',
     )
 
@@ -351,6 +386,7 @@ async def delay_upstream_start_slot(
             effective_lock_key,
             _normalize_interval_seconds(delay_seconds),
             message,
+            _upstream_owner_id(),
         ),
         access_mode='primary',
     )
