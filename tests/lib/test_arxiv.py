@@ -1,4 +1,5 @@
 import base64
+import asyncio
 import json
 from datetime import datetime
 
@@ -451,6 +452,154 @@ async def test_pack_arxiv_html_markdown_mirrors_images_locally(tmp_path):
     mirrored = list(asset_dir.iterdir())
     assert len(mirrored) == 1
     assert mirrored[0].read_bytes() == png_bytes
+
+
+@pytest.mark.anyio
+async def test_pack_arxiv_html_markdown_fetches_images_without_gate(
+    tmp_path,
+    monkeypatch,
+):
+    png_bytes = base64.b64decode(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR4nGNgYAAAAAMAASsJTYQAAAAASUVORK5CYII='
+    )
+    observed_kwargs = []
+
+    class Response:
+        content = png_bytes
+        headers = {'Content-Type': 'image/png'}
+
+    async def fake_fetch_async(_url, **kwargs):
+        observed_kwargs.append(kwargs)
+        return Response()
+
+    monkeypatch.setattr('lib.arxiv.fetch_async', fake_fetch_async)
+    html = '''
+    <html>
+      <body>
+        <article class="ltx_document">
+          <figure>
+            <img src="https://ar5iv.labs.arxiv.org/html/1/assets/x1.png" />
+            <figcaption>Figure 1: Cached asset.</figcaption>
+          </figure>
+        </article>
+      </body>
+    </html>
+    '''
+
+    markdown, url = await pack_arxiv_html_markdown(
+        html,
+        'https://arxiv.org/html/2411.01830v1',
+        cache=False,
+        local_image_dir=tmp_path / 'assets',
+        local_image_prefix='assets',
+    )
+
+    assert url is None
+    assert '![Figure 1](assets/' in markdown
+    assert observed_kwargs
+    assert all('rate_limit_key' not in kwargs for kwargs in observed_kwargs)
+
+
+@pytest.mark.anyio
+async def test_pack_arxiv_html_markdown_fetches_images_concurrently(
+    tmp_path,
+    monkeypatch,
+):
+    png_bytes = base64.b64decode(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR4nGNgYAAAAAMAASsJTYQAAAAASUVORK5CYII='
+    )
+    started = 0
+    both_started = asyncio.Event()
+
+    class Response:
+        content = png_bytes
+        headers = {'Content-Type': 'image/png'}
+
+    async def fake_fetch_async(_url, **_kwargs):
+        nonlocal started
+        started += 1
+        if started == 2:
+            both_started.set()
+        await asyncio.wait_for(both_started.wait(), timeout=1)
+        return Response()
+
+    monkeypatch.setattr('lib.arxiv.fetch_async', fake_fetch_async)
+    html = '''
+    <html>
+      <body>
+        <article class="ltx_document">
+          <figure>
+            <img src="https://ar5iv.labs.arxiv.org/html/1/assets/x1.png" />
+            <img src="https://ar5iv.labs.arxiv.org/html/1/assets/x2.png" />
+            <figcaption>Figure 1: Parallel assets.</figcaption>
+          </figure>
+        </article>
+      </body>
+    </html>
+    '''
+
+    markdown, url = await pack_arxiv_html_markdown(
+        html,
+        'https://arxiv.org/html/2411.01830v1',
+        cache=False,
+        local_image_dir=tmp_path / 'assets',
+        local_image_prefix='assets',
+    )
+
+    assert url is None
+    assert started == 2
+    assert markdown.count('assets/') == 2
+
+
+@pytest.mark.anyio
+async def test_pack_arxiv_html_markdown_keeps_original_image_on_fetch_failure(
+    tmp_path,
+    monkeypatch,
+):
+    png_bytes = base64.b64decode(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR4nGNgYAAAAAMAASsJTYQAAAAASUVORK5CYII='
+    )
+
+    class Response:
+        content = png_bytes
+        headers = {'Content-Type': 'image/png'}
+
+    async def fake_fetch_async(url, **_kwargs):
+        if url.endswith('missing.png'):
+            raise RuntimeError('asset unavailable')
+        return Response()
+
+    monkeypatch.setattr('lib.arxiv.fetch_async', fake_fetch_async)
+    html = '''
+    <html>
+      <body>
+        <article class="ltx_document">
+          <figure>
+            <img src="https://ar5iv.labs.arxiv.org/html/1/assets/ok.png" />
+            <img
+              src="https://ar5iv.labs.arxiv.org/html/1/assets/missing.png"
+            />
+            <figcaption>Figure 1: Partial assets.</figcaption>
+          </figure>
+        </article>
+      </body>
+    </html>
+    '''
+
+    markdown, url = await pack_arxiv_html_markdown(
+        html,
+        'https://arxiv.org/html/2411.01830v1',
+        cache=False,
+        local_image_dir=tmp_path / 'assets',
+        local_image_prefix='assets',
+    )
+
+    assert url is None
+    assert 'assets/ok.png' in markdown
+    assert (
+        'https://ar5iv.labs.arxiv.org/html/1/assets/missing.png'
+        in markdown
+    )
 
 
 @pytest.mark.anyio
