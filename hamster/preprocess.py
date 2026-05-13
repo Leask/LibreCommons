@@ -1,5 +1,4 @@
 import logging
-import os
 from dataclasses import dataclass
 from typing import Any, Awaitable, Callable, Dict, List, Optional, Sequence
 from uuid import uuid4
@@ -42,11 +41,6 @@ DATASETS = [
         id_template='PMCID:PMC{id}',
     ),
 ]
-
-
-def auto_preprocess_worker_count() -> int:
-    cpu_count = os.cpu_count() or 2
-    return max(2, cpu_count)
 
 
 class PreprocessWorker:
@@ -189,14 +183,10 @@ class PreprocessWorker:
 
 def build_default_preprocessors(
     dataset_names: Optional[Sequence[str]] = None,
-    *,
-    worker_count: Optional[int] = None,
 ) -> List[PreprocessWorker]:
     allowed = {name.strip().lower() for name in dataset_names} if dataset_names else None
-    count = max(1, worker_count or auto_preprocess_worker_count())
     return [
         PreprocessWorker(cfg)
         for cfg in DATASETS
         if allowed is None or cfg.name in allowed
-        for _ in range(count)
     ]

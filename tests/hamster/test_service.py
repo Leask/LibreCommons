@@ -2,8 +2,6 @@ import asyncio
 
 import hamster.service as hamster_service
 
-from hamster.cache import build_default_markdown_cache_workers
-from hamster.preprocess import build_default_preprocessors
 from hamster.reporting import select_datasets
 from hamster.scheduler import HamsterScheduler
 
@@ -191,24 +189,6 @@ def test_hamster_db_pool_size_allows_env_override(monkeypatch):
     monkeypatch.setenv('HAMSTER_DB_POOL_MAX_SIZE', '6')
 
     assert hamster_service._hamster_db_pool_max_size(20) == 6
-
-
-def test_preprocess_worker_count_is_automatic(monkeypatch):
-    monkeypatch.setattr('hamster.preprocess.os.cpu_count', lambda: 3)
-
-    workers = build_default_preprocessors(['arxiv'])
-
-    assert len(workers) == 3
-    assert {worker.dataset_name for worker in workers} == {'arxiv'}
-
-
-def test_markdown_worker_count_is_automatic(monkeypatch):
-    monkeypatch.setattr('hamster.cache.os.cpu_count', lambda: 4)
-
-    workers = build_default_markdown_cache_workers(['pubmed'])
-
-    assert len(workers) == 4
-    assert {worker.dataset_name for worker in workers} == {'pubmed'}
 
 
 def test_main_routes_reset_without_scheduler(monkeypatch):

@@ -93,9 +93,10 @@ It also exercises shared operational paths that may lazily ensure:
   startup through `https://ifconfig.me/ip`; startup fails if it cannot be
   resolved. Use `UPSTREAM_EGRESS_ID` only when the deployment has a known
   stable NAT or egress gateway identity.
-- Vector and markdown cache worker counts are automatic. OAI harvesters remain
-  single-worker per dataset because their cursor and resumption-token chains
-  are sequential.
+- Vector and markdown cache workers run once per dataset per hamster process.
+  Upstream gates and shared DB claims coordinate throughput across deployments.
+  OAI harvesters remain single-worker per dataset because their cursor and
+  resumption-token chains are sequential.
 
 ## Testing
 
