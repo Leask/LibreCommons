@@ -261,20 +261,21 @@ jobs:
           TARGET_ENV: ${{ env.TARGET_ENV }}
           VALUES_FILE: ${{ needs.resolve.outputs.values_file }}
         run: |
+          repo_values_file="${VALUES_FILE#ii-infras-mono/}"
           cd ii-infras-mono
 
-          if [[ -z "$(git status --porcelain "$VALUES_FILE")" ]]; then
+          if [[ -z "$(git status --porcelain "$repo_values_file")" ]]; then
             echo "ii-infras-mono already points at ii-commons image tag $IMAGE_TAG for $TARGET_ENV"
             exit 0
           fi
 
           git config user.name "ii-deploy-bot"
           git config user.email "deploy-bot@ii.inc"
-          git add "$VALUES_FILE"
+          git add "$repo_values_file"
           git commit -m "Deploy ii-commons to $TARGET_ENV" \
             -m "Update ii-commons AWS deployment images to Intelligent-Internet/II-Commons-dev@$IMAGE_TAG." \
             -m "Updated values:" \
-            -m "$VALUES_FILE" \
+            -m "$repo_values_file" \
             -m "imageTag: $IMAGE_TAG" \
             -m "services.demositeArxiv.image.tag: $IMAGE_TAG"
           git push origin HEAD:main
