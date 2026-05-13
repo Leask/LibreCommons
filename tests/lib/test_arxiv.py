@@ -17,8 +17,6 @@ from lib.arxiv import (
     pack_arxiv_html_markdown,
     pack_arxiv_meta,
 )
-from lib.tools import _normalize_tool_categories
-from lib.oai import get_request_rate_limiter
 from lib.arxiv_html2md import (
     _clean_markdown_text,
     _format_arxiv_display_math,
@@ -27,6 +25,9 @@ from lib.arxiv_html2md import (
     build_arxiv_html_url,
     parse_arxiv_html_to_markdown,
 )
+from lib.oai import HarvestTask, get_request_rate_limiter
+from lib.tools import _normalize_tool_categories
+from lib.upstream import UpstreamBusyError
 
 
 @pytest.fixture
@@ -2994,6 +2995,45 @@ def test_arxiv_pdf_id_candidates_restore_legacy_archive_prefix():
     assert arxiv_pdf_id_candidates('2411.01830', ['cs.AI']) == [
         '2411.01830',
     ]
+
+
+@pytest.mark.anyio
+async def test_arxiv_oai_enrich_keeps_records_when_raw_supplement_busy(
+    monkeypatch,
+):
+    async def fake_fetch_raw_supplements(harvest_date):
+        raise UpstreamBusyError('arxiv raw busy')
+
+    record = ArxivRecord(
+        paper_id='2411.01830',
+        submitter='',
+        title='Example',
+        abstract='Abstract text',
+        authors=['Hao Wu'],
+        comments='',
+        journal_ref='',
+        doi='',
+        report_no='',
+        categories=['cs.CL'],
+        license='',
+        created=datetime(2024, 11, 5),
+        updated=None,
+        version=1,
+    )
+    harvester = ArxivOAIHarvester()
+    monkeypatch.setattr(
+        harvester,
+        'fetch_raw_supplements',
+        fake_fetch_raw_supplements,
+    )
+
+    records = await harvester.enrich_records(
+        [record],
+        HarvestTask(record.created.date(), None, False),
+    )
+
+    assert records == [record]
+    assert records[0].version == 1
 
 
 @pytest.mark.anyio
