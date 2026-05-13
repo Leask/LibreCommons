@@ -5,6 +5,7 @@ import ipaddress
 import inspect
 import logging
 import os
+import time
 import urllib.request
 from contextlib import contextmanager
 from contextvars import ContextVar
@@ -36,6 +37,7 @@ DEFAULT_EGRESS_SCOPED_LOCK_KEYS = frozenset({
     'oai',
     'pmc_idconv',
 })
+DEFAULT_VERBOSE_GATE_LOG_KEYS = frozenset({'pmc_oai'})
 FOREGROUND_PRIORITY = 'foreground'
 BACKGROUND_PRIORITY = 'background'
 
@@ -101,6 +103,18 @@ def _egress_ip_urls() -> list[str]:
     if value is None:
         value = os.getenv('UPSTREAM_EGRESS_IP_URL', DEFAULT_EGRESS_IP_URL)
     return _split_env_csv(value) or [DEFAULT_EGRESS_IP_URL]
+
+
+def _verbose_gate_log_keys() -> frozenset[str]:
+    value = os.getenv('UPSTREAM_VERBOSE_GATE_LOG_KEYS')
+    if value is None:
+        return DEFAULT_VERBOSE_GATE_LOG_KEYS
+    return frozenset(_split_env_csv(value))
+
+
+def _should_log_gate(lock_key: str) -> bool:
+    keys = _verbose_gate_log_keys()
+    return '*' in keys or lock_key in keys
 
 
 def _egress_resolve_timeout_seconds() -> float:
@@ -269,6 +283,15 @@ async def try_acquire_upstream_start_slot(
         access_mode='primary',
     )
     if rows:
+        if _should_log_gate(spec.key):
+            logger.info(
+                'Upstream gate acquired key=%s effective_key=%s '
+                'min_interval=%.3fs next_allowed_at=%s',
+                spec.key,
+                lock_key,
+                interval_seconds,
+                rows[0]['next_allowed_at'],
+            )
         return True, rows[0]['next_allowed_at']
 
     rows = await query(
@@ -339,11 +362,27 @@ async def acquire_upstream_start_slot(
     priority: Optional[str] = None,
 ) -> bool:
     normalized_priority = priority or current_upstream_priority()
+    started_at = time.perf_counter()
     while True:
         acquired, next_allowed_at = await try_acquire_upstream_start_slot(spec)
         if acquired:
+            if _should_log_gate(spec.key):
+                logger.info(
+                    'Upstream gate ready key=%s priority=%s waited_ms=%d',
+                    spec.key,
+                    normalized_priority,
+                    int((time.perf_counter() - started_at) * 1000),
+                )
             return True
         if normalized_priority == BACKGROUND_PRIORITY:
+            if _should_log_gate(spec.key):
+                logger.info(
+                    'Upstream gate deferred key=%s priority=%s '
+                    'next_allowed_at=%s',
+                    spec.key,
+                    normalized_priority,
+                    next_allowed_at,
+                )
             return False
         wait_seconds = DEFAULT_UPSTREAM_MIN_INTERVAL_SECONDS
         if next_allowed_at is not None:

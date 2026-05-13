@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import logging
 import asyncio
+import time
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
@@ -39,6 +40,15 @@ from lib.worker_claims import (
 RecordType = TypeVar('RecordType')
 OAI_PROGRESS_TABLE = table_name('sys_oai')
 DEFAULT_REQUEST_RATE_LIMIT_KEY = 'oai'
+
+
+def _token_label(token: Optional[str]) -> str:
+    if not token:
+        return 'FIRST'
+    token = str(token)
+    if len(token) <= 18:
+        return token
+    return f'{token[:8]}...{token[-8:]}'
 
 
 class RequestRateLimiter:
@@ -461,10 +471,10 @@ class BaseOAIHarvester(ABC, Generic[RecordType]):
         prepared = requests.Request('GET', self.oai_endpoint, params=params, headers=HEADERS).prepare()
         log_fn = self.logger.debug if GlobalConfig.DRYRUN else self.logger.info
         log_fn(
-            'Fetching %s OAI records date=%s token=%s url=%s',
+            'Preparing %s OAI request date=%s token=%s url=%s',
             self.dataset_name,
             task.harvest_date,
-            task.resumption_token or '',
+            _token_label(task.resumption_token),
             prepared.url,
         )
         if GlobalConfig.DRYRUN:
@@ -476,11 +486,30 @@ class BaseOAIHarvester(ABC, Generic[RecordType]):
             )
         if GlobalConfig.DEBUG:
             self.logger.debug('[%s] GET %s', self.debug_prefix, prepared.url)
+        started_at = time.perf_counter()
         response = await self.request_rate_limiter.get(
             self.oai_endpoint,
             params=params,
             headers=HEADERS,
             timeout=self.request_timeout,
+        )
+        elapsed_ms = int((time.perf_counter() - started_at) * 1000)
+        response_headers = getattr(response, 'headers', {}) or {}
+        self.logger.info(
+            'OAI HTTP completed dataset=%s gate_key=%s date=%s token=%s '
+            'status=%s elapsed_ms=%s retry_after=%s x_rate_limit_limit=%s '
+            'x_rate_limit_remaining=%s x_rate_limit_reset=%s url=%s',
+            self.dataset_name,
+            self.request_rate_limiter.key,
+            task.harvest_date,
+            _token_label(task.resumption_token),
+            response.status_code,
+            elapsed_ms,
+            response_headers.get('Retry-After'),
+            response_headers.get('X-RateLimit-Limit'),
+            response_headers.get('X-RateLimit-Remaining'),
+            response_headers.get('X-RateLimit-Reset'),
+            prepared.url,
         )
         if response.status_code == 404 and 'noRecordsMatch' in response.text:
             return response.text
@@ -516,10 +545,13 @@ class BaseOAIHarvester(ABC, Generic[RecordType]):
                     HarvestTask(task.harvest_date, current_token, task.completed),
                 )
             except UpstreamBusyError:
-                self.logger.debug(
-                    'Deferred %s OAI request for %s due to upstream gate.',
+                self.logger.info(
+                    'Deferred %s OAI request for %s token=%s due to '
+                    'upstream gate key=%s.',
                     self.dataset_name,
                     task.harvest_date,
+                    _token_label(current_token),
+                    self.request_rate_limiter.key,
                 )
                 break
             except requests.RequestException as exc:
