@@ -604,6 +604,35 @@ def get_public_base_url() -> str:
     return get_api_public_root('http://127.0.0.1:8081')
 
 
+def _preview_resource_path(*parts: str) -> str:
+    repo_root = os.path.dirname(os.path.dirname(__file__))
+    candidates = (
+        os.path.join(repo_root, 'resources', *parts),
+        os.path.join(repo_root, 'api', 'resources', *parts),
+    )
+    for path in candidates:
+        if os.path.exists(path):
+            return path
+    return candidates[0]
+
+
+async def cached_public_markdown_preview_url(
+    standard_id: str,
+) -> str | None:
+    try:
+        public_url = public_url_for_key(document_preview_key(standard_id))
+    except Exception as exc:
+        logger.warning(
+            'Unable to build public preview URL for %s: %s',
+            standard_id,
+            exc,
+        )
+        return None
+    if await url_exists(public_url, timeout=(1.5, 3.0)):
+        return public_url
+    return None
+
+
 def pack_resp_for_agent(res, pack_func):
     for i in range(len(res)):
         row = pack_func(res[i])
@@ -656,8 +685,7 @@ def _generate_markdown_preview_sync(
     # Load Logo and determine BG color
     logo = None
     try:
-        logo_path = os.path.join(os.path.dirname(os.path.dirname(
-            __file__)), 'resources', 'preview_logo_bar.png')
+        logo_path = _preview_resource_path('preview_logo_bar.png')
         if os.path.exists(logo_path):
             logo = Image.open(logo_path)
             # Get the color of the first pixel for the background
@@ -679,8 +707,7 @@ def _generate_markdown_preview_sync(
 
     # Add Background Overlay
     try:
-        bg_overlay_path = os.path.join(os.path.dirname(
-            os.path.dirname(__file__)), 'resources', 'preview_bg.png')
+        bg_overlay_path = _preview_resource_path('preview_bg.png')
         if os.path.exists(bg_overlay_path):
             bg_overlay = Image.open(bg_overlay_path)
             # Resize to cover the entire image if needed
@@ -707,10 +734,14 @@ def _generate_markdown_preview_sync(
     title_font_size = 24
     body_font_size = 18  # Smaller body font
 
-    regular_font_path = os.path.join(os.path.dirname(os.path.dirname(
-        __file__)), 'resources', 'fonts', 'LiberationSerif-Regular.ttf')
-    bold_font_path = os.path.join(os.path.dirname(os.path.dirname(
-        __file__)), 'resources', 'fonts', 'LiberationSerif-Bold.ttf')
+    regular_font_path = _preview_resource_path(
+        'fonts',
+        'LiberationSerif-Regular.ttf',
+    )
+    bold_font_path = _preview_resource_path(
+        'fonts',
+        'LiberationSerif-Bold.ttf',
+    )
 
     try:
         title_font = ImageFont.truetype(bold_font_path, title_font_size)
@@ -850,6 +881,7 @@ __all__ = [
     "MAX_SUBQUERY_COUNT",
     "SCORING_YEAR_RANGE",
     "download_resource",
+    "cached_public_markdown_preview_url",
     "generate_markdown_preview",
     "get_public_base_url",
     "hybrid_vector_component",

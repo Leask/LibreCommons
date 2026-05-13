@@ -1,5 +1,5 @@
 import React from 'react'
-import { api } from '@/lib/api'
+import { api, encodeIdentifier } from '@/lib/api'
 import DocumentView from '../components/DocumentView'
 import { resolveThemeAndMode } from '@/components/theme/themes'
 
@@ -52,6 +52,7 @@ export async function generateMetadata({ params }: PageProps) {
   const { identifier } = await params
   const { decoded, source } = parseIdentifier(identifier)
   const ogImageUrl = api.preview.imageUrl(decoded)
+  const documentUrl = `/documents/${encodeIdentifier(decoded)}`
   // Attempt to hydrate title from meta for better SEO/snippets
   try {
     const res = await api.meta.fetchByIdentifier(decoded)
@@ -70,7 +71,7 @@ export async function generateMetadata({ params }: PageProps) {
           openGraph: {
             title: t,
             description: desc,
-            url: '/',
+            url: documentUrl,
             siteName: themeBrandName,
             locale: 'en_US',
             type: 'website',
@@ -92,7 +93,7 @@ export async function generateMetadata({ params }: PageProps) {
     openGraph: {
       title: fallback,
       description: '',
-      url: '/',
+      url: documentUrl,
       siteName: themeBrandName,
       locale: 'en_US',
       type: 'website',

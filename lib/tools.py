@@ -15,6 +15,7 @@ from lib.markdown_queue import (
 )
 from lib.reranker import get_rerank_input_limit, rerank
 from lib.retrieval import (
+    cached_public_markdown_preview_url,
     generate_markdown_preview,
     HYBRID_BM25_WEIGHT,
     HYBRID_VECTOR_CONF_FULL_DISTANCE,
@@ -849,6 +850,10 @@ async def get_preview_by_id(
     try:
         record = await get_meta_by_id(identifier)
         standard_id = _standard_document_id_from_meta(record)
+        if not refresh:
+            cached_url = await cached_public_markdown_preview_url(standard_id)
+            if cached_url:
+                return cached_url
         _, markdown = await get_markdown_by_id(identifier, fast=True)
         if not markdown:
             raise ValueError(f'Markdown not found for {identifier}')
