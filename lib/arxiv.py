@@ -681,7 +681,15 @@ class ArxivOAIHarvester(BaseOAIHarvester[ArxivRecord]):
     ) -> List[ArxivRecord]:
         if not records:
             return records
-        supplements = await self.fetch_raw_supplements(task.harvest_date)
+        try:
+            supplements = await self.fetch_raw_supplements(task.harvest_date)
+        except UpstreamBusyError:
+            logger.info(
+                'Skipping optional arXivRaw supplements date=%s because '
+                'the upstream gate is busy.',
+                task.harvest_date,
+            )
+            return records
         for record in records:
             paper_id = normalize_arxiv_paper_id(record.paper_id)
             supplement = supplements.get(paper_id)
