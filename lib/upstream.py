@@ -70,7 +70,7 @@ def _normalize_interval_seconds(value: Optional[float]) -> float:
 
 
 def _upstream_egress_scope() -> str:
-    value = (os.getenv('UPSTREAM_LIMIT_SCOPE') or 'global').strip().lower()
+    value = (os.getenv('UPSTREAM_LIMIT_SCOPE') or 'egress_ip').strip().lower()
     if value in {'global', 'none', 'off', 'false'}:
         return 'global'
     if value in {'egress', 'egress_ip', 'ip', 'auto'}:
@@ -138,9 +138,9 @@ async def _resolve_reflected_egress_ip() -> str:
 async def initialize_upstream_egress_identity() -> Optional[str]:
     """Resolve and cache the upstream egress identity once at startup.
 
-    Most upstream gates are global. When UPSTREAM_LIMIT_SCOPE=egress_ip,
-    public-IP-limited upstreams get a per-egress lock key. This function
-    intentionally fails fast if the configured scope requires an identity.
+    Public-IP-limited upstreams use per-egress lock keys by default. This
+    function intentionally fails fast when the configured scope requires an
+    identity and it cannot be resolved.
     """
     global _EGRESS_IDENTITY, _EGRESS_INITIALIZED
     if _EGRESS_INITIALIZED:

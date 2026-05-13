@@ -313,7 +313,8 @@ def test_build_default_preprocessors_can_filter_by_dataset():
 
     workers = build_default_preprocessors(['pubmed'])
 
-    assert [worker.config.name for worker in workers] == ['pubmed']
+    assert workers
+    assert {worker.config.name for worker in workers} == {'pubmed'}
 
 
 def test_build_paper_vector_parts_uses_title_abstract_intro_order():

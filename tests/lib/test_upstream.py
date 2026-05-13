@@ -127,6 +127,7 @@ def test_run_upstream_operation_raises_busy_for_background(monkeypatch):
 
 def test_delay_upstream_start_slot_records_cooldown(monkeypatch):
     calls = []
+    monkeypatch.setenv('UPSTREAM_LIMIT_SCOPE', 'global')
 
     async def fake_ensure():
         calls.append(('ensure',))
@@ -153,7 +154,6 @@ def test_delay_upstream_start_slot_records_cooldown(monkeypatch):
 def test_upstream_gate_scopes_public_ip_limited_keys(monkeypatch):
     calls = []
     _reset_upstream_egress_identity_for_tests()
-    monkeypatch.setenv('UPSTREAM_LIMIT_SCOPE', 'egress_ip')
     monkeypatch.setenv('UPSTREAM_EGRESS_ID', '203.0.113.10')
 
     async def fake_execute(*_args, **_kwargs):
@@ -181,7 +181,6 @@ def test_upstream_gate_scopes_public_ip_limited_keys(monkeypatch):
 def test_upstream_gate_keeps_account_limited_keys_global(monkeypatch):
     calls = []
     _reset_upstream_egress_identity_for_tests()
-    monkeypatch.setenv('UPSTREAM_LIMIT_SCOPE', 'egress_ip')
     monkeypatch.setenv('UPSTREAM_EGRESS_ID', '203.0.113.10')
 
     async def fake_execute(*_args, **_kwargs):
@@ -208,7 +207,6 @@ def test_upstream_gate_keeps_account_limited_keys_global(monkeypatch):
 
 def test_upstream_egress_identity_fails_when_required(monkeypatch):
     _reset_upstream_egress_identity_for_tests()
-    monkeypatch.setenv('UPSTREAM_LIMIT_SCOPE', 'egress_ip')
     monkeypatch.delenv('UPSTREAM_EGRESS_ID', raising=False)
 
     async def fake_resolve():

@@ -29,7 +29,6 @@ from lib.worker_claims import (
 
 logger = logging.getLogger(__name__)
 CacheEnsureStatus = Literal['success', 'deferred', 'missing']
-DEFAULT_MARKDOWN_CACHE_WORKER_COUNT = 1
 
 
 @dataclass(frozen=True)
@@ -67,11 +66,9 @@ DATASETS = [
 ]
 
 
-def _read_markdown_worker_count() -> int:
-    value = os.getenv('HAMSTER_MARKDOWN_WORKERS_PER_DATASET', '').strip()
-    if not value:
-        return DEFAULT_MARKDOWN_CACHE_WORKER_COUNT
-    return max(1, int(value))
+def auto_markdown_cache_worker_count() -> int:
+    cpu_count = os.cpu_count() or 2
+    return max(2, cpu_count)
 
 
 class MarkdownCacheWorker:
@@ -302,7 +299,7 @@ def build_default_markdown_cache_workers(
         if dataset_names
         else None
     )
-    count = max(1, worker_count or _read_markdown_worker_count())
+    count = max(1, worker_count or auto_markdown_cache_worker_count())
     return [
         MarkdownCacheWorker(cfg)
         for cfg in DATASETS

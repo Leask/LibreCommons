@@ -193,8 +193,8 @@ def test_hamster_db_pool_size_allows_env_override(monkeypatch):
     assert hamster_service._hamster_db_pool_max_size(20) == 6
 
 
-def test_preprocess_worker_count_can_scale_per_dataset(monkeypatch):
-    monkeypatch.setenv('HAMSTER_PREPROCESS_WORKERS_PER_DATASET', '3')
+def test_preprocess_worker_count_is_automatic(monkeypatch):
+    monkeypatch.setattr('hamster.preprocess.os.cpu_count', lambda: 3)
 
     workers = build_default_preprocessors(['arxiv'])
 
@@ -202,12 +202,12 @@ def test_preprocess_worker_count_can_scale_per_dataset(monkeypatch):
     assert {worker.dataset_name for worker in workers} == {'arxiv'}
 
 
-def test_markdown_worker_count_can_scale_per_dataset(monkeypatch):
-    monkeypatch.setenv('HAMSTER_MARKDOWN_WORKERS_PER_DATASET', '2')
+def test_markdown_worker_count_is_automatic(monkeypatch):
+    monkeypatch.setattr('hamster.cache.os.cpu_count', lambda: 4)
 
     workers = build_default_markdown_cache_workers(['pubmed'])
 
-    assert len(workers) == 2
+    assert len(workers) == 4
     assert {worker.dataset_name for worker in workers} == {'pubmed'}
 
 
