@@ -169,16 +169,20 @@ def test_upstream_gate_scopes_public_ip_limited_keys(monkeypatch):
     asyncio.run(initialize_upstream_egress_identity())
     acquired, _ = asyncio.run(
         try_acquire_upstream_start_slot(
-            UpstreamGateSpec('pmc_oai', 3.1),
+            UpstreamGateSpec('arxiv_html', 0.5),
         )
     )
 
     assert acquired is True
-    assert calls[0][1][0] == 'pmc_oai@egress:203.0.113.10'
+    assert calls[0][1][0] == 'arxiv_html@egress:203.0.113.10'
     _reset_upstream_egress_identity_for_tests()
 
 
-def test_upstream_gate_keeps_account_limited_keys_global(monkeypatch):
+@pytest.mark.parametrize('lock_key', ['azure_ocr', 'pmc_oai'])
+def test_upstream_gate_keeps_account_limited_keys_global(
+    monkeypatch,
+    lock_key,
+):
     calls = []
     _reset_upstream_egress_identity_for_tests()
     monkeypatch.setenv('UPSTREAM_EGRESS_ID', '203.0.113.10')
@@ -196,12 +200,12 @@ def test_upstream_gate_keeps_account_limited_keys_global(monkeypatch):
     asyncio.run(initialize_upstream_egress_identity())
     acquired, _ = asyncio.run(
         try_acquire_upstream_start_slot(
-            UpstreamGateSpec('azure_ocr', 6.0),
+            UpstreamGateSpec(lock_key, 6.0),
         )
     )
 
     assert acquired is True
-    assert calls[0][1][0] == 'azure_ocr'
+    assert calls[0][1][0] == lock_key
     _reset_upstream_egress_identity_for_tests()
 
 

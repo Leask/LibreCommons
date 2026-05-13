@@ -35,7 +35,6 @@ DEFAULT_EGRESS_SCOPED_LOCK_KEYS = frozenset({
     'ncbi_eutils',
     'oai',
     'pmc_idconv',
-    'pmc_oai',
 })
 FOREGROUND_PRIORITY = 'foreground'
 BACKGROUND_PRIORITY = 'background'
