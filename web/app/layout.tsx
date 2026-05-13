@@ -90,7 +90,7 @@ export const metadata: Metadata = {
     siteName: themeBrandName,
     locale: "en_US",
     type: "website",
-    images: ["https://webstatics.ii.inc/OGImages/OGImage-Commons.png"],
+    images: ["https://webstatics.ii.inc/OGImages/OG-Image-Commons.png"],
   },
   twitter: {
     card: "summary_large_image",
