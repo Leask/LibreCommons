@@ -1,0 +1,14 @@
+interface:
+  display_name: "II-Commons PubMed"
+  short_description: "Search PubMed articles and fetch markdown"
+  brand_color: "#0E7C66"
+  default_prompt: "Use $ii-commons-pubmed to search biomedical literature and fetch article markdown for detailed evidence review."
+dependencies:
+  tools:
+    - type: "mcp"
+      value: "ii-commons"
+      description: "II-Commons MCP server exposing PubMed search and markdown retrieval"
+      transport: "streamable_http"
+      url: "https://commons.kalos.art/api/mcp/"
+policy:
+  allow_implicit_invocation: true

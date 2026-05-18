@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "ii-commons": {
+      "type": "http",
+      "url": "https://commons.kalos.art/api/mcp/",
+      "note": "II-Commons MCP tools for arXiv, PubMed, policy search, corpus freshness, and document markdown retrieval. The current test deployment supports anonymous query access; future deployments may require bearer-token authentication."
+    }
+  }
+}

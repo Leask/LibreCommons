@@ -1,0 +1,46 @@
+{
+  "name": "ii-commons",
+  "version": "0.1.0",
+  "description": "Search II-Commons arXiv, PubMed, and policy corpora and retrieve document markdown for agent workflows.",
+  "author": {
+    "name": "II-Commons",
+    "email": "support@ii.inc",
+    "url": "https://ii.inc"
+  },
+  "homepage": "https://commons.kalos.art",
+  "repository": "https://github.com/Intelligent-Internet/II-Commons-dev",
+  "license": "MIT",
+  "keywords": [
+    "ii-commons",
+    "arxiv",
+    "pubmed",
+    "policy",
+    "legal",
+    "research",
+    "retrieval",
+    "markdown"
+  ],
+  "skills": "./skills/",
+  "mcpServers": "./.mcp.json",
+  "interface": {
+    "displayName": "II-Commons",
+    "shortDescription": "Search arXiv, PubMed, and policy documents",
+    "longDescription": "Use II-Commons as an agent-facing retrieval package for arXiv, PubMed, and state policy search, metadata lookup, freshness checks, and full-document markdown retrieval.",
+    "developerName": "II-Commons",
+    "category": "Research",
+    "capabilities": [
+      "Interactive",
+      "Search"
+    ],
+    "websiteURL": "https://commons.kalos.art",
+    "privacyPolicyURL": "https://ii.inc/privacy",
+    "termsOfServiceURL": "https://ii.inc/terms",
+    "defaultPrompt": [
+      "Use II-Commons to find recent arXiv papers about CUDA.",
+      "Use II-Commons to review PubMed evidence for GLP-1.",
+      "Use II-Commons to compare California and Texas policy on gig workers."
+    ],
+    "brandColor": "#0E7C66",
+    "screenshots": []
+  }
+}

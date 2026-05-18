@@ -1,0 +1,14 @@
+interface:
+  display_name: "II-Commons arXiv"
+  short_description: "Search arXiv papers and fetch markdown"
+  brand_color: "#0E7C66"
+  default_prompt: "Use $ii-commons-arxiv to find relevant arXiv papers and fetch markdown for the papers that need full-text analysis."
+dependencies:
+  tools:
+    - type: "mcp"
+      value: "ii-commons"
+      description: "II-Commons MCP server exposing arXiv search and markdown retrieval"
+      transport: "streamable_http"
+      url: "https://commons.kalos.art/api/mcp/"
+policy:
+  allow_implicit_invocation: true

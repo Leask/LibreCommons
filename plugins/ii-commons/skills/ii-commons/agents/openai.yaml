@@ -1,0 +1,14 @@
+interface:
+  display_name: "II-Commons"
+  short_description: "Research and policy retrieval for II-Commons"
+  brand_color: "#0E7C66"
+  default_prompt: "Use $ii-commons to search arXiv, PubMed, or policy corpora and fetch markdown when full-document analysis is needed."
+dependencies:
+  tools:
+    - type: "mcp"
+      value: "ii-commons"
+      description: "II-Commons MCP tools for arXiv, PubMed, policy, freshness, and markdown retrieval"
+      transport: "streamable_http"
+      url: "https://commons.kalos.art/api/mcp/"
+policy:
+  allow_implicit_invocation: true

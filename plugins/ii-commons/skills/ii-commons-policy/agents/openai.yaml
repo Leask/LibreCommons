@@ -1,0 +1,14 @@
+interface:
+  display_name: "II-Commons Policy"
+  short_description: "Search state policy and fetch markdown"
+  brand_color: "#0E7C66"
+  default_prompt: "Use $ii-commons-policy to search California, Texas, or Washington policy documents and fetch markdown for the most relevant results."
+dependencies:
+  tools:
+    - type: "mcp"
+      value: "ii-commons"
+      description: "II-Commons MCP server exposing policy search, freshness, and markdown retrieval"
+      transport: "streamable_http"
+      url: "https://commons.kalos.art/api/mcp/"
+policy:
+  allow_implicit_invocation: true
