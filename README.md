@@ -8,6 +8,7 @@ The current production surfaces are:
 - REST under `/api`
 - MCP under `/api/mcp`
 - A2A under `/api/a2a`
+- official Python CLI under `clients/python/ii-commons-cli`
 
 The current corpora are:
 
@@ -33,6 +34,8 @@ The current runtime is intentionally simplified:
   - long-running ingestion scheduler for arXiv and PubMed
 - `lib/`
   - shared retrieval, AI, DB, document, and source modules
+- `clients/python/ii-commons-cli/`
+  - official CLI-first Python client for the hosted II-Commons APIs
 - `tests/api`
   - REST, MCP, A2A, and agent-path coverage
 - `tests/lib`
