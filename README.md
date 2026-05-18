@@ -111,11 +111,50 @@ trailing path. The application appends protocol paths such as `/api/mcp`,
 For production this is currently:
 
 ```bash
-API_PUBLIC_ROOT='https://commons.kalos.art'
+API_PUBLIC_ROOT='https://commons.ii.inc'
 ```
 
 Set `AUTH_ROOT` to the OAuth/OIDC root. The service derives authorization,
 token, issuer, and userinfo URLs from that root.
+
+## Official CLI
+
+The official user-facing CLI now lives under:
+
+- `clients/python/ii-commons-cli/`
+
+This CLI is the default agent-facing runtime surface for:
+
+- arXiv search
+- PubMed / PMC search
+- policy search
+- metadata lookup
+- markdown retrieval
+- corpus freshness checks
+
+Preferred, once the package is published:
+
+```bash
+uv tool install ii-commons-cli
+```
+
+or:
+
+```bash
+pipx install ii-commons-cli
+```
+
+Until package publication, install directly from this repository subdirectory:
+
+```bash
+uv tool install 'git+ssh://git@github.com/Intelligent-Internet/II-Commons-dev.git#subdirectory=clients/python/ii-commons-cli'
+```
+
+or:
+
+```bash
+pipx install 'git+ssh://git@github.com/Intelligent-Internet/II-Commons-dev.git#subdirectory=clients/python/ii-commons-cli'
+```
 
 ## Running the services
 

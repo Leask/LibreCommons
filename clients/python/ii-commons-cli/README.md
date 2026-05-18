@@ -17,8 +17,35 @@ The CLI provides a stable user-facing command for:
 - markdown retrieval
 - corpus freshness checks
 
-Install from this subdirectory with a tool-oriented installer such as `uv` or
-`pipx`.
+Preferred, once the package is published:
+
+```bash
+uv tool install ii-commons-cli
+```
+
+or:
+
+```bash
+pipx install ii-commons-cli
+```
+
+Until package publication, install from this repository subdirectory:
+
+```bash
+uv tool install 'git+ssh://git@github.com/Intelligent-Internet/II-Commons-dev.git#subdirectory=clients/python/ii-commons-cli'
+```
+
+or:
+
+```bash
+pipx install 'git+ssh://git@github.com/Intelligent-Internet/II-Commons-dev.git#subdirectory=clients/python/ii-commons-cli'
+```
+
+Verify:
+
+```bash
+ii-commons --help
+```
 
 Example commands:
 
