@@ -207,10 +207,23 @@ ARXIV_OAI_MIN_INTERVAL_SECONDS = 3.1
 ARXIV_API_RATE_LIMIT_KEY = 'arxiv_api'
 ARXIV_FETCH_MIN_INTERVAL_SECONDS = 0.5
 ARXIV_PDF_RATE_LIMIT_KEY = 'arxiv_pdf'
+ARXIV_HTML_MIN_MARKDOWN_LINES = 10
 
 OAI_NS = {'oai': 'http://www.openarchives.org/OAI/2.0/'}
 ARXIV_NS = {'arxiv': 'http://arxiv.org/OAI/arXiv/'}
 ARXIV_RAW_NS = {'raw': 'http://arxiv.org/OAI/arXivRaw/'}
+
+
+def _count_nonempty_markdown_lines(markdown: Optional[str]) -> int:
+    if not markdown:
+        return 0
+    return sum(1 for line in markdown.splitlines() if line.strip())
+
+
+def _is_arxiv_markdown_too_short(markdown: Optional[str]) -> bool:
+    return _count_nonempty_markdown_lines(markdown) < (
+        ARXIV_HTML_MIN_MARKDOWN_LINES
+    )
 
 
 @dataclass
@@ -1647,6 +1660,12 @@ async def pack_arxiv_html_markdown(
         source_url,
         image_processor=image_processor,
     )
+    line_count = _count_nonempty_markdown_lines(markdown)
+    if standard_id and line_count < ARXIV_HTML_MIN_MARKDOWN_LINES:
+        raise ValueError(
+            'arXiv HTML parser produced too little Markdown '
+            f'({line_count} non-empty lines).'
+        )
 
     if cache and standard_id:
         try:
@@ -1778,6 +1797,12 @@ async def get_arxiv_markdown_content(
                     print(
                         '⚠️ arXiv MD => Ignoring cached LaTeXML error '
                         f'page for {paper_id}'
+                    )
+                elif _is_arxiv_markdown_too_short(markdown):
+                    line_count = _count_nonempty_markdown_lines(markdown)
+                    print(
+                        '⚠️ arXiv MD => Ignoring short cached markdown '
+                        f'for {paper_id}: {line_count} non-empty lines'
                     )
                 elif return_content:
                     if markdown:

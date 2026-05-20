@@ -207,6 +207,28 @@ def test_latexml_error_markdown_detector_matches_cached_failure():
 
 
 @pytest.mark.anyio
+async def test_pack_arxiv_html_markdown_rejects_too_short_document():
+    html = '''
+    <html>
+      <body>
+        <article class="ltx_document">
+          <h1>Too Short</h1>
+          <p>This is not enough content for a real converted paper.</p>
+        </article>
+      </body>
+    </html>
+    '''
+
+    with pytest.raises(ValueError, match='too little Markdown'):
+        await pack_arxiv_html_markdown(
+            html,
+            'https://arxiv.org/html/2506.07398v1',
+            document_id='arxiv:2506.07398',
+            cache=False,
+        )
+
+
+@pytest.mark.anyio
 async def test_pack_arxiv_html_markdown_without_cache():
     html = r'''
     <html>
