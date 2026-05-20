@@ -96,6 +96,11 @@ def parse_args() -> argparse.Namespace:
         help='Optional JSONL file for bad cache records.',
     )
     parser.add_argument(
+        '--delete',
+        action='store_true',
+        help='Delete confirmed bad cache objects after detection.',
+    )
+    parser.add_argument(
         '--progress-every',
         type=int,
         default=1000,
@@ -190,6 +195,33 @@ def write_issue(handle, issue: CacheIssue) -> None:
     handle.flush()
 
 
+def is_deletable_issue(issue: CacheIssue) -> bool:
+    return issue.reason in {
+        'latexml-fatal-markdown',
+        'known-latexml-fatal-markdown-etag',
+    }
+
+
+def delete_issue_object(client, bucket: str, issue: CacheIssue) -> bool:
+    if not is_deletable_issue(issue):
+        return False
+    try:
+        client.delete_object(Bucket=bucket, Key=issue.key)
+    except ClientError as exc:
+        code = exc.response.get('Error', {}).get('Code', 'ClientError')
+        print(
+            f'DELETE_FAILED key={issue.key} reason={issue.reason} '
+            f'error={code}',
+            flush=True,
+        )
+        return False
+    print(
+        f'DELETED key={issue.key} reason={issue.reason}',
+        flush=True,
+    )
+    return True
+
+
 def main() -> int:
     args = parse_args()
     if not args.bucket:
@@ -206,6 +238,7 @@ def main() -> int:
     started = time.monotonic()
     checked = 0
     bad = 0
+    deleted = 0
     output = open(args.output, 'w', encoding='utf-8') if args.output else None
 
     try:
@@ -229,10 +262,16 @@ def main() -> int:
                         f'reason={issue.reason}',
                         flush=True,
                     )
+                    if args.delete and delete_issue_object(
+                        client,
+                        args.bucket,
+                        issue,
+                    ):
+                        deleted += 1
                 if args.progress_every and checked % args.progress_every == 0:
                     elapsed = max(time.monotonic() - started, 0.001)
                     print(
-                        f'checked={checked} bad={bad} '
+                        f'checked={checked} bad={bad} deleted={deleted} '
                         f'rate={checked / elapsed:.1f}/s',
                         flush=True,
                     )
@@ -261,6 +300,12 @@ def main() -> int:
                             f'reason={issue.reason}',
                             flush=True,
                         )
+                        if args.delete and delete_issue_object(
+                            client,
+                            args.bucket,
+                            issue,
+                        ):
+                            deleted += 1
                     if (
                         args.progress_every
                         and checked % args.progress_every == 0
@@ -268,6 +313,7 @@ def main() -> int:
                         elapsed = max(time.monotonic() - started, 0.001)
                         print(
                             f'checked={checked} bad={bad} '
+                            f'deleted={deleted} '
                             f'rate={checked / elapsed:.1f}/s',
                             flush=True,
                         )
@@ -283,6 +329,7 @@ def main() -> int:
                 'prefix': prefix,
                 'checked': checked,
                 'bad': bad,
+                'deleted': deleted,
                 'elapsed_seconds': round(elapsed, 3),
             },
             ensure_ascii=False,
