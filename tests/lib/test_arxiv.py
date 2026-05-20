@@ -24,6 +24,7 @@ from lib.arxiv_html2md import (
     _format_arxiv_inline_math,
     _normalize_arxiv_math_tex,
     build_arxiv_html_url,
+    is_arxiv_latexml_error_markdown,
     parse_arxiv_html_to_markdown,
 )
 from lib.oai import HarvestTask, get_request_rate_limiter
@@ -172,6 +173,37 @@ async def test_parse_arxiv_html_to_markdown_without_storage():
     assert '# Example Paper' in markdown
     assert 'Body text with' in markdown
     assert 'x₁.' in markdown
+
+
+@pytest.mark.anyio
+async def test_parse_arxiv_html_rejects_latexml_fatal_page():
+    html = '''
+    <html>
+      <body>
+        <div class="ltx_document">
+          <span class="ltx_ERROR">
+            Conversion to HTML had a Fatal error and exited abruptly.
+            This document may be truncated or damaged.
+          </span>
+        </div>
+      </body>
+    </html>
+    '''
+
+    with pytest.raises(ValueError, match='LaTeXML fatal page'):
+        await parse_arxiv_html_to_markdown(
+            html,
+            'https://ar5iv.labs.arxiv.org/html/2506.07398v1',
+        )
+
+
+def test_latexml_error_markdown_detector_matches_cached_failure():
+    markdown = (
+        'Conversion to HTML had a Fatal error and exited abruptly. '
+        'This document may be truncated or damaged.'
+    )
+
+    assert is_arxiv_latexml_error_markdown(markdown)
 
 
 @pytest.mark.anyio

@@ -37,6 +37,7 @@ from lib.arxiv_html2md import (
     ARXIV_HTML_TIMEOUT,
     _split_arxiv_version_suffix,
     download_arxiv_html,
+    is_arxiv_latexml_error_markdown,
     parse_arxiv_html_to_markdown,
 )
 from lib.document import (
@@ -1772,11 +1773,17 @@ async def get_arxiv_markdown_content(
             cached = await cached_markdown(standard_id)
             if cached:
                 print(f'arXiv MD => Found in document cache: {cached.url}')
-                if return_content:
-                    markdown = await download_cached_markdown(standard_id)
+                markdown = await download_cached_markdown(standard_id)
+                if is_arxiv_latexml_error_markdown(markdown):
+                    print(
+                        '⚠️ arXiv MD => Ignoring cached LaTeXML error '
+                        f'page for {paper_id}'
+                    )
+                elif return_content:
                     if markdown:
                         return None, markdown
-                return cached.url, None
+                else:
+                    return cached.url, None
         except Exception as e:
             print(f'⚠️ Error checking document cache: {e}')
 

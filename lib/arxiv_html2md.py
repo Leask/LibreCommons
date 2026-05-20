@@ -48,6 +48,10 @@ ARXIV_HTML_DROP_SELECTORS = (
     '.ltx_page_footer',
     '.ltx_role_navigation',
 )
+ARXIV_LATEXML_FATAL_MARKERS = (
+    'Conversion to HTML had a Fatal error',
+    'This document may be truncated or damaged',
+)
 DATA_URL_RE = re.compile(
     r'^data:(?P<mime>[^;,]+)?(?P<encoding>;base64)?,(?P<data>.*)$',
     re.IGNORECASE | re.DOTALL,
@@ -247,11 +251,44 @@ def _resolve_arxiv_html_base_url(soup: BeautifulSoup, source_url: str) -> str:
 
 
 def _select_arxiv_html_root(soup: BeautifulSoup):
+    if is_arxiv_latexml_error_page(soup=soup):
+        raise ValueError('arXiv HTML renderer returned a LaTeXML fatal page.')
     for selector in ARXIV_HTML_MAIN_SELECTORS:
         node = soup.select_one(selector)
         if node is not None and node.get_text(strip=True):
             return node
     raise ValueError('arXiv HTML page does not contain readable content.')
+
+
+def is_arxiv_latexml_error_page(
+    html: Optional[str] = None,
+    *,
+    soup: Optional[BeautifulSoup] = None,
+) -> bool:
+    """Return true when ar5iv/arXiv HTML is only a LaTeXML error page."""
+    if soup is None:
+        if not html:
+            return False
+        soup = BeautifulSoup(html, 'html.parser')
+
+    error_node = soup.select_one('.ltx_ERROR')
+    if error_node is not None:
+        error_text = error_node.get_text(' ', strip=True)
+        if any(marker in error_text for marker in ARXIV_LATEXML_FATAL_MARKERS):
+            return True
+
+    text = soup.get_text(' ', strip=True)
+    return any(marker in text for marker in ARXIV_LATEXML_FATAL_MARKERS)
+
+
+def is_arxiv_latexml_error_markdown(markdown: Optional[str]) -> bool:
+    """Return true for cached Markdown generated from a LaTeXML error page."""
+    if not markdown:
+        return False
+    text = re.sub(r'\s+', ' ', markdown).strip()
+    if len(text) > 2000:
+        return False
+    return any(marker in text for marker in ARXIV_LATEXML_FATAL_MARKERS)
 
 
 def _clean_arxiv_html_root(root) -> None:
@@ -5242,5 +5279,7 @@ __all__ = [
     'ARXIV_HTML_TIMEOUT',
     'build_arxiv_html_url',
     'download_arxiv_html',
+    'is_arxiv_latexml_error_markdown',
+    'is_arxiv_latexml_error_page',
     'parse_arxiv_html_to_markdown',
 ]
