@@ -207,7 +207,7 @@ ARXIV_OAI_MIN_INTERVAL_SECONDS = 3.1
 ARXIV_API_RATE_LIMIT_KEY = 'arxiv_api'
 ARXIV_FETCH_MIN_INTERVAL_SECONDS = 0.5
 ARXIV_PDF_RATE_LIMIT_KEY = 'arxiv_pdf'
-ARXIV_HTML_MIN_MARKDOWN_LINES = 10
+ARXIV_HTML_MIN_MARKDOWN_LINES = 3
 
 OAI_NS = {'oai': 'http://www.openarchives.org/OAI/2.0/'}
 ARXIV_NS = {'arxiv': 'http://arxiv.org/OAI/arXiv/'}
