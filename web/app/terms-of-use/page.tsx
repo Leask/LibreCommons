@@ -30,7 +30,7 @@ export default async function TermsOfUsePage() {
               </CardTitle>
             </CardHeader>
             <CardContent>
-              <div className="prose prose-sm max-w-none text-white prose-p:text-white prose-headings:text-white prose-strong:text-white prose-code:text-white prose-pre:text-white prose-blockquote:text-white prose-a:text-white hover:prose-a:text-white/80 prose-ul:text-white prose-ol:text-white prose-li:text-white prose-ul:marker:text-white/80 prose-ol:marker:text-white/80">
+              <div className="prose prose-sm max-w-none text-black prose-p:text-black prose-headings:text-black prose-strong:text-black prose-code:text-black prose-pre:text-black prose-blockquote:text-black prose-a:text-black hover:prose-a:text-black/80 prose-ul:text-black prose-ol:text-black prose-li:text-black prose-ul:marker:text-black/80 prose-ol:marker:text-black/80">
                 <ReactMarkdown remarkPlugins={[remarkGfm]}>
                   {markdown}
                 </ReactMarkdown>
