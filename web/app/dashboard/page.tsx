@@ -166,21 +166,21 @@ export default observer(function DashboardPage(): React.JSX.Element {
   const hasApiKeys = apiKeys.length > 0
 
   const apiKeyList = useMemo(() => (
-    <div className="flex flex-col divide-y divide-white/10">
+    <div className="flex flex-col divide-y divide-border">
       {apiKeys.map((key) => (
         <div key={key.id} className="flex flex-col gap-2 py-3">
-          <div className="flex flex-col gap-2 text-xs text-cyan-100/80 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+          <div className="flex flex-col gap-2 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between sm:gap-4">
             <div className="flex flex-wrap items-center gap-3">
               <div className="flex items-center gap-2">
-                <span className="font-semibold uppercase tracking-wide text-cyan-200/80">Prefix</span>
-                <span className="font-mono text-sm text-white">{key.key_prefix || '—'}</span>
+                <span className="font-semibold uppercase tracking-wide text-accent-foreground">Prefix</span>
+                <span className="font-mono text-sm text-foreground">{key.key_prefix || '—'}</span>
               </div>
               <div className="flex items-center gap-2">
-                <span className="font-semibold uppercase tracking-wide text-cyan-200/80">Created</span>
+                <span className="font-semibold uppercase tracking-wide text-accent-foreground">Created</span>
                 <span>{toIsoString(key.created_at)}</span>
               </div>
               <div className="flex items-center gap-2">
-                <span className="font-semibold uppercase tracking-wide text-cyan-200/80">Last Used</span>
+                <span className="font-semibold uppercase tracking-wide text-accent-foreground">Last Used</span>
                 <span>{toIsoString(key.last_used_at)}</span>
               </div>
             </div>
@@ -221,27 +221,27 @@ export default observer(function DashboardPage(): React.JSX.Element {
   ), [apiKeys, deletingKeyId, isAuthenticated])
 
   return (
-    <main className="theme-page-surface min-h-screen text-cyan-100 bg-fixed">
+    <main className="min-h-screen bg-background text-foreground">
       <div className="mx-auto flex max-w-4xl flex-col gap-8 px-6 py-16">
         <div className="flex items-center justify-between gap-4">
           <div className="space-y-1">
-            <h1 className="text-3xl font-semibold text-white">Dashboard</h1>
-            <p className="text-sm text-cyan-100/70">
+            <h1 className="text-3xl font-semibold text-foreground">Dashboard</h1>
+            <p className="text-sm text-muted-foreground">
               Manage your service API keys and local LLM configuration.
             </p>
           </div>
-          <Button variant="outline" onClick={() => router.back()} className="border-white/20 text-cyan-100 hover:bg-white/10">
+          <Button variant="outline" onClick={() => router.back()}>
             Back
           </Button>
         </div>
 
         <section className="grid gap-6 md:grid-cols-1">
-          <Card className="theme-doc-card text-cyan-100">
+          <Card>
             <CardHeader className="space-y-3">
               <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                 <div className="space-y-1">
-                  <CardTitle className="text-white">API Keys</CardTitle>
-                  <CardDescription className="text-cyan-100/70">
+                  <CardTitle>API Keys</CardTitle>
+                  <CardDescription>
                     Keys issued by the II-Commons backend. Keep them secret and rotate regularly.
                   </CardDescription>
                 </div>
@@ -249,7 +249,6 @@ export default observer(function DashboardPage(): React.JSX.Element {
                   <Button
                     variant="default"
                     size="sm"
-                    className="bg-cyan-500 text-black hover:bg-cyan-400"
                     onClick={() => handleCreateApiKey()}
                     disabled={!isAuthenticated || isCreatingKey}
                   >
@@ -267,36 +266,36 @@ export default observer(function DashboardPage(): React.JSX.Element {
               </div>
             </CardHeader>
             <CardContent>
-              <div className="mb-4 text-center text-xs text-default-hint">
-                By creating an API key, you agree to our <a href="/terms-and-conditions" target="_blank" rel="noopener noreferrer" className="underline hover:text-current">API Terms</a>.
+              <div className="mb-4 text-center text-xs text-muted-foreground">
+                By creating an API key, you agree to our <a href="/terms-and-conditions" target="_blank" rel="noopener noreferrer" className="underline hover:text-foreground">API Terms</a>.
               </div>
               {authLoading ? (
                 <div className="space-y-3">
                   {Array.from({ length: 3 }).map((_, index) => (
-                    <Skeleton key={`api-key-skeleton-${index}`} className="h-14 w-full bg-white/10" />
+                    <Skeleton key={`api-key-skeleton-${index}`} className="h-14 w-full" />
                   ))}
                 </div>
               ) : !isAuthenticated ? (
-                <div className="flex flex-col items-start gap-3 text-sm text-cyan-100/80">
+                <div className="flex flex-col items-start gap-3 text-sm text-muted-foreground">
                   <p>You need to sign in to view server-issued API keys.</p>
-                  <Button onClick={login} variant="secondary" className="bg-white/10 text-white hover:bg-white/20">
+                  <Button onClick={login} variant="secondary">
                     Log in
                   </Button>
                 </div>
               ) : isFetchingKeys && !hasApiKeys ? (
                 <div className="space-y-3">
                   {Array.from({ length: 2 }).map((_, index) => (
-                    <Skeleton key={`api-key-loading-${index}`} className="h-16 w-full bg-white/10" />
+                    <Skeleton key={`api-key-loading-${index}`} className="h-16 w-full" />
                   ))}
                 </div>
               ) : apiKeyError ? (
-                <div className="rounded-lg border border-red-500/40 bg-red-500/10 p-4 text-sm text-red-200">
+                <div className="rounded-lg border border-destructive/40 bg-destructive/10 p-4 text-sm text-destructive">
                   {apiKeyError}
                 </div>
               ) : hasApiKeys ? (
                 apiKeyList
               ) : (
-                <div className="rounded-lg border border-white/10 p-6 text-sm text-cyan-100/70">
+                <div className="rounded-lg border border-border p-6 text-sm text-muted-foreground">
                   No API keys found for your account yet.
                 </div>
               )}
@@ -312,15 +311,15 @@ export default observer(function DashboardPage(): React.JSX.Element {
           }
         }}
       >
-        <DialogContent className="border border-white/10 bg-[#101917] text-cyan-100">
+        <DialogContent>
           <DialogHeader>
-            <DialogTitle className="text-white">New API Key</DialogTitle>
-            <DialogDescription className="text-cyan-100/70">
+            <DialogTitle>New API Key</DialogTitle>
+            <DialogDescription>
               Copy this secret key now. You will not be able to retrieve it again after closing.
             </DialogDescription>
           </DialogHeader>
-          <div className="rounded-md border border-white/20 bg-[#0b1412] p-4">
-            <code className="block select-all break-all font-mono text-sm text-white">
+          <div className="rounded-md border border-border bg-muted p-4">
+            <code className="block select-all break-all font-mono text-sm text-foreground">
               {createdKeySecret ?? ''}
             </code>
           </div>
@@ -328,7 +327,6 @@ export default observer(function DashboardPage(): React.JSX.Element {
             <Button
               type="button"
               variant="secondary"
-              className="bg-white/10 text-white hover:bg-white/20"
               onClick={() => setCreatedKeySecret(null)}
             >
               Close
