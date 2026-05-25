@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from typing import Dict, Optional
 from urllib.parse import quote, urlsplit
 
+import httpx
 import nltk
 
 from lib.s3 import (
@@ -299,9 +300,35 @@ def public_url_for_key(key: str, bucket: Optional[str] = None) -> str:
     )
 
 
+def _has_public_document_cache_base_url() -> bool:
+    return bool(os.getenv(DOCUMENT_CACHE_PUBLIC_BASE_URL_ENV, '').strip())
+
+
+async def _public_cached_key_exists(url: str) -> bool:
+    async with httpx.AsyncClient(follow_redirects=True, timeout=10.0) as client:
+        response = await client.head(url)
+    if response.status_code == 404:
+        return False
+    response.raise_for_status()
+    return True
+
+
+async def _download_public_cached_text(url: str) -> Optional[str]:
+    async with httpx.AsyncClient(follow_redirects=True, timeout=30.0) as client:
+        response = await client.get(url)
+    if response.status_code == 404:
+        return None
+    response.raise_for_status()
+    return response.text
+
+
 async def download_cached_markdown(standard_id: str) -> Optional[str]:
     bucket = get_document_cache_bucket()
     key = document_markdown_key(standard_id)
+    if _has_public_document_cache_base_url():
+        return await _download_public_cached_text(
+            public_url_for_key(key, bucket=bucket),
+        )
     return await async_download_s3_text(
         bucket,
         key,
@@ -312,16 +339,21 @@ async def download_cached_markdown(standard_id: str) -> Optional[str]:
 async def cached_markdown(standard_id: str) -> Optional[CachedDocument]:
     bucket = get_document_cache_bucket()
     key = document_markdown_key(standard_id)
-    if await async_s3_key_exists(
-        bucket,
-        key,
-        endpoint_url=_document_cache_endpoint_url(),
-    ):
+    public_url = public_url_for_key(key, bucket=bucket)
+    if _has_public_document_cache_base_url():
+        exists = await _public_cached_key_exists(public_url)
+    else:
+        exists = await async_s3_key_exists(
+            bucket,
+            key,
+            endpoint_url=_document_cache_endpoint_url(),
+        )
+    if exists:
         return CachedDocument(
             standard_id=standard_id,
             bucket=bucket,
             key=key,
-            url=public_url_for_key(key, bucket=bucket),
+            url=public_url,
         )
     return None
 

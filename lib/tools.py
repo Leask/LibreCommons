@@ -9,6 +9,7 @@ from typing import List, Optional
 from lib.embedding import text_encode
 from lib.db import execute_query
 from lib.document import chunk, normalize_standard_document_id
+from lib.expiring_locks import AsyncExpiringLockMap
 from lib.markdown_queue import (
     markdown_priority_item_from_identifier,
     request_markdown_priority_soon,
@@ -49,8 +50,7 @@ MARKDOWN_EXPAND_ERROR = (
     "Sorry, I can't retrieve the paper content right now. Please try again later."
 )
 
-_chunk_ready_lock_guard = asyncio.Lock()
-_chunk_ready_locks: dict[str, asyncio.Lock] = {}
+_chunk_ready_locks = AsyncExpiringLockMap(ttl_seconds=3600.0)
 _chunk_storage_ready = False
 _chunk_storage_lock = asyncio.Lock()
 
@@ -872,12 +872,7 @@ async def get_preview_by_id(
 
 
 async def _get_document_prepare_lock(document_id: str) -> asyncio.Lock:
-    async with _chunk_ready_lock_guard:
-        lock = _chunk_ready_locks.get(document_id)
-        if lock is None:
-            lock = asyncio.Lock()
-            _chunk_ready_locks[document_id] = lock
-        return lock
+    return await _chunk_ready_locks.get(document_id)
 
 
 def _standard_document_id_from_meta(record: dict) -> str:
