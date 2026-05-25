@@ -24,6 +24,7 @@ from lib.document import (
     normalize_standard_document_id,
     upload_markdown,
 )
+from lib.expiring_locks import AsyncExpiringLockMap
 from lib.oai import BaseOAIHarvester
 from dataclasses import asdict, dataclass, field
 from datetime import date
@@ -1031,8 +1032,7 @@ PUBMED_XML_FETCH_CONCURRENCY = max(
 _PUBMED_XML_FETCH_SEMAPHORE = asyncio.Semaphore(
     PUBMED_XML_FETCH_CONCURRENCY
 )
-_PUBMED_XML_LOCK_GUARD = asyncio.Lock()
-_PUBMED_XML_LOCKS: dict[str, asyncio.Lock] = {}
+_PUBMED_XML_LOCKS = AsyncExpiringLockMap(ttl_seconds=3600.0)
 
 # User-agent and email for NCBI compliance (should be configured via env vars ideally, setting defaults here)
 TOOL_NAME = "ii-commons-agent"
@@ -1040,12 +1040,7 @@ EMAIL = "agent@ii.inc"  # Replace with actual email if available in env
 
 
 async def _get_pubmed_xml_lock(pmcid: str) -> asyncio.Lock:
-    async with _PUBMED_XML_LOCK_GUARD:
-        lock = _PUBMED_XML_LOCKS.get(pmcid)
-        if lock is None:
-            lock = asyncio.Lock()
-            _PUBMED_XML_LOCKS[pmcid] = lock
-        return lock
+    return await _PUBMED_XML_LOCKS.get(pmcid)
 
 
 async def fetch_id_conversion(ids: str) -> Optional[dict]:

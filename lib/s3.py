@@ -164,7 +164,11 @@ def download_s3_bytes(
             access_key_id=access_key_id,
             secret_access_key=secret_access_key,
         ).get_object(Bucket=bucket, Key=key)
-        return response['Body'].read()
+        body = response['Body']
+        try:
+            return body.read()
+        finally:
+            body.close()
     except ClientError as exc:
         if _is_not_found_error(exc):
             return None

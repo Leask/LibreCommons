@@ -4,14 +4,21 @@ import pytest
 
 from lib.s3 import DEFAULT_S3_REGION_NAME, default_s3_region_name
 from lib.document import (
+    cached_markdown,
     document_asset_key,
     document_cache_prefix,
     document_markdown_key,
+    download_cached_markdown,
     get_document_cache_bucket,
     normalize_standard_document_id,
     public_url_for_key,
     s3_uri_for_key,
 )
+
+
+@pytest.fixture
+def anyio_backend():
+    return 'asyncio'
 
 
 def test_document_cache_key_uses_standard_id_hash_layout():
@@ -67,6 +74,61 @@ def test_document_cache_bucket_requires_explicit_env(monkeypatch):
         get_document_cache_bucket()
 
     assert 'COMMONS_DOCUMENT_CACHE_BUCKET' in str(exc.value)
+
+
+@pytest.mark.anyio
+async def test_cached_markdown_uses_public_cache_when_configured(monkeypatch):
+    monkeypatch.setenv('COMMONS_DOCUMENT_CACHE_BUCKET', 'commons-document-cache')
+    monkeypatch.setenv(
+        'COMMONS_DOCUMENT_CACHE_PUBLIC_BASE_URL',
+        'https://cache.example.test',
+    )
+
+    async def fake_public_exists(url):
+        assert url.startswith('https://cache.example.test/pmcid/')
+        return True
+
+    async def fail_s3_exists(*args, **kwargs):
+        raise AssertionError('S3 head should not be used for public cache')
+
+    monkeypatch.setattr(
+        'lib.document._public_cached_key_exists',
+        fake_public_exists,
+    )
+    monkeypatch.setattr('lib.document.async_s3_key_exists', fail_s3_exists)
+
+    cached = await cached_markdown('PMCID:PMC260411720')
+
+    assert cached is not None
+    assert cached.url.startswith('https://cache.example.test/pmcid/')
+
+
+@pytest.mark.anyio
+async def test_download_cached_markdown_uses_public_cache_when_configured(
+    monkeypatch,
+):
+    monkeypatch.setenv('COMMONS_DOCUMENT_CACHE_BUCKET', 'commons-document-cache')
+    monkeypatch.setenv(
+        'COMMONS_DOCUMENT_CACHE_PUBLIC_BASE_URL',
+        'https://cache.example.test',
+    )
+
+    async def fake_public_download(url):
+        assert url.startswith('https://cache.example.test/arxiv/')
+        return '# cached'
+
+    async def fail_s3_download(*args, **kwargs):
+        raise AssertionError('S3 download should not be used for public cache')
+
+    monkeypatch.setattr(
+        'lib.document._download_public_cached_text',
+        fake_public_download,
+    )
+    monkeypatch.setattr('lib.document.async_download_s3_text', fail_s3_download)
+
+    markdown = await download_cached_markdown('arxiv:2501.00001')
+
+    assert markdown == '# cached'
 
 
 def test_s3_region_defaults_to_us_west_2(monkeypatch):
