@@ -3,6 +3,7 @@ from pathlib import Path
 import pytest
 from dotenv import load_dotenv
 
+from lib.db import clean_db
 from lib.pubmed import (
     fetch_pmc_pdf_url,
     fetch_pmc_xml,
@@ -21,6 +22,12 @@ REAL_PMCID = 'PMC11839593'
 @pytest.fixture
 def anyio_backend():
     return 'asyncio'
+
+
+@pytest.fixture(autouse=True)
+async def db_pool_cleanup():
+    yield
+    await clean_db()
 
 
 def _normalize_pmcid(value: str) -> str:

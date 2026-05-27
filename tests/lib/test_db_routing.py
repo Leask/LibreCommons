@@ -38,6 +38,70 @@ class _DummyPool:
         return _DummyConnectionContext()
 
 
+class _BufferedCursor:
+    description = [('id',), ('name',)]
+
+    def __init__(self, conn, rows):
+        self.conn = conn
+        self.rows = list(rows)
+        self.fetchall_calls = 0
+
+    async def execute(self, sql, values=None, **kwargs):
+        del sql, values, kwargs
+        return self
+
+    async def fetchall(self):
+        if self.conn.closed:
+            raise RuntimeError('fetchall after connection closed')
+        self.fetchall_calls += 1
+        return list(self.rows)
+
+
+class _BufferedCursorContext:
+    def __init__(self, cursor: _BufferedCursor):
+        self.cursor = cursor
+
+    async def __aenter__(self):
+        return self.cursor
+
+    async def __aexit__(self, exc_type, exc, tb):
+        return False
+
+
+class _BufferedConnection:
+    def __init__(self, rows):
+        self.closed = False
+        self.cursor_obj = _BufferedCursor(self, rows)
+
+    def cursor(self, **kwargs):
+        del kwargs
+        return _BufferedCursorContext(self.cursor_obj)
+
+
+class _BufferedConnectionContext:
+    def __init__(self, pool):
+        self.pool = pool
+        self.conn = None
+
+    async def __aenter__(self):
+        self.conn = _BufferedConnection(self.pool.rows)
+        self.pool.last_connection = self.conn
+        return self.conn
+
+    async def __aexit__(self, exc_type, exc, tb):
+        self.conn.closed = True
+        return False
+
+
+class _BufferedPool:
+    def __init__(self, rows):
+        self.rows = list(rows)
+        self.last_connection = None
+
+    def connection(self):
+        return _BufferedConnectionContext(self)
+
+
 class _FakeAsyncPool(_DummyPool):
     def __init__(self, conninfo, **kwargs):
         super().__init__(conninfo)
@@ -258,6 +322,25 @@ async def test_execute_query_keeps_regular_reads_on_read_pool(monkeypatch):
 
     assert result['role'] == 'read'
     assert result['node_label'] == 'read'
+
+
+@pytest.mark.anyio
+async def test_execute_query_materializes_results_before_connection_closes(
+    monkeypatch,
+):
+    rows = [{'id': 1, 'name': 'alpha'}]
+    pool = _BufferedPool(rows)
+
+    monkeypatch.setattr(db, '_primary_pool', pool)
+    monkeypatch.setattr(db, '_read_pools', [pool])
+    monkeypatch.setattr(db, '_pool_labels', {id(pool): 'primary'})
+
+    result = await db.execute_query('SELECT 1', access_mode='primary')
+
+    assert result == rows
+    assert pool.last_connection is not None
+    assert pool.last_connection.closed is True
+    assert pool.last_connection.cursor_obj.fetchall_calls == 1
 
 
 @pytest.mark.anyio

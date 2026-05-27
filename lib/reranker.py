@@ -1,12 +1,12 @@
+import contextlib
+import io
 import logging
 import os
 import threading
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import List, Optional
-
-from google.cloud import discoveryengine_v1 as discoveryengine
+from typing import Any, List, Optional
 
 
 logger = logging.getLogger(__name__)
@@ -14,6 +14,8 @@ _state_lock = threading.Lock()
 MAX_RERANK_INPUT_LEN = 50
 MIN_RERANK_INPUT_LEN = 20
 RERANK_FACTOR = 2.0
+_discoveryengine: Any = None
+_GOOGLE_IMPORT_NOISE_PREFIX = 'An error occurred: '
 
 
 def print(*parts, sep=' ', end='', flush=False):  # type: ignore[override]
@@ -26,12 +28,31 @@ def print(*parts, sep=' ', end='', flush=False):  # type: ignore[override]
 
 @dataclass
 class _RerankerState:
-    google_rank_client: Optional[discoveryengine.RankServiceClient] = None
+    google_rank_client: Any = None
     google_ranking_config_path: Optional[str] = None
     initialized: bool = False
 
 
 _STATE = _RerankerState()
+
+
+def _get_discoveryengine():
+    global _discoveryengine
+    if _discoveryengine is not None:
+        return _discoveryengine
+
+    output = io.StringIO()
+    with contextlib.redirect_stdout(output):
+        from google.cloud import discoveryengine_v1 as discoveryengine
+
+    for line in output.getvalue().splitlines():
+        if line.startswith(_GOOGLE_IMPORT_NOISE_PREFIX):
+            logger.debug('Suppressed Google SDK import noise: %s', line)
+        elif line.strip():
+            logger.warning('Google SDK import output: %s', line)
+
+    _discoveryengine = discoveryengine
+    return discoveryengine
 
 
 def _validate_reranker_environment() -> None:
@@ -65,6 +86,7 @@ def _ensure_initialized() -> None:
 
 
 def _init_google_rerank_client() -> None:
+    discoveryengine = _get_discoveryengine()
     project_id = os.getenv('GOOGLE_RERANK_PROJECT_ID')
     location = os.getenv('GOOGLE_RERANK_LOCATION', 'global')
     ranking_config = os.getenv(
@@ -110,6 +132,7 @@ async def rerank_documents(
     top_n: Optional[int] = None,
 ) -> List[float]:
     _ensure_initialized()
+    discoveryengine = _get_discoveryengine()
     client = _STATE.google_rank_client
     config_path = _STATE.google_ranking_config_path
     if client is None or config_path is None:

@@ -335,15 +335,26 @@ async def init_db(
 
 async def clean_db() -> None:
     global _primary_pool, _read_pools, _vector_prewarm_done
+
+    pools = []
     if _primary_pool:
-        await _primary_pool.close()
-    for read_pool in _read_pools:
-        if read_pool is not _primary_pool:
-            await read_pool.close()
+        pools.append(_primary_pool)
+    pools.extend(
+        read_pool
+        for read_pool in _read_pools
+        if read_pool is not _primary_pool
+    )
+
     _primary_pool = None
     _read_pools = []
     _vector_prewarm_done = False
     _pool_labels.clear()
+
+    for pool in pools:
+        try:
+            await pool.close()
+        except (RuntimeError, ValueError) as exc:
+            logger.warning('Failed to close PostgreSQL pool cleanly: %s', exc)
 
 
 async def _get_random_read_pool() -> AsyncConnectionPool:
