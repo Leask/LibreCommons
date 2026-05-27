@@ -2,6 +2,7 @@ import hashlib
 
 import pytest
 
+from lib import document as document_module
 from lib.s3 import DEFAULT_S3_REGION_NAME, default_s3_region_name
 from lib.document import (
     cached_markdown,
@@ -129,6 +130,51 @@ async def test_download_cached_markdown_uses_public_cache_when_configured(
     markdown = await download_cached_markdown('arxiv:2501.00001')
 
     assert markdown == '# cached'
+
+
+@pytest.mark.anyio
+async def test_public_cache_403_is_treated_as_missing(monkeypatch):
+    class FakeResponse:
+        status_code = 403
+        text = '# should not be returned'
+
+        def raise_for_status(self):
+            raise AssertionError('403 should be treated as cache miss')
+
+    class FakeAsyncClient:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return False
+
+        async def head(self, url):
+            return FakeResponse()
+
+        async def get(self, url):
+            return FakeResponse()
+
+    monkeypatch.setattr(
+        document_module.httpx,
+        'AsyncClient',
+        FakeAsyncClient,
+    )
+
+    assert (
+        await document_module._public_cached_key_exists(
+            'https://cache.example.test/missing.md',
+        )
+        is False
+    )
+    assert (
+        await document_module._download_public_cached_text(
+            'https://cache.example.test/missing.md',
+        )
+        is None
+    )
 
 
 def test_s3_region_defaults_to_us_west_2(monkeypatch):

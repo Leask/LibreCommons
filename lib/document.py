@@ -316,7 +316,9 @@ def _has_public_document_cache_base_url() -> bool:
 async def _public_cached_key_exists(url: str) -> bool:
     async with httpx.AsyncClient(follow_redirects=True, timeout=10.0) as client:
         response = await client.head(url)
-    if response.status_code == 404:
+    # S3-compatible public gateways can return 403 instead of 404 for
+    # missing objects when directory listing is denied.
+    if response.status_code in {403, 404}:
         return False
     response.raise_for_status()
     return True
@@ -325,7 +327,7 @@ async def _public_cached_key_exists(url: str) -> bool:
 async def _download_public_cached_text(url: str) -> Optional[str]:
     async with httpx.AsyncClient(follow_redirects=True, timeout=30.0) as client:
         response = await client.get(url)
-    if response.status_code == 404:
+    if response.status_code in {403, 404}:
         return None
     response.raise_for_status()
     return response.text
