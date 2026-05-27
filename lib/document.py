@@ -313,21 +313,37 @@ def _has_public_document_cache_base_url() -> bool:
     return bool(os.getenv(DOCUMENT_CACHE_PUBLIC_BASE_URL_ENV, '').strip())
 
 
-async def _public_cached_key_exists(url: str) -> bool:
-    async with httpx.AsyncClient(follow_redirects=True, timeout=10.0) as client:
-        response = await client.head(url)
+async def _public_cached_key_exists(url: str) -> Optional[bool]:
+    try:
+        async with httpx.AsyncClient(
+            follow_redirects=True,
+            timeout=10.0,
+        ) as client:
+            response = await client.head(url)
+    except httpx.TransportError:
+        return None
     # S3-compatible public gateways can return 403 instead of 404 for
     # missing objects when directory listing is denied.
     if response.status_code in {403, 404}:
         return False
+    if response.status_code >= 500:
+        return None
     response.raise_for_status()
     return True
 
 
 async def _download_public_cached_text(url: str) -> Optional[str]:
-    async with httpx.AsyncClient(follow_redirects=True, timeout=30.0) as client:
-        response = await client.get(url)
+    try:
+        async with httpx.AsyncClient(
+            follow_redirects=True,
+            timeout=30.0,
+        ) as client:
+            response = await client.get(url)
+    except httpx.TransportError:
+        return None
     if response.status_code in {403, 404}:
+        return None
+    if response.status_code >= 500:
         return None
     response.raise_for_status()
     return response.text
@@ -337,9 +353,11 @@ async def download_cached_markdown(standard_id: str) -> Optional[str]:
     bucket = get_document_cache_bucket()
     key = document_markdown_key(standard_id)
     if _has_public_document_cache_base_url():
-        return await _download_public_cached_text(
+        markdown = await _download_public_cached_text(
             public_url_for_key(key, bucket=bucket),
         )
+        if markdown is not None:
+            return markdown
     return await async_download_s3_text(
         bucket,
         key,
@@ -353,6 +371,12 @@ async def cached_markdown(standard_id: str) -> Optional[CachedDocument]:
     public_url = public_url_for_key(key, bucket=bucket)
     if _has_public_document_cache_base_url():
         exists = await _public_cached_key_exists(public_url)
+        if exists is None:
+            exists = await async_s3_key_exists(
+                bucket,
+                key,
+                endpoint_url=_document_cache_endpoint_url(),
+            )
     else:
         exists = await async_s3_key_exists(
             bucket,

@@ -133,6 +133,68 @@ async def test_download_cached_markdown_uses_public_cache_when_configured(
 
 
 @pytest.mark.anyio
+async def test_cached_markdown_falls_back_to_s3_on_public_probe_error(
+    monkeypatch,
+):
+    monkeypatch.setenv('COMMONS_DOCUMENT_CACHE_BUCKET', 'commons-document-cache')
+    monkeypatch.setenv(
+        'COMMONS_DOCUMENT_CACHE_PUBLIC_BASE_URL',
+        'https://cache.example.test',
+    )
+
+    async def fake_public_exists(url):
+        return None
+
+    async def fake_s3_exists(bucket, key, **kwargs):
+        assert bucket == 'commons-document-cache'
+        assert key.endswith('/2501.00001/index.md')
+        return True
+
+    monkeypatch.setattr(
+        'lib.document._public_cached_key_exists',
+        fake_public_exists,
+    )
+    monkeypatch.setattr('lib.document.async_s3_key_exists', fake_s3_exists)
+
+    cached = await cached_markdown('arxiv:2501.00001')
+
+    assert cached is not None
+    assert cached.url.startswith('https://cache.example.test/arxiv/')
+
+
+@pytest.mark.anyio
+async def test_download_cached_markdown_falls_back_to_s3_on_public_miss(
+    monkeypatch,
+):
+    monkeypatch.setenv('COMMONS_DOCUMENT_CACHE_BUCKET', 'commons-document-cache')
+    monkeypatch.setenv(
+        'COMMONS_DOCUMENT_CACHE_PUBLIC_BASE_URL',
+        'https://cache.example.test',
+    )
+
+    async def fake_public_download(url):
+        return None
+
+    async def fake_s3_download(bucket, key, **kwargs):
+        assert bucket == 'commons-document-cache'
+        assert key.endswith('/2501.00001/index.md')
+        return '# s3 cached'
+
+    monkeypatch.setattr(
+        'lib.document._download_public_cached_text',
+        fake_public_download,
+    )
+    monkeypatch.setattr(
+        'lib.document.async_download_s3_text',
+        fake_s3_download,
+    )
+
+    markdown = await download_cached_markdown('arxiv:2501.00001')
+
+    assert markdown == '# s3 cached'
+
+
+@pytest.mark.anyio
 async def test_public_cache_403_is_treated_as_missing(monkeypatch):
     class FakeResponse:
         status_code = 403
@@ -168,6 +230,46 @@ async def test_public_cache_403_is_treated_as_missing(monkeypatch):
             'https://cache.example.test/missing.md',
         )
         is False
+    )
+    assert (
+        await document_module._download_public_cached_text(
+            'https://cache.example.test/missing.md',
+        )
+        is None
+    )
+
+
+@pytest.mark.anyio
+async def test_public_cache_transport_error_is_treated_as_unavailable(
+    monkeypatch,
+):
+    class FakeAsyncClient:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return False
+
+        async def head(self, url):
+            raise document_module.httpx.ConnectTimeout('timeout')
+
+        async def get(self, url):
+            raise document_module.httpx.ConnectTimeout('timeout')
+
+    monkeypatch.setattr(
+        document_module.httpx,
+        'AsyncClient',
+        FakeAsyncClient,
+    )
+
+    assert (
+        await document_module._public_cached_key_exists(
+            'https://cache.example.test/missing.md',
+        )
+        is None
     )
     assert (
         await document_module._download_public_cached_text(
