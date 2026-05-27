@@ -236,6 +236,15 @@ def _safe_path_segment(value: str) -> str:
     return quote(value.strip(), safe='._-')
 
 
+def _safe_article_id_path(value: str) -> str:
+    parts = []
+    for part in value.strip().split('/'):
+        if part in {'', '.', '..'}:
+            raise ValueError(f'Invalid document cache article id: {value}')
+        parts.append(_safe_path_segment(part))
+    return '/'.join(parts)
+
+
 def document_cache_prefix(standard_id: str) -> str:
     source, article_id = split_standard_document_id(standard_id)
     digest = hashlib.sha256(standard_id.encode('utf-8')).hexdigest()
@@ -245,7 +254,7 @@ def document_cache_prefix(standard_id: str) -> str:
         digest[:2],
         digest[2:4],
         digest[4:6],
-        _safe_path_segment(article_id),
+        _safe_article_id_path(article_id),
     ]
     prefix = '/'.join(parts)
     return f'{base_prefix}/{prefix}' if base_prefix else prefix

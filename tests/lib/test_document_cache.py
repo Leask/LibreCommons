@@ -50,7 +50,7 @@ def test_document_cache_key_escapes_path_sensitive_ids():
     standard_id = normalize_standard_document_id('arxiv', 'math/0601001')
     key = document_markdown_key(standard_id)
 
-    assert key.endswith('/math%2F0601001/index.md')
+    assert key.endswith('/math/0601001/index.md')
 
 
 def test_document_cache_asset_and_url_helpers(monkeypatch):
