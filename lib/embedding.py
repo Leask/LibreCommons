@@ -154,7 +154,12 @@ async def get_tei_client() -> httpx.AsyncClient:
         ):
             return _tei_client
         if _tei_client is not None and not _tei_client.is_closed:
-            await _tei_client.aclose()
+            if _tei_client_loop is loop:
+                await _tei_client.aclose()
+            else:
+                logger.debug(
+                    'Dropping TEI client created by a different event loop.'
+                )
         _tei_client = httpx.AsyncClient(
             timeout=_tei_timeout(),
             limits=_tei_limits(),
@@ -168,7 +173,14 @@ async def close_tei_client() -> None:
     global _tei_client, _tei_client_loop
 
     if _tei_client is not None and not _tei_client.is_closed:
-        await _tei_client.aclose()
+        loop = asyncio.get_running_loop()
+        if _tei_client_loop is loop:
+            await _tei_client.aclose()
+        else:
+            logger.debug(
+                'Dropping TEI client close requested from a different '
+                'event loop.'
+            )
     _tei_client = None
     _tei_client_loop = None
 

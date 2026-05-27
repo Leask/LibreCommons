@@ -26,6 +26,7 @@ load_root_env()
 
 logger = logging.getLogger(__name__)
 ArxivOAIHarvester = None
+ArxivRSSWorker = None
 build_pubmed_oai_harvesters = None
 OAI_TABLE = table_name('sys_oai')
 RESET_WORKERS = (
@@ -55,13 +56,22 @@ def _hamster_db_pool_max_size(task_count: int) -> int:
 
 
 def build_pipeline(name: Optional[str]) -> List[object]:
-    global ArxivOAIHarvester, build_pubmed_oai_harvesters
+    global ArxivOAIHarvester, ArxivRSSWorker, build_pubmed_oai_harvesters
     dataset_names = select_datasets(name)
 
-    if 'arxiv' in dataset_names and ArxivOAIHarvester is None:
-        from lib.arxiv import ArxivOAIHarvester as _ArxivOAIHarvester
+    if (
+        'arxiv' in dataset_names
+        and (ArxivOAIHarvester is None or ArxivRSSWorker is None)
+    ):
+        from lib.arxiv import (
+            ArxivOAIHarvester as _ArxivOAIHarvester,
+            ArxivRSSWorker as _ArxivRSSWorker,
+        )
 
-        ArxivOAIHarvester = _ArxivOAIHarvester
+        if ArxivOAIHarvester is None:
+            ArxivOAIHarvester = _ArxivOAIHarvester
+        if ArxivRSSWorker is None:
+            ArxivRSSWorker = _ArxivRSSWorker
     if 'pubmed' in dataset_names and build_pubmed_oai_harvesters is None:
         from lib.pubmed import (
             build_pubmed_oai_harvesters as _build_pubmed_oai_harvesters,
@@ -74,6 +84,7 @@ def build_pipeline(name: Optional[str]) -> List[object]:
         if dataset == 'arxiv':
             # arxiv_oai is metadata-only; parse/embed work belongs to a
             # separate worker path.
+            tasks.append(ArxivRSSWorker())
             tasks.append(ArxivOAIHarvester())
             tasks.extend(build_default_preprocessors([dataset]))
             tasks.extend(build_default_markdown_cache_workers([dataset]))
@@ -204,6 +215,7 @@ def main(argv: Optional[List[str]] = None) -> int:
 __all__ = [
     'CleanupWorker',
     'DATASETS',
+    'ArxivRSSWorker',
     'MarkdownCacheWorker',
     'PreprocessWorker',
     'PubMedImpactMaintenanceWorker',

@@ -278,6 +278,97 @@ def build_upsert_arxiv_metadata_sql(
     """.strip()
 
 
+def build_insert_arxiv_metadata_sql(
+    *,
+    table_name: str,
+) -> str:
+    return f"""
+        WITH raw AS (
+            SELECT *
+            FROM jsonb_to_recordset(%s::jsonb) AS item(
+                id text,
+                submitter text,
+                authors jsonb,
+                title text,
+                comments text,
+                journal_ref text,
+                doi text,
+                report_no text,
+                categories jsonb,
+                version integer,
+                license text,
+                abstract text,
+                publish_date integer
+            )
+        ),
+        prepared AS (
+            SELECT
+                NULLIF(btrim(id), '')::citext AS id,
+                COALESCE(NULLIF(btrim(submitter), ''), '') AS submitter,
+                COALESCE((
+                    SELECT array_agg(btrim(value) ORDER BY ordinality)
+                    FROM jsonb_array_elements_text(
+                        COALESCE(authors, '[]'::jsonb)
+                    ) WITH ORDINALITY AS author(value, ordinality)
+                    WHERE btrim(value) <> ''
+                ), ARRAY[]::text[]) AS authors,
+                COALESCE(NULLIF(btrim(title), ''), '') AS title,
+                COALESCE(NULLIF(btrim(comments), ''), '') AS comments,
+                COALESCE(
+                    NULLIF(btrim(journal_ref), ''),
+                    ''
+                ) AS journal_ref,
+                COALESCE(NULLIF(btrim(doi), ''), '') AS doi,
+                COALESCE(NULLIF(btrim(report_no), ''), '') AS report_no,
+                COALESCE((
+                    SELECT array_agg(btrim(value) ORDER BY ordinality)
+                    FROM jsonb_array_elements_text(
+                        COALESCE(categories, '[]'::jsonb)
+                    ) WITH ORDINALITY AS category(value, ordinality)
+                    WHERE btrim(value) <> ''
+                ), ARRAY[]::text[]) AS categories,
+                GREATEST(COALESCE(version, 1), 1)::smallint AS version,
+                COALESCE(NULLIF(btrim(license), ''), '') AS license,
+                COALESCE(NULLIF(btrim(abstract), ''), '') AS abstract,
+                publish_date
+            FROM raw
+        )
+        INSERT INTO {table_name} (
+            id,
+            submitter,
+            authors,
+            title,
+            comments,
+            journal_ref,
+            doi,
+            report_no,
+            categories,
+            version,
+            license,
+            abstract,
+            publish_date,
+            updated_at
+        )
+        SELECT
+            id,
+            submitter,
+            authors,
+            title,
+            comments,
+            journal_ref,
+            doi,
+            report_no,
+            categories,
+            version,
+            license,
+            abstract,
+            publish_date,
+            CURRENT_TIMESTAMP
+        FROM prepared
+        ON CONFLICT (id) DO NOTHING
+    """.strip()
+
+
 def build_upsert_pubmed_article_sql(
     *,
     table_name: str,
@@ -4005,6 +4096,7 @@ __all__ = [
     'build_hybrid_search_pubmed_sql',
     'build_increment_usage_sql',
     'build_insert_api_key_sql',
+    'build_insert_arxiv_metadata_sql',
     'build_list_api_keys_sql',
     'build_load_oai_task_sql',
     'build_mark_oai_completed_sql',

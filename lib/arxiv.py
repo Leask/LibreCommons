@@ -9,8 +9,10 @@ import mimetypes
 import asyncio
 import os
 import re
+import time
 from dataclasses import dataclass
 from datetime import date, datetime
+from email.utils import parsedate_to_datetime
 from typing import Any, Dict, List, Optional, Sequence, Tuple, Union
 from urllib.parse import quote, unquote_to_bytes, urlsplit
 from xml.etree import ElementTree as ET
@@ -48,7 +50,7 @@ from lib.document import (
     upload_asset,
     upload_markdown,
 )
-from lib.oai import BaseOAIHarvester
+from lib.oai import BaseOAIHarvester, get_request_rate_limiter
 from lib.retrieval import (
     DEFAULT_RESULTS,
     HYBRID_BM25_WEIGHT,
@@ -72,13 +74,14 @@ from lib.retrieval import (
     upsert_cache_async,
 )
 from lib.markdown_queue import request_markdown_priority_for_documents_soon
-from lib.upstream import UpstreamBusyError
+from lib.upstream import UpstreamBusyError, delay_upstream_start_slot
 from lib.db import SCHEMA, index_name, table_name
 from lib.sql import (
     build_arxiv_filter_sql,
     build_enriched_arxiv_search_sql,
     build_fetch_arxiv_paper_info_sql,
     build_hybrid_search_arxiv_sql,
+    build_insert_arxiv_metadata_sql,
     build_upsert_arxiv_metadata_sql,
     hybrid_bm25_component_sql,
     hybrid_vector_component_sql,
@@ -208,10 +211,46 @@ ARXIV_API_RATE_LIMIT_KEY = 'arxiv_api'
 ARXIV_FETCH_MIN_INTERVAL_SECONDS = 0.5
 ARXIV_PDF_RATE_LIMIT_KEY = 'arxiv_pdf'
 ARXIV_HTML_MIN_MARKDOWN_LINES = 3
+ARXIV_RSS_ENDPOINT = 'https://rss.arxiv.org/rss'
+ARXIV_CATEGORY_TAXONOMY_URL = 'https://arxiv.org/category_taxonomy'
+ARXIV_RSS_INTERVAL_SECONDS = 60 * 60
+ARXIV_RSS_TOO_MANY_REQUESTS_BACKOFF_SECONDS = 60.0
+ARXIV_RSS_REQUEST_TIMEOUT = REQUEST_TIMEOUT
+ARXIV_RSS_HEADERS = {
+    **HEADERS,
+    'Cache-Control': 'no-cache',
+    'Pragma': 'no-cache',
+}
+FALLBACK_ARXIV_ARCHIVES = [
+    'astro-ph',
+    'cond-mat',
+    'cs',
+    'econ',
+    'eess',
+    'gr-qc',
+    'hep-ex',
+    'hep-lat',
+    'hep-ph',
+    'hep-th',
+    'math',
+    'math-ph',
+    'nlin',
+    'nucl-ex',
+    'nucl-th',
+    'physics',
+    'q-bio',
+    'q-fin',
+    'quant-ph',
+    'stat',
+]
 
 OAI_NS = {'oai': 'http://www.openarchives.org/OAI/2.0/'}
 ARXIV_NS = {'arxiv': 'http://arxiv.org/OAI/arXiv/'}
 ARXIV_RAW_NS = {'raw': 'http://arxiv.org/OAI/arXivRaw/'}
+RSS_NS = {
+    'arxiv': 'http://arxiv.org/schemas/atom',
+    'dc': 'http://purl.org/dc/elements/1.1/',
+}
 
 
 def _count_nonempty_markdown_lines(markdown: Optional[str]) -> int:
@@ -469,6 +508,303 @@ def _json_payload(payload: dict) -> dict[str, Any]:
         'abstract': payload.get('abstract') or '',
         'publish_date': payload.get('publish_date'),
     }
+
+
+def parse_arxiv_category_taxonomy_archives(html_text: str) -> List[str]:
+    raw_categories = re.findall(
+        r'<h4>\s*([a-z0-9-]+(?:\.[a-z0-9-]+)?)\s*<span>',
+        html_text or '',
+        flags=re.IGNORECASE,
+    )
+    discovered = {
+        category.split('.', 1)[0].strip().lower()
+        for category in raw_categories
+        if category.strip()
+    }
+    if not discovered:
+        return []
+
+    ordered = [
+        archive
+        for archive in FALLBACK_ARXIV_ARCHIVES
+        if archive in discovered
+    ]
+    ordered.extend(sorted(discovered.difference(ordered)))
+    return ordered
+
+
+def build_arxiv_rss_url(archives: Sequence[str]) -> str:
+    normalized = []
+    seen = set()
+    for archive in archives:
+        value = str(archive or '').strip().lower()
+        if not value or value in seen:
+            continue
+        seen.add(value)
+        normalized.append(value)
+    if not normalized:
+        normalized = list(FALLBACK_ARXIV_ARCHIVES)
+    suffix = '+'.join(quote(archive, safe='-.') for archive in normalized)
+    return f'{ARXIV_RSS_ENDPOINT}/{suffix}'
+
+
+def _rss_node_text(node: Optional[ET.Element]) -> str:
+    if node is None:
+        return ''
+    return ' '.join(''.join(node.itertext()).split()).strip()
+
+
+def _rss_find_text(item: ET.Element, tag: str) -> str:
+    return _rss_node_text(item.find(tag))
+
+
+def _rss_find_ns_text(item: ET.Element, namespace: str, tag: str) -> str:
+    return _rss_node_text(item.find(f'{namespace}:{tag}', RSS_NS))
+
+
+def _extract_rss_abstract(description: str) -> str:
+    match = re.search(r'\bAbstract:\s*(.*)$', description or '', re.I | re.S)
+    if match:
+        return ' '.join(match.group(1).split()).strip()
+    return ' '.join((description or '').split()).strip()
+
+
+def _parse_rss_pub_date(value: str) -> Optional[datetime]:
+    if not value:
+        return None
+    try:
+        return parsedate_to_datetime(value)
+    except (TypeError, ValueError):
+        return parse_arxiv_datetime(value)
+
+
+def _extract_rss_id_and_version(*values: str) -> tuple[str, int]:
+    pattern = re.compile(
+        r'(?P<id>\d{4}\.\d{4,5}|[a-z][-a-z]*(?:\.[-a-z]+)?/\d{7})'
+        r'(?P<version>v\d+)?',
+        flags=re.IGNORECASE,
+    )
+    for value in values:
+        match = pattern.search(str(value or ''))
+        if not match:
+            continue
+        paper_id = match.group('id')
+        if match.group('version'):
+            paper_id = f"{paper_id}{match.group('version')}"
+        base_id, version = _split_arxiv_version_suffix(paper_id)
+        return normalize_arxiv_paper_id(base_id), normalize_version(version)
+    return '', 1
+
+
+def parse_arxiv_rss_response(xml_text: str) -> List[ArxivRecord]:
+    try:
+        root = ET.fromstring(xml_text)
+    except ET.ParseError as exc:
+        raise RuntimeError(f'Unable to parse arXiv RSS response: {exc}')
+
+    channel = root.find('channel')
+    if channel is None:
+        return []
+
+    records: List[ArxivRecord] = []
+    for item in channel.findall('item'):
+        title = _rss_find_text(item, 'title')
+        link = _rss_find_text(item, 'link')
+        guid = _rss_find_text(item, 'guid')
+        description = _rss_find_text(item, 'description')
+        paper_id, version = _extract_rss_id_and_version(guid, link)
+        if not paper_id:
+            continue
+        categories = [
+            _rss_node_text(category)
+            for category in item.findall('category')
+            if _rss_node_text(category)
+        ]
+        creator = _rss_find_ns_text(item, 'dc', 'creator')
+        authors = normalize_authors([
+            part.strip()
+            for part in creator.split(',')
+            if part.strip()
+        ])
+        records.append(ArxivRecord(
+            paper_id=paper_id,
+            submitter='',
+            title=title,
+            abstract=_extract_rss_abstract(description),
+            authors=authors,
+            comments='',
+            journal_ref='',
+            doi='',
+            report_no='',
+            categories=categories,
+            license=_rss_find_ns_text(item, 'dc', 'rights'),
+            created=_parse_rss_pub_date(_rss_find_text(item, 'pubDate')),
+            updated=None,
+            version=version,
+        ))
+
+    return records
+
+
+class ArxivRSSWorker:
+    dataset_name = 'arxiv_rss'
+
+    def __init__(
+        self,
+        *,
+        interval_seconds: int = ARXIV_RSS_INTERVAL_SECONDS,
+        request_rate_limiter=None,
+        time_fn=time.monotonic,
+        execute_query_fn=execute_query,
+        fetch_existing_ids_fn=fetch_existing_ids,
+    ) -> None:
+        self.interval_seconds = interval_seconds
+        self.request_rate_limiter = (
+            request_rate_limiter
+            or get_request_rate_limiter(
+                ARXIV_OAI_RATE_LIMIT_KEY,
+                ARXIV_OAI_MIN_INTERVAL_SECONDS,
+            )
+        )
+        self.time_fn = time_fn
+        self.execute_query_fn = execute_query_fn
+        self.fetch_existing_ids_fn = fetch_existing_ids_fn
+        self.archives: Optional[List[str]] = None
+        self.next_run_at = 0.0
+
+    async def fetch_text(self, url: str) -> str:
+        response = await self.request_rate_limiter.get(
+            url,
+            params={},
+            headers=ARXIV_RSS_HEADERS,
+            timeout=ARXIV_RSS_REQUEST_TIMEOUT,
+        )
+        if response.status_code == 429:
+            await delay_upstream_start_slot(
+                self.request_rate_limiter.key,
+                ARXIV_RSS_TOO_MANY_REQUESTS_BACKOFF_SECONDS,
+                message=f'arXiv RSS returned 429 for {url}',
+            )
+        response.raise_for_status()
+        return response.text
+
+    async def load_archives(self) -> List[str]:
+        if self.archives is not None:
+            return self.archives
+        try:
+            html_text = await self.fetch_text(ARXIV_CATEGORY_TAXONOMY_URL)
+            archives = parse_arxiv_category_taxonomy_archives(html_text)
+            if not archives:
+                raise RuntimeError('category taxonomy returned no archives')
+            self.archives = archives
+            logger.info(
+                'Loaded arXiv RSS archives from taxonomy: %s',
+                ', '.join(archives),
+            )
+        except Exception as exc:
+            self.archives = list(FALLBACK_ARXIV_ARCHIVES)
+            logger.warning(
+                'Falling back to built-in arXiv RSS archives: %s',
+                exc,
+            )
+        return self.archives
+
+    def build_payloads(self, records: Sequence[ArxivRecord]) -> tuple[List[dict], int]:
+        payloads = []
+        skipped_invalid = 0
+        for record in records:
+            try:
+                payload = build_record_payload(record)
+                _validate_oai_payload(payload)
+                payloads.append(payload)
+            except Exception as exc:
+                skipped_invalid += 1
+                logger.warning(
+                    'Skipping arXiv RSS record %s due to %s',
+                    record.paper_id,
+                    exc,
+                )
+        return _dedupe_payloads(payloads), skipped_invalid
+
+    async def insert_new_payloads(self, payloads: Sequence[dict]) -> tuple[int, int]:
+        if not payloads:
+            return 0, 0
+        existing = await self.fetch_existing_ids_fn([
+            str(payload['id']) for payload in payloads
+        ])
+        new_payloads = [
+            payload for payload in payloads
+            if str(payload['id']).lower() not in existing
+        ]
+        if not new_payloads:
+            return 0, len(payloads)
+        rows = [_json_payload(payload) for payload in new_payloads]
+        if GlobalConfig.DRYRUN:
+            for row in rows:
+                logger.info(
+                    '[Dryrun] Prepared arXiv RSS insert payload %s',
+                    json.dumps(row, ensure_ascii=False),
+                )
+            return len(rows), len(payloads) - len(rows)
+        await self.execute_query_fn(
+            build_insert_arxiv_metadata_sql(table_name=ARXIV_TABLE_NAME),
+            (json.dumps(rows, ensure_ascii=False),),
+        )
+        return len(rows), len(payloads) - len(rows)
+
+    async def run_cycle(self) -> Optional[dict]:
+        now = self.time_fn()
+        if now < self.next_run_at:
+            return None
+
+        stats = {
+            'feeds': 0,
+            'fetched': 0,
+            'deduped': 0,
+            'inserted': 0,
+            'updated': 0,
+            'skipped': 0,
+            'skipped_existing': 0,
+            'skipped_invalid': 0,
+            'deferred': 0,
+            'errors': 0,
+        }
+        try:
+            archives = await self.load_archives()
+            feed_url = build_arxiv_rss_url(archives)
+            logger.info('Fetching arXiv RSS feed url=%s', feed_url)
+            xml_text = await self.fetch_text(feed_url)
+            stats['feeds'] = 1
+            records = parse_arxiv_rss_response(xml_text)
+            stats['fetched'] = len(records)
+            payloads, skipped_invalid = self.build_payloads(records)
+            stats['deduped'] = len(payloads)
+            stats['skipped_invalid'] = skipped_invalid
+            inserted, skipped_existing = await self.insert_new_payloads(
+                payloads,
+            )
+            stats['inserted'] = inserted
+            stats['skipped_existing'] = skipped_existing
+            stats['skipped'] = skipped_existing + skipped_invalid
+            self.next_run_at = self.time_fn() + self.interval_seconds
+            logger.info('arXiv RSS cycle finished: %s', stats)
+        except UpstreamBusyError:
+            stats['deferred'] = 1
+            self.next_run_at = (
+                self.time_fn() + max(1.0, ARXIV_OAI_MIN_INTERVAL_SECONDS)
+            )
+            logger.info('Deferred arXiv RSS cycle due to upstream gate.')
+        except Exception as exc:
+            stats['errors'] = 1
+            self.next_run_at = self.time_fn() + 300
+            logger.error('Error processing arXiv RSS cycle: %s', exc)
+
+        return {
+            'dataset': self.dataset_name,
+            'stats': stats,
+            'operations': [],
+            'active': True,
+        }
 
 
 class ArxivOAIHarvester(BaseOAIHarvester[ArxivRecord]):
@@ -1872,6 +2208,7 @@ __all__ = [
     'ARXIV_TABLE_NAME',
     'ARXIV_VECTOR_COLUMN',
     'ArxivOAIHarvester',
+    'ArxivRSSWorker',
     'ArxivRecord',
     'DEFAULT_DATE_RANGE_END',
     'DEFAULT_DATE_RANGE_START',
@@ -1884,6 +2221,7 @@ __all__ = [
     'QueryConfigurationArxiv',
     'SCORING_YEAR_RANGE',
     'arxiv_pdf_id_candidates',
+    'build_arxiv_rss_url',
     'build_gcs_url',
     'download_arxiv_pdf',
     'expand_markdown_placeholders',
@@ -1893,5 +2231,7 @@ __all__ = [
     'get_arxiv_source_meta_by_id',
     'html_and_pack_arxiv_markdown',
     'pack_arxiv_html_markdown',
+    'parse_arxiv_category_taxonomy_archives',
+    'parse_arxiv_rss_response',
     'query_arxiv',
 ]

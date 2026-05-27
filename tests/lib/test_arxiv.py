@@ -8,15 +8,21 @@ import pytest
 from lib.arxiv import (
     ARXIV_OAI_MIN_INTERVAL_SECONDS,
     ARXIV_OAI_RATE_LIMIT_KEY,
+    ARXIV_CATEGORY_TAXONOMY_URL,
+    ARXIV_RSS_ENDPOINT,
     ArxivRecord,
     ArxivOAIHarvester,
+    ArxivRSSWorker,
     arxiv_pdf_id_candidates,
+    build_arxiv_rss_url,
     build_gcs_url,
     download_arxiv_pdf,
     fix_date_range,
     normalize_date_range,
     pack_arxiv_html_markdown,
     pack_arxiv_meta,
+    parse_arxiv_category_taxonomy_archives,
+    parse_arxiv_rss_response,
 )
 from lib.arxiv_html2md import (
     _clean_markdown_text,
@@ -3183,6 +3189,170 @@ def test_arxiv_oai_harvester_uses_shared_rate_limiter():
         harvester.request_rate_limiter.min_interval_seconds
         >= ARXIV_OAI_MIN_INTERVAL_SECONDS
     )
+
+
+def test_arxiv_rss_worker_uses_oai_rate_limiter():
+    worker = ArxivRSSWorker()
+
+    assert worker.request_rate_limiter is get_request_rate_limiter(
+        ARXIV_OAI_RATE_LIMIT_KEY,
+        0.0,
+        priority='background',
+    )
+    assert worker.request_rate_limiter.key == ARXIV_OAI_RATE_LIMIT_KEY
+    assert (
+        worker.request_rate_limiter.min_interval_seconds
+        >= ARXIV_OAI_MIN_INTERVAL_SECONDS
+    )
+
+
+def test_parse_arxiv_category_taxonomy_archives_uses_archive_scope():
+    html = '''
+        <h4>cs.AI <span>(Artificial Intelligence)</span></h4>
+        <h4>math.AG <span>(Algebraic Geometry)</span></h4>
+        <h4>astro-ph.CO <span>(Cosmology)</span></h4>
+    '''
+
+    assert parse_arxiv_category_taxonomy_archives(html) == [
+        'astro-ph',
+        'cs',
+        'math',
+    ]
+
+
+def test_build_arxiv_rss_url_combines_archives_only():
+    assert (
+        build_arxiv_rss_url(['cs', 'math', 'cs'])
+        == f'{ARXIV_RSS_ENDPOINT}/cs+math'
+    )
+
+
+def test_parse_arxiv_rss_response_extracts_insert_metadata():
+    xml = '''
+    <rss xmlns:arxiv="http://arxiv.org/schemas/atom"
+         xmlns:dc="http://purl.org/dc/elements/1.1/">
+      <channel>
+        <item>
+          <title>Example RSS Paper</title>
+          <link>https://arxiv.org/abs/2605.23908</link>
+          <description>
+            arXiv:2605.23908v2 Announce Type: new
+            Abstract: Example abstract text.
+          </description>
+          <guid isPermaLink="false">oai:arXiv.org:2605.23908v2</guid>
+          <category>cs.AI</category>
+          <category>cs.LG</category>
+          <pubDate>Tue, 26 May 2026 00:00:00 -0400</pubDate>
+          <dc:rights>http://creativecommons.org/licenses/by/4.0/</dc:rights>
+          <dc:creator>Alice Example, Bob Example</dc:creator>
+        </item>
+      </channel>
+    </rss>
+    '''
+
+    records = parse_arxiv_rss_response(xml)
+
+    assert len(records) == 1
+    record = records[0]
+    assert record.paper_id == '2605.23908'
+    assert record.version == 2
+    assert record.title == 'Example RSS Paper'
+    assert record.abstract == 'Example abstract text.'
+    assert record.categories == ['cs.AI', 'cs.LG']
+    assert record.authors == ['Alice Example', 'Bob Example']
+    assert record.license == 'http://creativecommons.org/licenses/by/4.0/'
+    assert record.created.year == 2026
+
+
+@pytest.mark.anyio
+async def test_arxiv_rss_worker_inserts_only_new_rows():
+    taxonomy_html = '''
+        <h4>cs.AI <span>(Artificial Intelligence)</span></h4>
+        <h4>math.AG <span>(Algebraic Geometry)</span></h4>
+    '''
+    rss_xml = '''
+    <rss xmlns:dc="http://purl.org/dc/elements/1.1/">
+      <channel>
+        <item>
+          <title>Existing Paper</title>
+          <link>https://arxiv.org/abs/2605.00001</link>
+          <description>arXiv:2605.00001v1 Abstract: Old.</description>
+          <guid>oai:arXiv.org:2605.00001v1</guid>
+          <category>cs.AI</category>
+          <pubDate>Tue, 26 May 2026 00:00:00 -0400</pubDate>
+          <dc:creator>Alice</dc:creator>
+        </item>
+        <item>
+          <title>New Paper</title>
+          <link>https://arxiv.org/abs/2605.00002</link>
+          <description>arXiv:2605.00002v1 Abstract: New.</description>
+          <guid>oai:arXiv.org:2605.00002v1</guid>
+          <category>math.AG</category>
+          <pubDate>Tue, 26 May 2026 00:00:00 -0400</pubDate>
+          <dc:creator>Bob</dc:creator>
+        </item>
+      </channel>
+    </rss>
+    '''
+    feed_url = f'{ARXIV_RSS_ENDPOINT}/cs+math'
+    calls = []
+    execute_calls = []
+
+    class FakeResponse:
+        def __init__(self, text):
+            self.status_code = 200
+            self.text = text
+
+        def raise_for_status(self):
+            return None
+
+    class FakeRateLimiter:
+        key = ARXIV_OAI_RATE_LIMIT_KEY
+
+        async def get(self, url, *, params, headers, timeout):
+            del params, timeout
+            assert headers['Cache-Control'] == 'no-cache'
+            assert headers['Pragma'] == 'no-cache'
+            calls.append(url)
+            if url == ARXIV_CATEGORY_TAXONOMY_URL:
+                return FakeResponse(taxonomy_html)
+            if url == feed_url:
+                return FakeResponse(rss_xml)
+            raise AssertionError(f'unexpected url: {url}')
+
+    async def fake_existing_ids(paper_ids):
+        assert paper_ids == ['2605.00001', '2605.00002']
+        return {'2605.00001'}
+
+    async def fake_execute_query(sql, values):
+        execute_calls.append((sql, values))
+        return []
+
+    now = [100.0]
+    worker = ArxivRSSWorker(
+        interval_seconds=3600,
+        request_rate_limiter=FakeRateLimiter(),
+        time_fn=lambda: now[0],
+        execute_query_fn=fake_execute_query,
+        fetch_existing_ids_fn=fake_existing_ids,
+    )
+
+    result = await worker.run_cycle()
+    second = await worker.run_cycle()
+
+    assert calls == [ARXIV_CATEGORY_TAXONOMY_URL, feed_url]
+    assert result['stats']['fetched'] == 2
+    assert result['stats']['deduped'] == 2
+    assert result['stats']['inserted'] == 1
+    assert result['stats']['updated'] == 0
+    assert result['stats']['skipped_existing'] == 1
+    assert result['stats']['skipped'] == 1
+    assert second is None
+    assert len(execute_calls) == 1
+    assert 'ON CONFLICT (id) DO NOTHING' in execute_calls[0][0]
+    rows = json.loads(execute_calls[0][1][0])
+    assert [row['id'] for row in rows] == ['2605.00002']
+    assert rows[0]['title'] == 'New Paper'
 
 
 def test_arxiv_pdf_id_candidates_restore_legacy_archive_prefix():

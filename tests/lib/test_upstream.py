@@ -127,6 +127,7 @@ def test_run_upstream_operation_raises_busy_for_background(monkeypatch):
 
 def test_delay_upstream_start_slot_records_cooldown(monkeypatch):
     calls = []
+    _reset_upstream_egress_identity_for_tests()
     monkeypatch.setenv('UPSTREAM_LIMIT_SCOPE', 'global')
     monkeypatch.setenv('UPSTREAM_OWNER_ID', 'test-owner')
 

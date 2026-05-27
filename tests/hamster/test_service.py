@@ -96,6 +96,9 @@ def test_build_pipeline_adds_arxiv_vector_worker(monkeypatch):
     class FakeArxivHarvester:
         pass
 
+    class FakeArxivRSSWorker:
+        pass
+
     class FakeArxivVectorWorker:
         pass
 
@@ -124,6 +127,11 @@ def test_build_pipeline_adds_arxiv_vector_worker(monkeypatch):
         hamster_service,
         'ArxivOAIHarvester',
         FakeArxivHarvester,
+    )
+    monkeypatch.setattr(
+        hamster_service,
+        'ArxivRSSWorker',
+        FakeArxivRSSWorker,
     )
     monkeypatch.setattr(
         hamster_service,
@@ -165,6 +173,7 @@ def test_build_pipeline_adds_arxiv_vector_worker(monkeypatch):
     workers = hamster_service.build_pipeline('all')
 
     assert [worker.__class__.__name__ for worker in workers] == [
+        'FakeArxivRSSWorker',
         'FakeArxivHarvester',
         'FakeArxivVectorWorker',
         'FakeArxivMarkdownWorker',
