@@ -2171,6 +2171,29 @@ def build_hybrid_search_arxiv_sql(
     has_bm25 = bool(query_text)
     limit = max(int(final_k or 0), 1)
     vector_limit = max(int(vector_candidate_k or 0), limit)
+    filter_candidate_limit = max(
+        vector_limit,
+        int(bm25_candidate_k or 0),
+        limit,
+    )
+    filter_candidates_sql = ''
+    filter_candidates_union_sql = ''
+    if filter_sql:
+        filter_candidates_sql = f""",
+        filter_candidates AS MATERIALIZED (
+            SELECT arxiv.id
+            FROM {table_name} AS arxiv
+            WHERE {filter_sql}
+            ORDER BY arxiv.publish_date DESC NULLS LAST,
+                arxiv.citation_count DESC NULLS LAST,
+                arxiv.id DESC
+            LIMIT {filter_candidate_limit}
+        )"""
+        filter_candidates_union_sql = """
+            UNION
+            SELECT id FROM filter_candidates"""
+    filter_candidate_values = tuple(filter_values) if filter_sql else ()
+    filtered_values = tuple(filter_values)
 
     if has_vector and has_bm25:
         sql = f"""WITH params AS (
@@ -2211,11 +2234,12 @@ def build_hybrid_search_arxiv_sql(
                 p.bm25_candidate_k
             ) AS h
             JOIN {table_name} AS arxiv ON arxiv.ctid = h.ctid
-        ),
+        ){filter_candidates_sql},
         candidate_pool AS (
             SELECT id FROM vector_candidates
             UNION
             SELECT id FROM bm25_candidates
+            {filter_candidates_union_sql}
         ),
         filtered_docs AS (
             SELECT arxiv.id, arxiv.publish_date
@@ -2293,7 +2317,8 @@ def build_hybrid_search_arxiv_sql(
             bm25_candidate_k,
             limit,
             vector,
-            *filter_values,
+            *filter_candidate_values,
+            *filtered_values,
         )
         return sql, values
 
@@ -2319,14 +2344,21 @@ def build_hybrid_search_arxiv_sql(
                 p.bm25_candidate_k
             ) AS h
             JOIN {table_name} AS arxiv ON arxiv.ctid = h.ctid
+        ){filter_candidates_sql},
+        candidate_pool AS (
+            SELECT id FROM bm25_candidates
+            {filter_candidates_union_sql}
         ),
         filtered_docs AS (
             SELECT
                 arxiv.id,
                 arxiv.publish_date,
-                candidates.bm25_score
-            FROM bm25_candidates AS candidates
-            JOIN {table_name} AS arxiv ON arxiv.id = candidates.id
+                COALESCE(candidates.bm25_score, 0.0::real)
+                    AS bm25_score
+            FROM candidate_pool AS pool
+            JOIN {table_name} AS arxiv ON arxiv.id = pool.id
+            LEFT JOIN bm25_candidates AS candidates
+                ON candidates.id = pool.id
             {filter_clause}
         ),
         pool_max AS (
@@ -2377,7 +2409,8 @@ def build_hybrid_search_arxiv_sql(
             bm25_field_weights,
             bm25_candidate_k,
             limit,
-            *filter_values,
+            *filter_candidate_values,
+            *filtered_values,
         )
         return sql, values
 
@@ -2402,14 +2435,20 @@ def build_hybrid_search_arxiv_sql(
             WHERE arxiv.{vector_column} IS NOT NULL
             ORDER BY arxiv.{vector_column} <-> (SELECT qv FROM query_vector)
             LIMIT {vector_limit}
+        ){filter_candidates_sql},
+        candidate_pool AS (
+            SELECT id FROM vector_candidates
+            {filter_candidates_union_sql}
         ),
         filtered_docs AS (
             SELECT
                 arxiv.id,
                 arxiv.publish_date,
                 candidates.vector_distance
-            FROM vector_candidates AS candidates
-            JOIN {table_name} AS arxiv ON arxiv.id = candidates.id
+            FROM candidate_pool AS pool
+            JOIN {table_name} AS arxiv ON arxiv.id = pool.id
+            LEFT JOIN vector_candidates AS candidates
+                ON candidates.id = pool.id
             {filter_clause}
         )
         SELECT
@@ -2440,7 +2479,8 @@ def build_hybrid_search_arxiv_sql(
             vector_candidate_k,
             limit,
             vector,
-            *filter_values,
+            *filter_candidate_values,
+            *filtered_values,
         )
         return sql, values
 
@@ -2857,6 +2897,31 @@ def build_hybrid_search_pubmed_sql(
     has_bm25 = bool(query_text)
     limit = max(int(final_k or 0), 1)
     vector_limit = max(int(vector_candidate_k or 0), limit)
+    filter_candidate_limit = max(
+        vector_limit,
+        int(bm25_candidate_k or 0),
+        limit,
+    )
+    has_filter = bool(filter_values)
+    filter_candidates_sql = ''
+    filter_candidates_union_sql = ''
+    if has_filter:
+        filter_candidates_sql = f""",
+        filter_candidates AS MATERIALIZED (
+            SELECT art.pmcid AS id
+            FROM {table_name} AS art
+            WHERE {filter_sql}
+            ORDER BY art.publish_date DESC NULLS LAST,
+                art.citation_count DESC NULLS LAST,
+                art.reference_count DESC NULLS LAST,
+                art.pmcid DESC
+            LIMIT {filter_candidate_limit}
+        )"""
+        filter_candidates_union_sql = """
+            UNION
+            SELECT id FROM filter_candidates"""
+    filter_candidate_values = tuple(filter_values) if has_filter else ()
+    filtered_values = tuple(filter_values)
 
     if has_vector and has_bm25:
         sql = f"""WITH params AS (
@@ -2897,11 +2962,12 @@ def build_hybrid_search_pubmed_sql(
                 p.bm25_candidate_k
             ) AS h
             JOIN {table_name} AS art ON art.ctid = h.ctid
-        ),
+        ){filter_candidates_sql},
         candidate_pool AS MATERIALIZED (
             SELECT id FROM vector_candidates
             UNION
             SELECT id FROM bm25_candidates
+            {filter_candidates_union_sql}
         ),
         filtered_docs AS MATERIALIZED (
             SELECT
@@ -2989,7 +3055,8 @@ def build_hybrid_search_pubmed_sql(
             bm25_candidate_k,
             limit,
             vector,
-            *filter_values,
+            *filter_candidate_values,
+            *filtered_values,
         )
         return sql, values
 
@@ -3015,17 +3082,24 @@ def build_hybrid_search_pubmed_sql(
                 p.bm25_candidate_k
             ) AS h
             JOIN {table_name} AS art ON art.ctid = h.ctid
+        ){filter_candidates_sql},
+        candidate_pool AS MATERIALIZED (
+            SELECT id FROM bm25_candidates
+            {filter_candidates_union_sql}
         ),
         filtered_docs AS MATERIALIZED (
             SELECT
                 art.pmcid AS id,
                 art.publish_date,
-                candidates.bm25_score
-            FROM bm25_candidates AS candidates
+                COALESCE(candidates.bm25_score, 0.0::real)
+                    AS bm25_score
+            FROM candidate_pool AS pool
+            LEFT JOIN bm25_candidates AS candidates
+                ON candidates.id = pool.id
             JOIN LATERAL (
                 SELECT art.pmcid, art.publish_date
                 FROM {table_name} AS art
-                WHERE art.pmcid = candidates.id
+                WHERE art.pmcid = pool.id
                   AND {filter_sql}
                 OFFSET 0
             ) AS art ON TRUE
@@ -3081,7 +3155,8 @@ def build_hybrid_search_pubmed_sql(
             bm25_field_weights,
             bm25_candidate_k,
             limit,
-            *filter_values,
+            *filter_candidate_values,
+            *filtered_values,
         )
         return sql, values
 
@@ -3106,17 +3181,23 @@ def build_hybrid_search_pubmed_sql(
             WHERE art.{vector_column} IS NOT NULL
             ORDER BY art.{vector_column} <-> (SELECT qv FROM query_vector)
             LIMIT {vector_limit}
+        ){filter_candidates_sql},
+        candidate_pool AS MATERIALIZED (
+            SELECT id FROM vector_candidates
+            {filter_candidates_union_sql}
         ),
         filtered_docs AS MATERIALIZED (
             SELECT
                 art.pmcid AS id,
                 art.publish_date,
                 candidates.vector_distance
-            FROM vector_candidates AS candidates
+            FROM candidate_pool AS pool
+            LEFT JOIN vector_candidates AS candidates
+                ON candidates.id = pool.id
             JOIN LATERAL (
                 SELECT art.pmcid, art.publish_date
                 FROM {table_name} AS art
-                WHERE art.pmcid = candidates.id
+                WHERE art.pmcid = pool.id
                   AND {filter_sql}
                 OFFSET 0
             ) AS art ON TRUE
@@ -3152,7 +3233,8 @@ def build_hybrid_search_pubmed_sql(
             vector_candidate_k,
             limit,
             vector,
-            *filter_values,
+            *filter_candidate_values,
+            *filtered_values,
         )
         return sql, values
 

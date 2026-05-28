@@ -1720,7 +1720,14 @@ async def query_arxiv(
         'items': topic_items,
         'query_text': query_text,
     })
-    query_vector = await text_encode(query_text, query=True)
+    query_vector = None
+    try:
+        query_vector = await text_encode(query_text, query=True)
+    except Exception as exc:
+        print(
+            '⚠️ arXiv vector embedding unavailable, '
+            f'continuing with lexical retrieval only: {exc}'
+        )
     rerank_input_limit = get_rerank_input_limit(max_results)
     sql, values = template_hybrid_search_arxiv(
         ARXIV_TABLE_NAME,

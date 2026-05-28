@@ -159,6 +159,53 @@ async def test_query_arxiv_list_topic_skips_refine_and_splits_query_paths(
 
 
 @pytest.mark.anyio
+async def test_query_arxiv_embedding_failure_falls_back_to_bm25(
+    monkeypatch,
+):
+    captured: dict = {}
+
+    async def fake_text_encode(_value, query=False):
+        del query
+        raise RuntimeError('tei unavailable')
+
+    def fake_template_hybrid_search_arxiv(
+        table_name,
+        vector,
+        keywords,
+        **kwargs,
+    ):
+        del table_name, kwargs
+        captured['vector'] = vector
+        captured['keywords'] = keywords
+        return 'SELECT 1 WHERE false', ()
+
+    async def fake_execute_query(*_args, **_kwargs):
+        return []
+
+    monkeypatch.setattr(arxiv, 'text_encode', fake_text_encode)
+    monkeypatch.setattr(
+        arxiv,
+        'template_hybrid_search_arxiv',
+        fake_template_hybrid_search_arxiv,
+    )
+    monkeypatch.setattr(arxiv, 'execute_query', fake_execute_query)
+
+    result = await arxiv.query_arxiv(
+        ['cuda kernels', 'gpu memory'],
+        max_results=2,
+        config=arxiv.QueryConfigurationArxiv(
+            refine_query=False,
+            rerank=False,
+            refresh=True,
+        ),
+    )
+
+    assert result == []
+    assert captured['vector'] is None
+    assert captured['keywords'] == ['cuda kernels', 'gpu memory']
+
+
+@pytest.mark.anyio
 async def test_query_arxiv_string_topic_refines_to_list(monkeypatch):
     captured: dict = {}
 
@@ -512,6 +559,53 @@ async def test_query_pubmed_list_topic_skips_refine_and_splits_query_paths(
 
 
 @pytest.mark.anyio
+async def test_query_pubmed_embedding_failure_falls_back_to_bm25(
+    monkeypatch,
+):
+    captured: dict = {}
+
+    async def fake_text_encode(_value, query=False):
+        del query
+        raise RuntimeError('tei unavailable')
+
+    def fake_template_hybrid_search_pubmed(
+        table_name,
+        vector,
+        keywords,
+        **kwargs,
+    ):
+        del table_name, kwargs
+        captured['vector'] = vector
+        captured['keywords'] = keywords
+        return 'SELECT 1 WHERE false', ()
+
+    async def fake_execute_query(*_args, **_kwargs):
+        return []
+
+    monkeypatch.setattr(pubmed, 'text_encode', fake_text_encode)
+    monkeypatch.setattr(
+        pubmed,
+        'template_hybrid_search_pubmed',
+        fake_template_hybrid_search_pubmed,
+    )
+    monkeypatch.setattr(pubmed, 'execute_query', fake_execute_query)
+
+    result = await pubmed.query_pubmed(
+        ['glp-1 agonists', 'diabetes treatment'],
+        max_results=2,
+        config=pubmed.QueryConfigurationPubMed(
+            refine_query=False,
+            rerank=False,
+            refresh=True,
+        ),
+    )
+
+    assert result == []
+    assert captured['vector'] is None
+    assert captured['keywords'] == ['glp-1 agonists', 'diabetes treatment']
+
+
+@pytest.mark.anyio
 async def test_query_pubmed_uses_enriched_search_rows(monkeypatch):
     enqueue_calls = []
 
@@ -672,6 +766,53 @@ async def test_query_policy_list_topic_skips_refine_and_splits_query_paths(
         'overtime rules, agricultural workers',
         True,
     )
+    assert captured['keywords'] == ['overtime rules', 'agricultural workers']
+
+
+@pytest.mark.anyio
+async def test_query_policy_embedding_failure_falls_back_to_bm25(
+    monkeypatch,
+):
+    captured: dict = {}
+
+    async def fake_text_encode(_value, query=False):
+        del query
+        raise RuntimeError('tei unavailable')
+
+    def fake_template_hybrid_search_policy(
+        table_name,
+        vector,
+        keywords,
+        **kwargs,
+    ):
+        del table_name, kwargs
+        captured['vector'] = vector
+        captured['keywords'] = keywords
+        return 'SELECT 1 WHERE false', ()
+
+    async def fake_execute_query(*_args, **_kwargs):
+        return []
+
+    monkeypatch.setattr(policy, 'text_encode', fake_text_encode)
+    monkeypatch.setattr(
+        policy,
+        'template_hybrid_search_policy',
+        fake_template_hybrid_search_policy,
+    )
+    monkeypatch.setattr(policy, 'execute_query', fake_execute_query)
+
+    result = await policy.query_policy(
+        ['overtime rules', 'agricultural workers'],
+        max_results=2,
+        config=policy.QueryConfigurationPolicy(
+            refine_query=False,
+            rerank=False,
+            refresh=True,
+        ),
+    )
+
+    assert result == []
+    assert captured['vector'] is None
     assert captured['keywords'] == ['overtime rules', 'agricultural workers']
 
 

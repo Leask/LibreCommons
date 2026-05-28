@@ -935,7 +935,14 @@ async def query_pubmed(
         "items": topic_items,
         "query_text": query_text,
     })
-    query_vector = await text_encode(query_text, query=True)
+    query_vector = None
+    try:
+        query_vector = await text_encode(query_text, query=True)
+    except Exception as exc:
+        print(
+            '⚠️ PubMed vector embedding unavailable, '
+            f'continuing with lexical retrieval only: {exc}'
+        )
     if debug:
         print("[DEBUG] Parsed query payload:")
         print(json.dumps({
