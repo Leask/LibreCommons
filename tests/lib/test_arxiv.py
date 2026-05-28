@@ -3297,6 +3297,8 @@ async def test_arxiv_rss_worker_inserts_only_new_rows():
     feed_url = f'{ARXIV_RSS_ENDPOINT}/cs+math'
     calls = []
     execute_calls = []
+    claim_calls = []
+    release_calls = []
 
     class FakeResponse:
         def __init__(self, text):
@@ -3328,6 +3330,13 @@ async def test_arxiv_rss_worker_inserts_only_new_rows():
         execute_calls.append((sql, values))
         return []
 
+    async def fake_claim(**kwargs):
+        claim_calls.append(kwargs)
+        return True
+
+    async def fake_release(**kwargs):
+        release_calls.append(kwargs)
+
     now = [100.0]
     worker = ArxivRSSWorker(
         interval_seconds=3600,
@@ -3335,6 +3344,9 @@ async def test_arxiv_rss_worker_inserts_only_new_rows():
         time_fn=lambda: now[0],
         execute_query_fn=fake_execute_query,
         fetch_existing_ids_fn=fake_existing_ids,
+        claim_fn=fake_claim,
+        release_claim_fn=fake_release,
+        worker_id='11111111-1111-1111-1111-111111111111',
     )
 
     result = await worker.run_cycle()
@@ -3348,11 +3360,105 @@ async def test_arxiv_rss_worker_inserts_only_new_rows():
     assert result['stats']['skipped_existing'] == 1
     assert result['stats']['skipped'] == 1
     assert second is None
+    assert claim_calls == [{
+        'task_key': 'rss:arxiv',
+        'task_type': 'rss:arxiv',
+        'worker_id': '11111111-1111-1111-1111-111111111111',
+        'lease_seconds': 3600,
+    }]
+    assert release_calls == []
     assert len(execute_calls) == 1
     assert 'ON CONFLICT (id) DO NOTHING' in execute_calls[0][0]
     rows = json.loads(execute_calls[0][1][0])
     assert [row['id'] for row in rows] == ['2605.00002']
     assert rows[0]['title'] == 'New Paper'
+
+
+@pytest.mark.anyio
+async def test_arxiv_rss_worker_skips_cycle_when_claim_is_busy():
+    claim_calls = []
+    calls = []
+
+    class FakeRateLimiter:
+        key = ARXIV_OAI_RATE_LIMIT_KEY
+
+        async def get(self, url, *, params, headers, timeout):
+            del url, params, headers, timeout
+            calls.append('unexpected')
+            raise AssertionError('RSS worker should not fetch without claim')
+
+    async def fake_claim(**kwargs):
+        claim_calls.append(kwargs)
+        return False
+
+    async def fake_release(**kwargs):
+        raise AssertionError(f'unexpected release: {kwargs}')
+
+    now = [100.0]
+    worker = ArxivRSSWorker(
+        interval_seconds=3600,
+        request_rate_limiter=FakeRateLimiter(),
+        time_fn=lambda: now[0],
+        claim_fn=fake_claim,
+        release_claim_fn=fake_release,
+        worker_id='22222222-2222-2222-2222-222222222222',
+    )
+
+    result = await worker.run_cycle()
+
+    assert result is None
+    assert calls == []
+    assert claim_calls == [{
+        'task_key': 'rss:arxiv',
+        'task_type': 'rss:arxiv',
+        'worker_id': '22222222-2222-2222-2222-222222222222',
+        'lease_seconds': 3600,
+    }]
+    assert worker.next_run_at == 100.0 + ARXIV_OAI_MIN_INTERVAL_SECONDS
+
+
+@pytest.mark.anyio
+async def test_arxiv_rss_worker_releases_claim_when_upstream_busy():
+    claim_calls = []
+    release_calls = []
+
+    class FakeRateLimiter:
+        key = ARXIV_OAI_RATE_LIMIT_KEY
+
+        async def get(self, url, *, params, headers, timeout):
+            del url, params, headers, timeout
+            raise UpstreamBusyError('busy')
+
+    async def fake_claim(**kwargs):
+        claim_calls.append(kwargs)
+        return True
+
+    async def fake_release(**kwargs):
+        release_calls.append(kwargs)
+
+    now = [100.0]
+    worker = ArxivRSSWorker(
+        interval_seconds=3600,
+        request_rate_limiter=FakeRateLimiter(),
+        time_fn=lambda: now[0],
+        claim_fn=fake_claim,
+        release_claim_fn=fake_release,
+        worker_id='33333333-3333-3333-3333-333333333333',
+    )
+
+    result = await worker.run_cycle()
+
+    assert result['stats']['deferred'] == 1
+    assert claim_calls == [{
+        'task_key': 'rss:arxiv',
+        'task_type': 'rss:arxiv',
+        'worker_id': '33333333-3333-3333-3333-333333333333',
+        'lease_seconds': 3600,
+    }]
+    assert release_calls == [{
+        'task_key': 'rss:arxiv',
+        'worker_id': '33333333-3333-3333-3333-333333333333',
+    }]
 
 
 def test_arxiv_pdf_id_candidates_restore_legacy_archive_prefix():

@@ -13,8 +13,9 @@ import time
 from dataclasses import dataclass
 from datetime import date, datetime
 from email.utils import parsedate_to_datetime
-from typing import Any, Dict, List, Optional, Sequence, Tuple, Union
+from typing import Any, Awaitable, Callable, Dict, List, Optional, Sequence, Tuple, Union
 from urllib.parse import quote, unquote_to_bytes, urlsplit
+from uuid import uuid4
 from xml.etree import ElementTree as ET
 
 from pydantic import BaseModel, ConfigDict
@@ -75,6 +76,10 @@ from lib.retrieval import (
 )
 from lib.markdown_queue import request_markdown_priority_for_documents_soon
 from lib.upstream import UpstreamBusyError, delay_upstream_start_slot
+from lib.worker_claims import (
+    release_worker_claim_safely,
+    try_claim_worker_task,
+)
 from lib.db import SCHEMA, index_name, table_name
 from lib.sql import (
     build_arxiv_filter_sql,
@@ -657,8 +662,14 @@ class ArxivRSSWorker:
         time_fn=time.monotonic,
         execute_query_fn=execute_query,
         fetch_existing_ids_fn=fetch_existing_ids,
+        claim_fn: Callable[..., Awaitable[bool]] = try_claim_worker_task,
+        release_claim_fn: Callable[..., Awaitable[None]] = (
+            release_worker_claim_safely
+        ),
+        worker_id: Optional[str] = None,
+        lease_seconds: Optional[int] = None,
     ) -> None:
-        self.interval_seconds = interval_seconds
+        self.interval_seconds = int(interval_seconds)
         self.request_rate_limiter = (
             request_rate_limiter
             or get_request_rate_limiter(
@@ -669,6 +680,12 @@ class ArxivRSSWorker:
         self.time_fn = time_fn
         self.execute_query_fn = execute_query_fn
         self.fetch_existing_ids_fn = fetch_existing_ids_fn
+        self.claim_fn = claim_fn
+        self.release_claim_fn = release_claim_fn
+        self.worker_id = worker_id or str(uuid4())
+        self.claim_key = 'rss:arxiv'
+        self.claim_type = 'rss:arxiv'
+        self.claim_lease_seconds = int(lease_seconds or self.interval_seconds)
         self.archives: Optional[List[str]] = None
         self.next_run_at = 0.0
 
@@ -757,6 +774,22 @@ class ArxivRSSWorker:
         if now < self.next_run_at:
             return None
 
+        claimed = False
+        release_claim = False
+        if not GlobalConfig.DRYRUN:
+            claimed = await self.claim_fn(
+                task_key=self.claim_key,
+                task_type=self.claim_type,
+                worker_id=self.worker_id,
+                lease_seconds=self.claim_lease_seconds,
+            )
+            if not claimed:
+                self.next_run_at = (
+                    self.time_fn()
+                    + max(1.0, ARXIV_OAI_MIN_INTERVAL_SECONDS)
+                )
+                return None
+
         stats = {
             'feeds': 0,
             'fetched': 0,
@@ -789,15 +822,26 @@ class ArxivRSSWorker:
             self.next_run_at = self.time_fn() + self.interval_seconds
             logger.info('arXiv RSS cycle finished: %s', stats)
         except UpstreamBusyError:
+            release_claim = True
             stats['deferred'] = 1
             self.next_run_at = (
                 self.time_fn() + max(1.0, ARXIV_OAI_MIN_INTERVAL_SECONDS)
             )
             logger.info('Deferred arXiv RSS cycle due to upstream gate.')
         except Exception as exc:
+            release_claim = True
             stats['errors'] = 1
             self.next_run_at = self.time_fn() + 300
             logger.error('Error processing arXiv RSS cycle: %s', exc)
+        finally:
+            # RSS has no shared progress cursor. On success, keep the claim
+            # until its lease expires so other replicas do not repeat the same
+            # hourly poll immediately after this one finishes.
+            if claimed and release_claim:
+                await self.release_claim_fn(
+                    task_key=self.claim_key,
+                    worker_id=self.worker_id,
+                )
 
         return {
             'dataset': self.dataset_name,
