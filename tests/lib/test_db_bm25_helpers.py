@@ -242,9 +242,30 @@ def test_pubmed_hybrid_search_supplements_hard_filter_candidates():
     assert 'filter_candidates AS MATERIALIZED' in generated_sql
     assert 'SELECT id FROM filter_candidates' in generated_sql
     assert 'candidate_pool AS MATERIALIZED' in generated_sql
-    assert 'art.publish_date >= %s AND art.publish_date <= %s' in compact_sql
-    assert values.count(date(2026, 5, 28)) == 4
+    assert 'art.publish_date BETWEEN %s AND %s' in compact_sql
+    assert values.count(20260528) == 4
     assert values.count(['%Research Article%']) == 2
+
+
+def test_pubmed_month_filter_keeps_partial_date_overlap_semantics():
+    filter_sql, values = sql.build_pubmed_filter_sql(
+        categories=[],
+        journals=[],
+        date_range_start=20260501,
+        date_range_end=20260531,
+        date_range_start_precision='month',
+        date_range_end_precision='month',
+        publish_date_start_sql=lambda expr: f'start({expr})',
+        publish_date_end_sql=lambda expr: f'end({expr})',
+        publish_date_day_sql=lambda expr: f'day({expr})',
+        article_alias='art',
+    )
+
+    assert 'art.publish_date BETWEEN %s AND %s' not in filter_sql
+    assert 'end(art.publish_date) >= %s' in filter_sql
+    assert 'start(art.publish_date) <= %s' in filter_sql
+    assert 'day(art.publish_date) <> 0' not in filter_sql
+    assert values == [date(2026, 5, 1), date(2026, 5, 31)]
 
 
 def test_pubmed_hybrid_search_without_filters_keeps_original_candidate_shape():
@@ -330,17 +351,17 @@ def test_pubmed_bm25_only_search_supplements_hard_filter_candidates():
     assert 'filter_candidates AS MATERIALIZED' in generated_sql
     assert 'candidate_pool AS MATERIALIZED' in generated_sql
     assert 'LEFT JOIN bm25_candidates AS candidates' in generated_sql
-    assert 'art.publish_date >= %s AND art.publish_date <= %s' in compact_sql
+    assert 'art.publish_date BETWEEN %s AND %s' in compact_sql
     assert values == (
         'pubmed articles',
         ['title', 'abstract'],
         [2.0, 1.0],
         300,
         20,
-        date(2026, 5, 28),
-        date(2026, 5, 28),
-        date(2026, 5, 28),
-        date(2026, 5, 28),
+        20260528,
+        20260528,
+        20260528,
+        20260528,
     )
 
 
@@ -381,15 +402,15 @@ def test_pubmed_vector_only_search_supplements_hard_filter_candidates():
     assert 'filter_candidates AS MATERIALIZED' in generated_sql
     assert 'candidate_pool AS MATERIALIZED' in generated_sql
     assert 'LEFT JOIN vector_candidates AS candidates' in generated_sql
-    assert 'art.publish_date >= %s AND art.publish_date <= %s' in compact_sql
+    assert 'art.publish_date BETWEEN %s AND %s' in compact_sql
     assert values == (
         300,
         20,
         '[0,0,0]',
-        date(2026, 5, 28),
-        date(2026, 5, 28),
-        date(2026, 5, 28),
-        date(2026, 5, 28),
+        20260528,
+        20260528,
+        20260528,
+        20260528,
     )
 
 

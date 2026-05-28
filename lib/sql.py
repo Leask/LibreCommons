@@ -2664,21 +2664,32 @@ def build_pubmed_filter_sql(
             raise ValueError(
                 'date_range_start must be less than or equal to date_range_end'
             )
-        publish_date_expr = f'{article_alias}.publish_date'
-        filters.append(
-            f'{publish_date_end_sql(publish_date_expr)} >= %s '
-            f'AND {publish_date_start_sql(publish_date_expr)} <= %s'
-        )
-        values.extend([start_date or date.min, end_date or date.max])
-        requires_day_precision = any(
-            precision == 'day'
-            for precision in (
-                date_range_start_precision,
-                date_range_end_precision,
+        if (
+            start_date
+            and end_date
+            and date_range_start_precision == 'day'
+            and date_range_end_precision == 'day'
+        ):
+            filters.append(f'{article_alias}.publish_date BETWEEN %s AND %s')
+            values.extend([date_range_start, date_range_end])
+        else:
+            publish_date_expr = f'{article_alias}.publish_date'
+            filters.append(
+                f'{publish_date_end_sql(publish_date_expr)} >= %s '
+                f'AND {publish_date_start_sql(publish_date_expr)} <= %s'
             )
-        )
-        if requires_day_precision:
-            filters.append(f'{publish_date_day_sql(publish_date_expr)} <> 0')
+            values.extend([start_date or date.min, end_date or date.max])
+            requires_day_precision = any(
+                precision == 'day'
+                for precision in (
+                    date_range_start_precision,
+                    date_range_end_precision,
+                )
+            )
+            if requires_day_precision:
+                filters.append(
+                    f'{publish_date_day_sql(publish_date_expr)} <> 0'
+                )
     if categories:
         filters.append(f'cardinality({article_alias}.categories) > 0')
         filters.append(
