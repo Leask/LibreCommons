@@ -501,14 +501,16 @@ class KnowledgeCutoffResponse(BaseModel):
     policy_ca_cutoff_date: Optional[str]
     policy_tx_cutoff_date: Optional[str] = None
     policy_wa_cutoff_date: Optional[str] = None
+    timezone: str = '+00:00'
     model_config = ConfigDict(
         json_schema_extra={
             "example": {
-                "arxiv_cutoff_date": "2024-01",
+                "arxiv_cutoff_date": "2024-01-02",
                 "pubmed_cutoff_date": "2024-03-15",
                 "policy_ca_cutoff_date": "2026-01-01",
                 "policy_tx_cutoff_date": "2026-01-01",
                 "policy_wa_cutoff_date": "2026-01-01",
+                "timezone": "+00:00",
             }
         }
     )
@@ -1129,6 +1131,7 @@ async def get_knowledge_cutoff():
             "policy_ca_cutoff_date": policy_ca_cutoff,
             "policy_tx_cutoff_date": policy_tx_cutoff,
             "policy_wa_cutoff_date": policy_wa_cutoff,
+            "timezone": cutoffs.get("timezone", "+00:00"),
         }
     except HTTPException:
         raise

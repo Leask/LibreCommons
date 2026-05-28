@@ -245,6 +245,7 @@ from lib.arxiv import (  # noqa: E402
     get_arxiv_paper_info_by_id,
     query_arxiv,
 )
+from lib.cutoff import normalize_knowledge_cutoffs  # noqa: E402
 from lib.policy import (  # noqa: E402
     PolicyJurisdiction,
     QueryConfigurationPolicy,
@@ -802,7 +803,7 @@ async def get_knowledge_cutoff_date() -> dict[str, str | None]:
         'pubmed_cutoff_date': pubmed_cutoff,
     }
     result.update(policy_cutoffs)
-    return result
+    return normalize_knowledge_cutoffs(result)
 
 
 async def get_markdown_by_id(
