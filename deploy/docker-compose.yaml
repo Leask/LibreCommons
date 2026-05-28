@@ -51,7 +51,8 @@ services:
     expose:
       - "8081"
     env_file:
-      - .env
+      - path: ../.env
+        required: false
     volumes:
       - ./google_credentials_ii.json:/app/google_credentials_ii.json:ro
     dns:
@@ -70,7 +71,8 @@ services:
     volumes:
       - ./google_credentials_ii.json:/app/google_credentials_ii.json
     env_file:
-      - .env
+      - path: ../.env
+        required: false
     dns:
       - 100.100.100.100
     security_opt:
@@ -88,7 +90,8 @@ services:
     expose:
       - "3000"
     env_file:
-      - .env.frontend
+      - path: ../.env.frontend
+        required: false
     restart: unless-stopped
 
 networks:
