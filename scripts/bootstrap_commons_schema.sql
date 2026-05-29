@@ -828,13 +828,32 @@ CREATE TABLE commons.data_github_doc (
     active boolean DEFAULT true NOT NULL,
     synced_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
     updated_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    chunk_content_hash text,
     vector public.rabitq8(256),
     CONSTRAINT data_github_doc_blob_sha_nonempty CHECK ((btrim(blob_sha) <> ''::text)),
     CONSTRAINT data_github_doc_commit_sha_nonempty CHECK ((btrim(commit_sha) <> ''::text)),
+    CONSTRAINT data_github_doc_chunk_content_hash_nonempty CHECK (((chunk_content_hash IS NULL) OR (btrim(chunk_content_hash) <> ''::text))),
     CONSTRAINT data_github_doc_content_hash_nonempty CHECK ((btrim(content_hash) <> ''::text)),
     CONSTRAINT data_github_doc_path_nonempty CHECK ((btrim(path) <> ''::text)),
     CONSTRAINT data_github_doc_raw_url_nonempty CHECK ((btrim(raw_url) <> ''::text)),
     CONSTRAINT data_github_doc_source_url_nonempty CHECK ((btrim(source_url) <> ''::text))
+);
+
+
+--
+-- Name: sys_hamster_runs; Type: TABLE; Schema: commons; Owner: -
+--
+
+CREATE TABLE commons.sys_hamster_runs (
+    id bigint GENERATED ALWAYS AS IDENTITY NOT NULL,
+    worker text NOT NULL,
+    dataset text NOT NULL,
+    active boolean DEFAULT true NOT NULL,
+    stats jsonb,
+    operations jsonb,
+    recorded_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    CONSTRAINT sys_hamster_runs_dataset_nonempty CHECK ((btrim(dataset) <> ''::text)),
+    CONSTRAINT sys_hamster_runs_worker_nonempty CHECK ((btrim(worker) <> ''::text))
 );
 
 

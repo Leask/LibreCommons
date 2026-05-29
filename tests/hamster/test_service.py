@@ -30,9 +30,21 @@ def test_select_datasets_matches_supported_runtime_datasets():
 
 
 def test_service_collects_non_empty_cycle_results(monkeypatch):
+    record_calls = []
     monkeypatch.setattr(
         'hamster.scheduler.GlobalConfig.DRYRUN',
         False,
+    )
+    monkeypatch.setattr(
+        'hamster.scheduler.ensure_hamster_run_storage',
+        lambda: asyncio.sleep(0),
+    )
+    monkeypatch.setattr(
+        'hamster.scheduler.record_hamster_cycle_result',
+        lambda worker, result: asyncio.sleep(
+            0,
+            result=record_calls.append((worker.__class__.__name__, result['dataset'])),
+        ),
     )
     service = HamsterScheduler(
         [
@@ -46,12 +58,24 @@ def test_service_collects_non_empty_cycle_results(monkeypatch):
     results = asyncio.run(service.run_cycle())
 
     assert [result['dataset'] for _, result in results] == ['arxiv', 'pubmed']
+    assert record_calls == [
+        ('_FakeCycleWorker', 'arxiv'),
+        ('_FakeCycleWorker', 'pubmed'),
+    ]
 
 
 def test_service_continues_when_single_worker_fails(monkeypatch):
     monkeypatch.setattr(
         'hamster.scheduler.GlobalConfig.DRYRUN',
         False,
+    )
+    monkeypatch.setattr(
+        'hamster.scheduler.ensure_hamster_run_storage',
+        lambda: asyncio.sleep(0),
+    )
+    monkeypatch.setattr(
+        'hamster.scheduler.record_hamster_cycle_result',
+        lambda worker, result: asyncio.sleep(0),
     )
     service = HamsterScheduler(
         [
@@ -72,12 +96,27 @@ def test_service_prepares_oai_progress_storage_once(monkeypatch):
     async def fake_ensure():
         ensure_calls.append(True)
 
+    async def fake_ensure_run_storage():
+        ensure_calls.append('runs')
+
     class FakeOAIWorker(_FakeCycleWorker):
         requires_oai_progress_storage = True
 
     monkeypatch.setattr(
         'hamster.scheduler.ensure_oai_progress_storage',
         fake_ensure,
+    )
+    monkeypatch.setattr(
+        'hamster.scheduler.ensure_hamster_run_storage',
+        fake_ensure_run_storage,
+    )
+    monkeypatch.setattr(
+        'hamster.scheduler.GlobalConfig.DRYRUN',
+        False,
+    )
+    monkeypatch.setattr(
+        'hamster.scheduler.record_hamster_cycle_result',
+        lambda worker, result: asyncio.sleep(0),
     )
     service = HamsterScheduler(
         [
@@ -90,7 +129,7 @@ def test_service_prepares_oai_progress_storage_once(monkeypatch):
     asyncio.run(service.run_cycle())
     asyncio.run(service.run_cycle())
 
-    assert ensure_calls == [True]
+    assert ensure_calls == ['runs', True]
 
 
 def test_build_pipeline_adds_arxiv_vector_worker(monkeypatch):

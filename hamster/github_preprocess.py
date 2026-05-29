@@ -5,10 +5,13 @@ from uuid import uuid4
 from lib.embedding import TEI_TOKEN_LIMIT, text_encode, trim_tokens
 from lib.db import execute, query
 from lib.github_repo import (
+    build_github_identifier,
     GITHUB_DOCUMENT_TABLE,
     ensure_github_repo_storage,
+    mark_github_document_chunks_indexed,
 )
 from lib.sql import build_claim_github_document_preprocess_sql
+from lib.tools import ensure_document_chunk_storage, prepare_document_chunks_for_markdown
 from lib.worker_claims import (
     DEFAULT_WORKER_CLAIM_LEASE_SECONDS,
     WORKER_CLAIMS_TABLE,
@@ -32,6 +35,15 @@ class GitHubDocumentPreprocessWorker:
         ensure_storage_fn: Callable[..., Awaitable[None]] = (
             ensure_github_repo_storage
         ),
+        ensure_chunk_storage_fn: Callable[..., Awaitable[None]] = (
+            ensure_document_chunk_storage
+        ),
+        prepare_chunks_fn: Callable[..., Awaitable[bool]] = (
+            prepare_document_chunks_for_markdown
+        ),
+        mark_chunks_indexed_fn: Callable[..., Awaitable[None]] = (
+            mark_github_document_chunks_indexed
+        ),
         release_claim_fn: Callable[..., Awaitable[None]] = (
             release_worker_claim_safely
         ),
@@ -42,12 +54,16 @@ class GitHubDocumentPreprocessWorker:
         self.execute_fn = execute_fn
         self.encode_fn = encode_fn
         self.ensure_storage_fn = ensure_storage_fn
+        self.ensure_chunk_storage_fn = ensure_chunk_storage_fn
+        self.prepare_chunks_fn = prepare_chunks_fn
+        self.mark_chunks_indexed_fn = mark_chunks_indexed_fn
         self.release_claim_fn = release_claim_fn
         self.worker_id = worker_id or str(uuid4())
         self.lease_seconds = int(lease_seconds)
 
     async def get_next_item(self) -> Optional[dict[str, Any]]:
         await self.ensure_storage_fn()
+        await self.ensure_chunk_storage_fn()
         task_type = 'preprocess:github'
         rows = await self.query_fn(
             build_claim_github_document_preprocess_sql(
@@ -95,24 +111,54 @@ class GitHubDocumentPreprocessWorker:
             (vector, doc_id),
         )
 
+    async def index_chunks(self, item: dict[str, Any]) -> bool:
+        identifier = build_github_identifier(
+            str(item.get('owner') or ''),
+            str(item.get('repo') or ''),
+            str(item.get('branch') or ''),
+            str(item.get('path') or ''),
+        )
+        content = str(item.get('content') or '')
+        content_hash = str(item.get('content_hash') or '').strip()
+        if not content or not content_hash:
+            return False
+        await self.prepare_chunks_fn(identifier, content)
+        await self.mark_chunks_indexed_fn(
+            identifier,
+            content_hash=content_hash,
+        )
+        return True
+
     async def process_item(self, item: dict[str, Any]) -> bool:
         doc_id = str(item.get('id') or '').strip()
-        vector_text = self.build_vector_text(item)
-        if not vector_text:
-            logger.info(
-                'Skipping GitHub document vector generation for %s; no text',
-                item.get('path'),
-            )
-            await self.mark_attempted(doc_id)
-            return False
+        processed = False
+        if bool(item.get('needs_vector')):
+            vector_text = self.build_vector_text(item)
+            if not vector_text:
+                logger.info(
+                    'Skipping GitHub document vector generation for %s; no text',
+                    item.get('path'),
+                )
+                await self.mark_attempted(doc_id)
+                return False
 
-        vector = await self.encode_fn(vector_text)
-        if not vector:
-            raise RuntimeError(
-                f'GitHub document {doc_id} returned an empty vector'
-            )
-        await self.mark_success(doc_id, vector)
-        return True
+            vector = await self.encode_fn(vector_text)
+            if not vector:
+                raise RuntimeError(
+                    f'GitHub document {doc_id} returned an empty vector'
+                )
+            await self.mark_success(doc_id, vector)
+            processed = True
+
+        chunk_content_hash = str(item.get('chunk_content_hash') or '').strip()
+        content_hash = str(item.get('content_hash') or '').strip()
+        if chunk_content_hash != content_hash:
+            chunked = await self.index_chunks(item)
+            processed = processed or chunked
+
+        if not processed:
+            await self.mark_attempted(doc_id)
+        return processed
 
     async def run_cycle(self) -> Optional[Dict[str, Any]]:
         item = await self.get_next_item()

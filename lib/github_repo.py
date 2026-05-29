@@ -46,6 +46,7 @@ logger = logging.getLogger(__name__)
 
 GITHUB_REPO_TABLE = table_name('data_github_repo')
 GITHUB_DOCUMENT_TABLE = table_name('data_github_doc')
+SYS_CHUNKS_TABLE = table_name('sys_chunks')
 DEFAULT_GITHUB_INCLUDE_GLOBS = ('*.md', '*.markdown', '*.mdx')
 DEFAULT_GITHUB_EXCLUDE_GLOBS: tuple[str, ...] = ()
 GITHUB_API_BASE_URL = os.getenv(
@@ -450,6 +451,19 @@ async def delete_github_repo_sources(
             str(repo_entry.get('repo') or repo_entry.get('repo_spec') or '')
         )
         branch = _normalize_branch(repo_entry.get('branch') or 'main')
+        doc_rows = await query_fn(
+            f"""
+            SELECT path
+            FROM {GITHUB_DOCUMENT_TABLE} AS doc
+            INNER JOIN {GITHUB_REPO_TABLE} AS repo
+              ON repo.id = doc.repo_id
+            WHERE repo.owner = %s
+              AND repo.repo = %s
+              AND repo.branch = %s
+            """.strip(),
+            (owner, repo, branch),
+            access_mode='primary',
+        )
         rows = await query_fn(
             f"""
             DELETE FROM {GITHUB_REPO_TABLE}
@@ -465,6 +479,17 @@ async def delete_github_repo_sources(
             (owner, repo, branch),
             access_mode='primary',
         )
+        identifiers = [
+            build_github_identifier(owner, repo, branch, str(row.get('path') or ''))
+            for row in doc_rows
+            if str(row.get('path') or '').strip()
+        ]
+        if identifiers:
+            await execute_query(
+                f'DELETE FROM {SYS_CHUNKS_TABLE} WHERE document_id = ANY(%s::text[])',
+                (identifiers,),
+                access_mode='primary',
+            )
         deleted.extend(rows)
     return deleted
 
@@ -496,7 +521,8 @@ async def get_github_document_row_by_identifier(
             doc.commit_sha,
             doc.active,
             doc.synced_at,
-            doc.updated_at
+            doc.updated_at,
+            doc.chunk_content_hash
         FROM {GITHUB_DOCUMENT_TABLE} AS doc
         INNER JOIN {GITHUB_REPO_TABLE} AS repo
           ON repo.id = doc.repo_id
@@ -511,6 +537,41 @@ async def get_github_document_row_by_identifier(
         access_mode='read',
     )
     return rows[0] if rows else None
+
+
+async def get_github_document_chunk_state_by_id(
+    identifier: str,
+    *,
+    query_fn: Callable[..., Awaitable[list[dict[str, Any]]]] = query,
+) -> dict[str, Any] | None:
+    return await get_github_document_row_by_identifier(
+        identifier,
+        query_fn=query_fn,
+    )
+
+
+async def mark_github_document_chunks_indexed(
+    identifier: str,
+    *,
+    content_hash: str,
+    query_fn: Callable[..., Awaitable[list[dict[str, Any]]]] = query,
+) -> None:
+    owner, repo, branch, path = _split_github_identifier(identifier)
+    await query_fn(
+        f"""
+        UPDATE {GITHUB_DOCUMENT_TABLE} AS doc
+        SET chunk_content_hash = %s,
+            updated_at = CURRENT_TIMESTAMP
+        FROM {GITHUB_REPO_TABLE} AS repo
+        WHERE repo.id = doc.repo_id
+          AND repo.owner = %s
+          AND repo.repo = %s
+          AND repo.branch = %s
+          AND doc.path = %s
+        """.strip(),
+        (content_hash, owner, repo, branch, path),
+        access_mode='primary',
+    )
 
 
 async def get_github_document_meta_by_id(
@@ -1070,7 +1131,8 @@ class GitHubRepoSyncWorker:
                 source_url,
                 raw_url,
                 commit_sha,
-                active
+                active,
+                chunk_content_hash
             )
             VALUES (
                 %s::uuid,
@@ -1082,7 +1144,8 @@ class GitHubRepoSyncWorker:
                 %s,
                 %s,
                 %s,
-                TRUE
+                TRUE,
+                NULL
             )
             ON CONFLICT (repo_id, path) DO UPDATE
             SET title = EXCLUDED.title,
@@ -1095,6 +1158,12 @@ class GitHubRepoSyncWorker:
                 active = TRUE,
                 synced_at = CURRENT_TIMESTAMP,
                 updated_at = CURRENT_TIMESTAMP,
+                chunk_content_hash = CASE
+                    WHEN {GITHUB_DOCUMENT_TABLE}.content_hash
+                         IS DISTINCT FROM EXCLUDED.content_hash
+                    THEN NULL
+                    ELSE {GITHUB_DOCUMENT_TABLE}.chunk_content_hash
+                END,
                 vector = CASE
                     WHEN {GITHUB_DOCUMENT_TABLE}.content_hash
                          IS DISTINCT FROM EXCLUDED.content_hash
@@ -1120,7 +1189,7 @@ class GitHubRepoSyncWorker:
         self,
         source_id: str,
         paths: Sequence[str],
-    ) -> int:
+    ) -> list[str]:
         rows = await self.query_fn(
             f"""
             UPDATE {GITHUB_DOCUMENT_TABLE}
@@ -1134,7 +1203,11 @@ class GitHubRepoSyncWorker:
             (source_id, list(paths)),
             access_mode='primary',
         )
-        return len(rows)
+        return [
+            str(row.get('path') or '').strip()
+            for row in rows
+            if str(row.get('path') or '').strip()
+        ]
 
     async def sync_source(self, source: dict[str, Any]) -> dict[str, int]:
         source_id = str(source.get('id') or '').strip()
@@ -1225,10 +1298,22 @@ class GitHubRepoSyncWorker:
                 stats['docs_updated'] += 1
 
         if not GlobalConfig.DRYRUN:
-            stats['docs_removed'] = await self.deactivate_missing_documents(
+            removed_paths = await self.deactivate_missing_documents(
                 source_id,
                 seen_paths,
             )
+            stats['docs_removed'] = len(removed_paths)
+            if removed_paths:
+                removed_identifiers = [
+                    build_github_identifier(owner, repo, branch, path)
+                    for path in removed_paths
+                ]
+                await self.execute_fn(
+                    f'DELETE FROM {SYS_CHUNKS_TABLE} '
+                    f'WHERE document_id = ANY(%s::text[])',
+                    (removed_identifiers,),
+                    access_mode='primary',
+                )
             await self.mark_source_synced(source_id, head_sha)
 
         stats['sources_synced'] = 1
@@ -1341,9 +1426,11 @@ __all__ = [
     'ensure_github_repo_storage',
     'get_github_document_meta_by_id',
     'get_github_document_row_by_identifier',
+    'get_github_document_chunk_state_by_id',
     'get_github_markdown_content',
     'hash_github_document_content',
     'list_github_repo_sources',
+    'mark_github_document_chunks_indexed',
     'normalize_github_document_path',
     'parse_github_repo_spec',
     'pack_github_document_meta',

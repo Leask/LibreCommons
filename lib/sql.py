@@ -2,7 +2,12 @@ import json
 from datetime import date
 from typing import Any, Callable, Literal, Optional, Sequence
 
-from lib.db import build_phrase_query, execute_query, normalize_keywords
+from lib.db import (
+    build_phrase_query,
+    execute_query,
+    normalize_keywords,
+    table_name,
+)
 
 
 def range_value_to_date(range_value: int) -> Optional[date]:
@@ -976,10 +981,15 @@ def build_github_repo_storage_statements(
             active BOOLEAN NOT NULL DEFAULT TRUE,
             synced_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
             updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            chunk_content_hash TEXT NULL,
             vector rabitq8(256) NULL,
             UNIQUE (repo_id, path),
             CHECK (btrim(path) <> ''),
             CHECK (btrim(content_hash) <> ''),
+            CHECK (
+                chunk_content_hash IS NULL
+                OR btrim(chunk_content_hash) <> ''
+            ),
             CHECK (btrim(blob_sha) <> ''),
             CHECK (btrim(source_url) <> ''),
             CHECK (btrim(raw_url) <> ''),
@@ -1156,17 +1166,29 @@ def build_claim_github_document_preprocess_sql(
     claim_table_name: str,
 ) -> str:
     task_key_expr = "(%s || ':' || item.id::text)"
+    repo_table_name = table_name('data_github_repo')
     return f"""
         WITH candidate AS MATERIALIZED (
             SELECT
                 item.id::text AS id,
                 item.path,
+                repo.owner,
+                repo.repo,
+                repo.branch,
                 item.title,
                 item.content,
+                item.content_hash,
+                item.chunk_content_hash,
+                item.vector IS NULL AS needs_vector,
                 {task_key_expr} AS claim_key
             FROM {item_table_name} AS item
+            INNER JOIN {repo_table_name} AS repo
+              ON repo.id = item.repo_id
             WHERE item.active = TRUE
-              AND item.vector IS NULL
+              AND (
+                  item.vector IS NULL
+                  OR item.chunk_content_hash IS DISTINCT FROM item.content_hash
+              )
               AND NOT EXISTS (
                   SELECT 1
                   FROM {claim_table_name} AS active_claim
@@ -1201,8 +1223,14 @@ def build_claim_github_document_preprocess_sql(
         SELECT
             candidate.id,
             candidate.path,
+            candidate.owner,
+            candidate.repo,
+            candidate.branch,
             candidate.title,
             candidate.content,
+            candidate.content_hash,
+            candidate.chunk_content_hash,
+            candidate.needs_vector,
             candidate.claim_key
         FROM candidate
         JOIN claimed ON claimed.task_key = candidate.claim_key
@@ -1658,6 +1686,77 @@ def build_delete_stale_document_chunks_sql(
         DELETE FROM {table_name}
         WHERE document_id = %s
           AND chunk_id >= %s
+    """.strip()
+
+
+def build_delete_document_chunks_sql(
+    *,
+    table_name: str,
+) -> str:
+    return f"""
+        DELETE FROM {table_name}
+        WHERE document_id = %s
+    """.strip()
+
+
+def build_hamster_run_storage_statements(
+    *,
+    table_name: str,
+) -> list[str]:
+    return [
+        f"""
+        CREATE TABLE IF NOT EXISTS {table_name} (
+            id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+            worker TEXT NOT NULL,
+            dataset TEXT NOT NULL,
+            active BOOLEAN NOT NULL DEFAULT TRUE,
+            stats jsonb NULL,
+            operations jsonb NULL,
+            recorded_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            CHECK (btrim(worker) <> ''),
+            CHECK (btrim(dataset) <> '')
+        )
+        """.strip(),
+        f"""
+        CREATE INDEX IF NOT EXISTS sys_hamster_runs__dataset_recorded_at__idx
+        ON {table_name} (dataset, recorded_at DESC)
+        """.strip(),
+        f"""
+        CREATE INDEX IF NOT EXISTS sys_hamster_runs__worker_recorded_at__idx
+        ON {table_name} (worker, recorded_at DESC)
+        """.strip(),
+    ]
+
+
+def build_insert_hamster_run_sql(
+    *,
+    table_name: str,
+) -> str:
+    return f"""
+        INSERT INTO {table_name} (
+            worker,
+            dataset,
+            active,
+            stats,
+            operations
+        )
+        VALUES (%s, %s, %s, %s::jsonb, %s::jsonb)
+    """.strip()
+
+
+def build_cleanup_hamster_runs_sql(
+    *,
+    table_name: str,
+) -> str:
+    return f"""
+        WITH deleted AS (
+            DELETE FROM {table_name}
+            WHERE recorded_at < CURRENT_TIMESTAMP - (%s * interval '1 day')
+            RETURNING 1
+        )
+        SELECT
+            COALESCE((SELECT COUNT(*) FROM {table_name}), 0)::int AS total_entries,
+            COALESCE((SELECT COUNT(*) FROM deleted), 0)::int AS deleted_entries
     """.strip()
 
 
@@ -4324,9 +4423,11 @@ __all__ = [
     'build_api_key_storage_statements',
     'build_arxiv_filter_sql',
     'build_cleanup_sys_cache_sql',
+    'build_cleanup_hamster_runs_sql',
     'build_cleanup_sys_chunks_sql',
     'build_create_session_sql',
     'build_delete_stale_document_chunks_sql',
+    'build_delete_document_chunks_sql',
     'build_delay_upstream_start_slot_sql',
     'build_fetch_policy_chunks_sql',
     'build_fetch_arxiv_paper_info_sql',
@@ -4345,9 +4446,11 @@ __all__ = [
     'build_hybrid_search_arxiv_sql',
     'build_hybrid_search_policy_sql',
     'build_hybrid_search_pubmed_sql',
+    'build_hamster_run_storage_statements',
     'build_increment_usage_sql',
     'build_github_repo_storage_statements',
     'build_insert_api_key_sql',
+    'build_insert_hamster_run_sql',
     'build_insert_arxiv_metadata_sql',
     'build_list_api_keys_sql',
     'build_load_oai_task_sql',

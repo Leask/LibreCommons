@@ -92,6 +92,8 @@ It writes or maintains:
   - synced Markdown documents for tracked repos
 - `commons.sys_oai`
   - OAI cursor / completion state
+- `commons.sys_hamster_runs`
+  - persisted per-cycle worker audit records
 
 It also exercises shared operational paths that may lazily ensure:
 

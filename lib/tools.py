@@ -247,8 +247,10 @@ from lib.arxiv import (  # noqa: E402
 )
 from lib.cutoff import normalize_knowledge_cutoffs  # noqa: E402
 from lib.github_repo import (  # noqa: E402
+    get_github_document_chunk_state_by_id,
     get_github_document_meta_by_id,
     get_github_markdown_content,
+    mark_github_document_chunks_indexed,
 )
 from lib.policy import (  # noqa: E402
     PolicyJurisdiction,
@@ -1035,6 +1037,44 @@ async def _prepare_document_chunks(
     )
 
 
+async def delete_document_chunks(
+    document_id: str,
+    *,
+    dry_run: bool = False,
+) -> None:
+    if dry_run:
+        logger.info('[DRY RUN] sys_chunks delete document_id=%s', document_id)
+        return
+    await execute_query(
+        f'DELETE FROM {DOCUMENT_CHUNKS_TABLE} WHERE document_id = %s',
+        (document_id,),
+        access_mode='primary',
+    )
+
+
+async def prepare_document_chunks_for_markdown(
+    document_id: str,
+    markdown: str,
+    *,
+    dry_run: bool = False,
+) -> bool:
+    await ensure_document_chunk_storage()
+    chunks = chunk(markdown)
+    if not chunks:
+        raise Exception('Document chunking failed: No chunks produced')
+    logger.info(
+        'Preparing sys_chunks for %s: chunks=%s',
+        document_id,
+        len(chunks),
+    )
+    await _prepare_document_chunks(
+        document_id,
+        chunks,
+        dry_run=dry_run,
+    )
+    return True
+
+
 async def get_chunks_ready(
     document_id: str,
     dry_run: bool = False,
@@ -1045,7 +1085,7 @@ async def get_chunks_ready(
     2. If not, fetch markdown, chunk it, and insert into DB.
     """
     source, _, _ = parse_identifier(document_id)
-    if source not in {'arxiv', 'pubmed'}:
+    if source not in {'arxiv', 'pubmed', 'github'}:
         raise ValueError(
             f'Chunk preparation is not supported for source: {source}'
         )
@@ -1062,6 +1102,36 @@ async def get_chunks_ready(
     document_lock = await _get_document_prepare_lock(document_id)
     async with document_lock:
         stats = await _get_chunk_readiness_stats(document_id)
+        if source == 'github':
+            state = await get_github_document_chunk_state_by_id(document_id)
+            if state is None:
+                raise LookupError(f'GitHub document not found: {document_id}')
+            content_hash = str(state.get('content_hash') or '').strip()
+            chunk_content_hash = str(
+                state.get('chunk_content_hash') or ''
+            ).strip()
+            if (
+                stats['total_count'] > 0
+                and chunk_content_hash
+                and chunk_content_hash == content_hash
+                and not dry_run
+            ):
+                return True
+            markdown = str(state.get('content') or '')
+            if not markdown:
+                raise Exception('Document analysis failed')
+            await prepare_document_chunks_for_markdown(
+                document_id,
+                markdown,
+                dry_run=dry_run,
+            )
+            if not dry_run:
+                await mark_github_document_chunks_indexed(
+                    document_id,
+                    content_hash=content_hash,
+                )
+            return True
+
         if stats['total_count'] > 0 and not dry_run:
             return True
 
@@ -1069,21 +1139,9 @@ async def get_chunks_ready(
         if not markdown:
             raise Exception('Document analysis failed')
 
-        chunks = chunk(markdown)
-        if not chunks:
-            raise Exception('Document chunking failed: No chunks produced')
-
-        logger.info(
-            'Preparing sys_chunks for %s: chunks=%s existing=%s embedded=%s',
+        await prepare_document_chunks_for_markdown(
             document_id,
-            len(chunks),
-            stats['total_count'],
-            stats['total_count'],
-        )
-
-        await _prepare_document_chunks(
-            document_id,
-            chunks,
+            markdown,
             dry_run=dry_run,
         )
 
@@ -1178,6 +1236,7 @@ async def query_chunks_in_document(
 
 __all__ = [
     'expand_markdown_placeholders',
+    'delete_document_chunks',
     'fetch_markdown_by_id_for_analysis',
     'fetch_markdown_by_id_for_view',
     'get_chunks_ready',
@@ -1188,6 +1247,7 @@ __all__ = [
     'get_preview_by_id',
     'MARKDOWN_EXPAND_ERROR',
     'MARKDOWN_PATTERN',
+    'prepare_document_chunks_for_markdown',
     'query_arxiv_tool',
     'query_chunks_in_document',
     'query_policy_tool',

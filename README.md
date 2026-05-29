@@ -184,6 +184,7 @@ Runtime-managed operational tables:
   - `commons.sys_cache`
 - hamster / source workers
   - `commons.sys_oai`
+  - `commons.sys_hamster_runs`
   - `commons.data_github_repo`
   - `commons.data_github_doc`
 - lazy shared infrastructure

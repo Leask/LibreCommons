@@ -155,9 +155,12 @@ def test_get_github_document_meta_by_id_packs_record(monkeypatch):
 
 def test_delete_github_repo_sources_deletes_each_repo(monkeypatch):
     query_calls = []
+    execute_calls = []
 
     async def fake_query(sql, params=None, **kwargs):
         query_calls.append((sql, params, kwargs))
+        if sql.startswith('SELECT path'):
+            return [{'path': 'docs/README.md'}]
         return [{
             'id': 'repo-1',
             'owner': params[0],
@@ -165,10 +168,19 @@ def test_delete_github_repo_sources_deletes_each_repo(monkeypatch):
             'branch': params[2],
         }]
 
+    async def fake_execute(sql, params=None, **kwargs):
+        execute_calls.append((sql, params, kwargs))
+        return []
+
     monkeypatch.setattr(
         github_repo,
         'ensure_github_repo_storage',
         lambda: asyncio.sleep(0),
+    )
+    monkeypatch.setattr(
+        github_repo,
+        'execute_query',
+        fake_execute,
     )
 
     deleted = asyncio.run(
@@ -182,8 +194,18 @@ def test_delete_github_repo_sources_deletes_each_repo(monkeypatch):
     )
 
     assert [row['repo'] for row in deleted] == ['docs', 'book']
-    assert len(query_calls) == 2
-    assert all('DELETE FROM commons.data_github_repo' in sql for sql, _, _ in query_calls)
+    assert len(query_calls) == 4
+    assert 'SELECT path' in query_calls[0][0]
+    assert 'DELETE FROM commons.data_github_repo' in query_calls[1][0]
+    assert execute_calls == [(
+        'DELETE FROM commons.sys_chunks WHERE document_id = ANY(%s::text[])',
+        (['GitHub:ii/docs@main:docs/README.md'],),
+        {'access_mode': 'primary'},
+    ), (
+        'DELETE FROM commons.sys_chunks WHERE document_id = ANY(%s::text[])',
+        (['GitHub:ii/book@dev:docs/README.md'],),
+        {'access_mode': 'primary'},
+    )]
 
 
 def test_github_sync_worker_noops_when_head_unchanged(monkeypatch):

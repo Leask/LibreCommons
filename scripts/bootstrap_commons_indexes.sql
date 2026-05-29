@@ -167,6 +167,14 @@ ALTER TABLE ONLY commons.data_github_doc
 
 
 --
+-- Name: sys_hamster_runs sys_hamster_runs_pkey; Type: CONSTRAINT; Schema: commons; Owner: -
+--
+
+ALTER TABLE ONLY commons.sys_hamster_runs
+    ADD CONSTRAINT sys_hamster_runs_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: data_github_repo data_github_repo_owner_repo_branch_key; Type: CONSTRAINT; Schema: commons; Owner: -
 --
 
@@ -470,6 +478,20 @@ CREATE INDEX data_github_doc__vector__vchord_idx ON commons.data_github_doc USIN
 --
 
 CREATE INDEX data_github_repo__enabled_updated_at__idx ON commons.data_github_repo USING btree (enabled, updated_at);
+
+
+--
+-- Name: sys_hamster_runs__dataset_recorded_at__idx; Type: INDEX; Schema: commons; Owner: -
+--
+
+CREATE INDEX sys_hamster_runs__dataset_recorded_at__idx ON commons.sys_hamster_runs USING btree (dataset, recorded_at DESC);
+
+
+--
+-- Name: sys_hamster_runs__worker_recorded_at__idx; Type: INDEX; Schema: commons; Owner: -
+--
+
+CREATE INDEX sys_hamster_runs__worker_recorded_at__idx ON commons.sys_hamster_runs USING btree (worker, recorded_at DESC);
 
 
 --
