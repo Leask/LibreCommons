@@ -143,6 +143,20 @@ Register a tracked GitHub repo source:
 .venv/bin/python scripts/register_github_repo.py owner/repo --branch main
 ```
 
+GitHub repo management and document access are also exposed through the API:
+
+- `POST /api/github/repos`
+  - register one or more tracked repos
+- `DELETE /api/github/repos`
+  - delete one or more tracked repos and all synced documents
+- `GET /api/github/repos`
+  - list tracked repos and sync status
+- `POST /api/query/github`
+  - search synced GitHub markdown documents
+- `GET /api/meta/GitHub:<owner>/<repo>@<branch>:<path>`
+- `GET /api/markdown/plain/GitHub:<owner>/<repo>@<branch>:<path>`
+- `GET /api/markdown/json/GitHub:<owner>/<repo>@<branch>:<path>`
+
 Reset OAI cursor progress before a full re-harvest:
 
 ```bash

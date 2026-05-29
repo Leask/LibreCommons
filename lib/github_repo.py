@@ -13,9 +13,23 @@ from typing import Any, Awaitable, Callable, Optional, Sequence
 from urllib.parse import quote
 from uuid import uuid4
 
+from pydantic import BaseModel, ConfigDict, Field
+
 from lib.db import execute_query, query, table_name
+from lib.embedding import text_encode
 from lib.env import GlobalConfig
+from lib.llm import refine_query
 from lib.oai import get_request_rate_limiter
+from lib.reranker import get_rerank_input_limit, rerank
+from lib.retrieval import (
+    DEFAULT_RESULTS,
+    HYBRID_BM25_WEIGHT,
+    HYBRID_VECTOR_CONF_FULL_DISTANCE,
+    HYBRID_VECTOR_CONF_ZERO_DISTANCE,
+    MAX_RESULTS,
+    get_public_base_url,
+    pack_document_meta,
+)
 from lib.sql import build_github_repo_storage_statements
 from lib.upstream import (
     UpstreamBusyError,
@@ -60,6 +74,7 @@ GITHUB_TOO_MANY_REQUESTS_BACKOFF_SECONDS = max(
 )
 GITHUB_REQUEST_TIMEOUT = (10, 60)
 GITHUB_API_RATE_LIMIT_KEY = 'github_api'
+GITHUB_DEFAULT_SNIPPET_CHARS = 280
 
 _storage_ready = False
 _storage_lock = asyncio.Lock()
@@ -69,6 +84,16 @@ _storage_lock = asyncio.Lock()
 class GitHubTreeBlob:
     path: str
     blob_sha: str
+
+
+class QueryConfigurationGitHub(BaseModel):
+    refine_query: bool = False
+    rerank: bool = False
+    repos: list[str] = Field(default_factory=list)
+    branch: str | None = None
+    snippet_chars: int = GITHUB_DEFAULT_SNIPPET_CHARS
+
+    model_config = ConfigDict(extra='forbid')
 
 
 def _normalize_repo_identifier(value: str, *, label: str) -> str:
@@ -167,6 +192,119 @@ def hash_github_document_content(content: str) -> str:
     return hashlib.sha256(str(content or '').encode('utf-8')).hexdigest()
 
 
+def normalize_github_document_path(path: str) -> str:
+    normalized = str(path or '').strip().lstrip('/')
+    if not normalized:
+        raise ValueError('GitHub document path must be non-empty.')
+    if normalized in {'.', '..'}:
+        raise ValueError('GitHub document path must be a file path.')
+    parts = normalized.split('/')
+    if any(part in {'', '.', '..'} for part in parts):
+        raise ValueError(f'Invalid GitHub document path: {path}')
+    return normalized
+
+
+def build_github_identifier(
+    owner: str,
+    repo: str,
+    branch: str,
+    path: str,
+) -> str:
+    normalized_path = normalize_github_document_path(path)
+    return (
+        f'GitHub:{_normalize_repo_identifier(owner, label="owner")}/'
+        f'{_normalize_repo_identifier(repo, label="repo")}'
+        f'@{_normalize_branch(branch)}:{normalized_path}'
+    )
+
+
+def _split_github_identifier(identifier: str) -> tuple[str, str, str, str]:
+    normalized = str(identifier or '').strip()
+    if not normalized:
+        raise ValueError('GitHub identifier must be non-empty.')
+    if not normalized.lower().startswith('github:'):
+        raise ValueError(
+            'GitHub identifiers must be github:<owner>/<repo>@<branch>:<path>'
+        )
+    remainder = normalized[7:]
+    repo_ref, separator, path = remainder.partition(':')
+    if not separator:
+        raise ValueError(
+            'GitHub identifiers must be github:<owner>/<repo>@<branch>:<path>'
+        )
+    repo_spec, branch_separator, branch = repo_ref.partition('@')
+    if not branch_separator:
+        raise ValueError(
+            'GitHub identifiers must be github:<owner>/<repo>@<branch>:<path>'
+        )
+    owner, repo = parse_github_repo_spec(repo_spec)
+    return (
+        owner,
+        repo,
+        _normalize_branch(branch),
+        normalize_github_document_path(path),
+    )
+
+
+def _github_content_summary(content: str, *, limit: int) -> str:
+    text = ' '.join(str(content or '').split())
+    if limit <= 0:
+        return text
+    return text[:limit]
+
+
+def _github_document_extended_fields(row: dict[str, Any]) -> dict[str, Any]:
+    return {
+        'repo_id': row.get('repo_id') or '',
+        'owner': row.get('owner') or '',
+        'repo': row.get('repo') or '',
+        'branch': row.get('branch') or '',
+        'path': row.get('path') or '',
+        'blob_sha': row.get('blob_sha') or '',
+        'commit_sha': row.get('commit_sha') or '',
+        'content_hash': row.get('content_hash') or '',
+        'raw_url': row.get('raw_url') or '',
+        'active': bool(row.get('active')),
+        'synced_at': str(row.get('synced_at') or ''),
+        'updated_at': str(row.get('updated_at') or ''),
+    }
+
+
+def pack_github_document_meta(
+    row: dict[str, Any],
+    *,
+    snippet_chars: int = GITHUB_DEFAULT_SNIPPET_CHARS,
+) -> dict[str, Any]:
+    owner = str(row.get('owner') or '').strip()
+    repo = str(row.get('repo') or '').strip()
+    branch = str(row.get('branch') or '').strip()
+    path = str(row.get('path') or '').strip()
+    identifier = build_github_identifier(owner, repo, branch, path)
+    base_url = get_public_base_url()
+    snippet = _github_content_summary(
+        row.get('content') or '',
+        limit=max(0, int(snippet_chars)),
+    )
+    return pack_document_meta({
+        'id': identifier,
+        'doi': '',
+        'title': row.get('title') or '',
+        'abstract': snippet,
+        'introduction': '',
+        'authors': [],
+        'organizations': [owner] if owner else [],
+        'categories': ['github', 'markdown'],
+        'publish_date': None,
+        'journal': 'GitHub',
+        'license': '',
+        'url': f'{base_url}/documents/{quote(identifier, safe=":/@")}',
+        'url_source': row.get('source_url') or '',
+        'url_markdown': (
+            f'{base_url}/api/markdown/plain/{quote(identifier, safe=":/@")}'
+        ),
+    }, _github_document_extended_fields(row))
+
+
 async def ensure_github_repo_storage() -> None:
     global _storage_ready
     if _storage_ready:
@@ -242,6 +380,396 @@ async def register_github_repo_source(
         access_mode='primary',
     )
     return rows[0] if rows else {}
+
+
+async def register_github_repo_sources(
+    sources: Sequence[dict[str, Any]],
+    *,
+    query_fn: Callable[..., Awaitable[list[dict[str, Any]]]] = query,
+) -> list[dict[str, Any]]:
+    rows: list[dict[str, Any]] = []
+    for source in sources:
+        rows.append(await register_github_repo_source(
+            str(source.get('repo') or source.get('repo_spec') or ''),
+            branch=source.get('branch') or 'main',
+            include_globs=source.get('include_globs'),
+            exclude_globs=source.get('exclude_globs'),
+            enabled=bool(source.get('enabled', True)),
+            query_fn=query_fn,
+        ))
+    return rows
+
+
+async def list_github_repo_sources(
+    *,
+    include_disabled: bool = True,
+    query_fn: Callable[..., Awaitable[list[dict[str, Any]]]] = query,
+) -> list[dict[str, Any]]:
+    await ensure_github_repo_storage()
+    where_sql = '' if include_disabled else 'WHERE repo.enabled = TRUE'
+    return await query_fn(
+        f"""
+        SELECT
+            repo.id::text AS id,
+            repo.owner,
+            repo.repo,
+            repo.branch,
+            repo.enabled,
+            repo.include_globs,
+            repo.exclude_globs,
+            repo.last_seen_head_sha,
+            repo.last_synced_head_sha,
+            repo.last_checked_at,
+            repo.last_synced_at,
+            repo.last_error_at,
+            repo.last_error_message,
+            repo.created_at,
+            repo.updated_at,
+            COUNT(doc.id)::int AS doc_count,
+            COUNT(*) FILTER (WHERE doc.active = TRUE)::int AS active_doc_count
+        FROM {GITHUB_REPO_TABLE} AS repo
+        LEFT JOIN {GITHUB_DOCUMENT_TABLE} AS doc
+          ON doc.repo_id = repo.id
+        {where_sql}
+        GROUP BY repo.id
+        ORDER BY repo.updated_at DESC, repo.owner ASC, repo.repo ASC, repo.branch ASC
+        """.strip(),
+        access_mode='primary',
+    )
+
+
+async def delete_github_repo_sources(
+    repos: Sequence[dict[str, Any]],
+    *,
+    query_fn: Callable[..., Awaitable[list[dict[str, Any]]]] = query,
+) -> list[dict[str, Any]]:
+    await ensure_github_repo_storage()
+    deleted: list[dict[str, Any]] = []
+    for repo_entry in repos:
+        owner, repo = parse_github_repo_spec(
+            str(repo_entry.get('repo') or repo_entry.get('repo_spec') or '')
+        )
+        branch = _normalize_branch(repo_entry.get('branch') or 'main')
+        rows = await query_fn(
+            f"""
+            DELETE FROM {GITHUB_REPO_TABLE}
+            WHERE owner = %s
+              AND repo = %s
+              AND branch = %s
+            RETURNING
+                id::text AS id,
+                owner,
+                repo,
+                branch
+            """.strip(),
+            (owner, repo, branch),
+            access_mode='primary',
+        )
+        deleted.extend(rows)
+    return deleted
+
+
+async def get_github_document_row_by_identifier(
+    identifier: str,
+    *,
+    include_inactive: bool = False,
+    query_fn: Callable[..., Awaitable[list[dict[str, Any]]]] = query,
+) -> dict[str, Any] | None:
+    await ensure_github_repo_storage()
+    owner, repo, branch, path = _split_github_identifier(identifier)
+    active_sql = '' if include_inactive else 'AND doc.active = TRUE'
+    rows = await query_fn(
+        f"""
+        SELECT
+            doc.id::text AS id,
+            doc.repo_id::text AS repo_id,
+            repo.owner,
+            repo.repo,
+            repo.branch,
+            doc.path,
+            doc.title,
+            doc.content,
+            doc.content_hash,
+            doc.blob_sha,
+            doc.source_url,
+            doc.raw_url,
+            doc.commit_sha,
+            doc.active,
+            doc.synced_at,
+            doc.updated_at
+        FROM {GITHUB_DOCUMENT_TABLE} AS doc
+        INNER JOIN {GITHUB_REPO_TABLE} AS repo
+          ON repo.id = doc.repo_id
+        WHERE repo.owner = %s
+          AND repo.repo = %s
+          AND repo.branch = %s
+          AND doc.path = %s
+          {active_sql}
+        LIMIT 1
+        """.strip(),
+        (owner, repo, branch, path),
+        access_mode='read',
+    )
+    return rows[0] if rows else None
+
+
+async def get_github_document_meta_by_id(
+    identifier: str,
+    *,
+    query_fn: Callable[..., Awaitable[list[dict[str, Any]]]] = query,
+) -> dict[str, Any] | None:
+    row = await get_github_document_row_by_identifier(
+        identifier,
+        query_fn=query_fn,
+    )
+    if row is None:
+        return None
+    return pack_github_document_meta(row)
+
+
+async def get_github_markdown_content(
+    identifier: str,
+    *,
+    return_content: bool = False,
+    fast: bool = False,
+    query_fn: Callable[..., Awaitable[list[dict[str, Any]]]] = query,
+) -> tuple[str | None, str | None]:
+    del fast
+    row = await get_github_document_row_by_identifier(
+        identifier,
+        query_fn=query_fn,
+    )
+    if row is None:
+        return None, None
+    content = str(row.get('content') or '')
+    if return_content:
+        return None, content
+    return None, content
+
+
+def _normalize_repo_filters(values: Sequence[str] | None) -> list[str]:
+    normalized: list[str] = []
+    for value in values or []:
+        owner, repo = parse_github_repo_spec(str(value or ''))
+        normalized.append(f'{owner}/{repo}')
+    return normalized
+
+
+async def query_github_documents(
+    topic: str,
+    max_results: int = DEFAULT_RESULTS,
+    config: QueryConfigurationGitHub | None = None,
+    *,
+    query_fn: Callable[..., Awaitable[list[dict[str, Any]]]] = execute_query,
+) -> list[dict[str, Any]]:
+    await ensure_github_repo_storage()
+    cfg = config.model_copy(deep=True) if config else QueryConfigurationGitHub()
+    query_text = str(topic or '').strip()
+    if not query_text:
+        raise ValueError('topic must be non-empty')
+    if cfg.refine_query:
+        try:
+            refined = await refine_query(query_text)
+            if isinstance(refined, str) and refined.strip():
+                query_text = refined.strip()
+        except Exception as exc:
+            logger.warning('GitHub query refinement failed: %s', exc)
+
+    limit = max(1, min(int(max_results), MAX_RESULTS))
+    repo_filters = _normalize_repo_filters(cfg.repos)
+    branch_filter = _normalize_branch(cfg.branch) if cfg.branch else None
+    query_vector = None
+    try:
+        query_vector = await text_encode(query_text, query=True)
+    except Exception as exc:
+        logger.warning('GitHub query embedding failed: %s', exc)
+    query_vector_value = query_vector[0] if isinstance(query_vector, list) else query_vector
+
+    repo_filter_sql = ''
+    repo_filter_params: list[Any] = []
+    if repo_filters:
+        repo_filter_sql += " AND ((repo.owner || '/' || repo.repo) = ANY(%s::text[]))"
+        repo_filter_params.append(repo_filters)
+    if branch_filter:
+        repo_filter_sql += ' AND repo.branch = %s'
+        repo_filter_params.append(branch_filter)
+
+    if query_vector_value:
+        sql = f"""
+        WITH bm25 AS (
+            SELECT
+                doc.id,
+                ts_rank_cd(
+                    to_tsvector(
+                        'english',
+                        COALESCE(doc.title, '') || ' ' || COALESCE(doc.content, '')
+                    ),
+                    websearch_to_tsquery('english', %s)
+                ) AS bm25_score
+            FROM {GITHUB_DOCUMENT_TABLE} AS doc
+            INNER JOIN {GITHUB_REPO_TABLE} AS repo
+              ON repo.id = doc.repo_id
+            WHERE doc.active = TRUE
+              {repo_filter_sql}
+        )
+        SELECT
+            doc.id::text AS id,
+            doc.repo_id::text AS repo_id,
+            repo.owner,
+            repo.repo,
+            repo.branch,
+            doc.path,
+            doc.title,
+            doc.content,
+            doc.content_hash,
+            doc.blob_sha,
+            doc.source_url,
+            doc.raw_url,
+            doc.commit_sha,
+            doc.active,
+            doc.synced_at,
+            doc.updated_at,
+            (doc.vector <-> quantize_to_rabitq8(%s::vector)) AS vector_distance,
+            GREATEST(
+                0.0::double precision,
+                1.0::double precision
+                    - (
+                        (
+                            (doc.vector <-> quantize_to_rabitq8(%s::vector))
+                            * (doc.vector <-> quantize_to_rabitq8(%s::vector))
+                        ) / 2.0::double precision
+                    )
+            ) AS vector_similarity,
+            COALESCE(bm25.bm25_score, 0.0)::double precision AS bm25_score,
+            (
+                (
+                    CASE
+                        WHEN (doc.vector <-> quantize_to_rabitq8(%s::vector))
+                             <= {HYBRID_VECTOR_CONF_FULL_DISTANCE}
+                        THEN 1.0::double precision
+                        WHEN (doc.vector <-> quantize_to_rabitq8(%s::vector))
+                             >= {HYBRID_VECTOR_CONF_ZERO_DISTANCE}
+                        THEN 0.0::double precision
+                        ELSE (
+                            {HYBRID_VECTOR_CONF_ZERO_DISTANCE}
+                            - (doc.vector <-> quantize_to_rabitq8(%s::vector))
+                        ) / (
+                            {HYBRID_VECTOR_CONF_ZERO_DISTANCE}
+                            - {HYBRID_VECTOR_CONF_FULL_DISTANCE}
+                        )
+                    END
+                )
+                * sqrt(
+                    GREATEST(
+                        0.0::double precision,
+                        1.0::double precision
+                            - (
+                                (
+                                    (doc.vector <-> quantize_to_rabitq8(%s::vector))
+                                    * (doc.vector <-> quantize_to_rabitq8(%s::vector))
+                                ) / 2.0::double precision
+                            )
+                    )
+                )
+            ) + (COALESCE(bm25.bm25_score, 0.0)::double precision * {HYBRID_BM25_WEIGHT})
+            AS hybrid_score
+        FROM {GITHUB_DOCUMENT_TABLE} AS doc
+        INNER JOIN {GITHUB_REPO_TABLE} AS repo
+          ON repo.id = doc.repo_id
+        LEFT JOIN bm25
+          ON bm25.id = doc.id
+        WHERE doc.active = TRUE
+          AND doc.vector IS NOT NULL
+          {repo_filter_sql}
+        ORDER BY hybrid_score DESC, doc.updated_at DESC
+        LIMIT %s
+        """.strip()
+        params: list[Any] = [query_text]
+        params.extend(repo_filter_params)
+        params.extend([
+            query_vector_value,
+            query_vector_value,
+            query_vector_value,
+            query_vector_value,
+            query_vector_value,
+            query_vector_value,
+            query_vector_value,
+            query_vector_value,
+        ])
+        params.extend(repo_filter_params)
+        params.append(limit if not cfg.rerank else get_rerank_input_limit(limit))
+    else:
+        sql = f"""
+        SELECT
+            doc.id::text AS id,
+            doc.repo_id::text AS repo_id,
+            repo.owner,
+            repo.repo,
+            repo.branch,
+            doc.path,
+            doc.title,
+            doc.content,
+            doc.content_hash,
+            doc.blob_sha,
+            doc.source_url,
+            doc.raw_url,
+            doc.commit_sha,
+            doc.active,
+            doc.synced_at,
+            doc.updated_at,
+            ts_rank_cd(
+                to_tsvector(
+                    'english',
+                    COALESCE(doc.title, '') || ' ' || COALESCE(doc.content, '')
+                ),
+                websearch_to_tsquery('english', %s)
+            ) AS bm25_score
+        FROM {GITHUB_DOCUMENT_TABLE} AS doc
+        INNER JOIN {GITHUB_REPO_TABLE} AS repo
+          ON repo.id = doc.repo_id
+        WHERE doc.active = TRUE
+          {repo_filter_sql}
+        ORDER BY bm25_score DESC, doc.updated_at DESC
+        LIMIT %s
+        """.strip()
+        params = [query_text, *repo_filter_params, limit if not cfg.rerank else get_rerank_input_limit(limit)]
+
+    rows = await query_fn(sql, tuple(params), access_mode='read')
+    if cfg.rerank and len(rows) > 1:
+        try:
+            scores = await rerank(
+                query_text,
+                [
+                    '\n\n'.join(
+                        part for part in (
+                            str(row.get('title') or '').strip(),
+                            str(row.get('content') or '').strip()[:1536],
+                        ) if part
+                    )
+                    for row in rows
+                ],
+            )
+            rows = [
+                row
+                for row, _ in sorted(
+                    zip(rows, scores),
+                    key=lambda item: item[1],
+                    reverse=True,
+                )[:limit]
+            ]
+        except Exception as exc:
+            logger.warning('GitHub query rerank failed: %s', exc)
+            rows = rows[:limit]
+    else:
+        rows = rows[:limit]
+
+    return [
+        pack_github_document_meta(
+            row,
+            snippet_chars=cfg.snippet_chars,
+        )
+        for row in rows
+    ]
 
 
 class GitHubRepoClient:
@@ -797,6 +1325,7 @@ class GitHubRepoSyncWorker:
 
 
 __all__ = [
+    'QueryConfigurationGitHub',
     'DEFAULT_GITHUB_EXCLUDE_GLOBS',
     'DEFAULT_GITHUB_INCLUDE_GLOBS',
     'GITHUB_DOCUMENT_TABLE',
@@ -806,10 +1335,20 @@ __all__ = [
     'GitHubRepoSyncWorker',
     'GitHubTreeBlob',
     'build_github_blob_urls',
+    'build_github_identifier',
+    'delete_github_repo_sources',
     'derive_github_document_title',
     'ensure_github_repo_storage',
+    'get_github_document_meta_by_id',
+    'get_github_document_row_by_identifier',
+    'get_github_markdown_content',
     'hash_github_document_content',
+    'list_github_repo_sources',
+    'normalize_github_document_path',
     'parse_github_repo_spec',
+    'pack_github_document_meta',
+    'query_github_documents',
     'register_github_repo_source',
+    'register_github_repo_sources',
     'should_track_github_path',
 ]

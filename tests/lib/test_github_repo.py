@@ -65,6 +65,127 @@ def test_register_github_repo_source_normalizes_inputs(monkeypatch):
     assert kwargs == {'access_mode': 'primary'}
 
 
+def test_register_github_repo_sources_supports_batch(monkeypatch):
+    calls = []
+
+    async def fake_register(repo_spec, **kwargs):
+        calls.append((repo_spec, kwargs))
+        return {'repo': repo_spec, 'branch': kwargs['branch']}
+
+    monkeypatch.setattr(
+        github_repo,
+        'register_github_repo_source',
+        fake_register,
+    )
+
+    rows = asyncio.run(
+        github_repo.register_github_repo_sources([
+            {'repo': 'ii/docs', 'branch': 'main'},
+            {'repo': 'ii/book', 'branch': 'develop', 'enabled': False},
+        ])
+    )
+
+    assert rows == [
+        {'repo': 'ii/docs', 'branch': 'main'},
+        {'repo': 'ii/book', 'branch': 'develop'},
+    ]
+    assert calls[0][0] == 'ii/docs'
+    assert calls[1][1]['enabled'] is False
+
+
+def test_build_github_identifier_normalizes_path():
+    assert github_repo.build_github_identifier(
+        'Intelligent-Internet',
+        'II-Commons-dev',
+        'main',
+        '/docs/README.md',
+    ) == 'GitHub:intelligent-internet/ii-commons-dev@main:docs/README.md'
+
+
+def test_get_github_document_meta_by_id_packs_record(monkeypatch):
+    async def fake_query(sql, params=None, **kwargs):
+        assert 'FROM commons.data_github_doc AS doc' in sql
+        assert params == (
+            'intelligent-internet',
+            'ii-commons-dev',
+            'main',
+            'docs/README.md',
+        )
+        return [{
+            'id': 'doc-1',
+            'repo_id': 'repo-1',
+            'owner': 'intelligent-internet',
+            'repo': 'ii-commons-dev',
+            'branch': 'main',
+            'path': 'docs/README.md',
+            'title': 'Read Me',
+            'content': '# Read Me\nBody',
+            'content_hash': 'hash-1',
+            'blob_sha': 'blob-1',
+            'source_url': 'https://github.com/intelligent-internet/ii-commons-dev/blob/main/docs/README.md',
+            'raw_url': 'https://raw.githubusercontent.com/intelligent-internet/ii-commons-dev/main/docs/README.md',
+            'commit_sha': 'commit-1',
+            'active': True,
+            'synced_at': '2026-01-01T00:00:00+00:00',
+            'updated_at': '2026-01-01T00:00:00+00:00',
+        }]
+
+    monkeypatch.setattr(
+        github_repo,
+        'ensure_github_repo_storage',
+        lambda: asyncio.sleep(0),
+    )
+    monkeypatch.setattr(github_repo, 'get_public_base_url', lambda: 'https://commons.test')
+
+    record = asyncio.run(
+        github_repo.get_github_document_meta_by_id(
+            'GitHub:Intelligent-Internet/II-Commons-dev@main:docs/README.md',
+            query_fn=fake_query,
+        )
+    )
+
+    assert record['id'] == 'GitHub:intelligent-internet/ii-commons-dev@main:docs/README.md'
+    assert record['title'] == 'Read Me'
+    assert record['url_source'].startswith('https://github.com/')
+    assert record['url_markdown'].endswith(
+        '/api/markdown/plain/GitHub:intelligent-internet/ii-commons-dev@main:docs/README.md'
+    )
+    assert record['extended']['path'] == 'docs/README.md'
+
+
+def test_delete_github_repo_sources_deletes_each_repo(monkeypatch):
+    query_calls = []
+
+    async def fake_query(sql, params=None, **kwargs):
+        query_calls.append((sql, params, kwargs))
+        return [{
+            'id': 'repo-1',
+            'owner': params[0],
+            'repo': params[1],
+            'branch': params[2],
+        }]
+
+    monkeypatch.setattr(
+        github_repo,
+        'ensure_github_repo_storage',
+        lambda: asyncio.sleep(0),
+    )
+
+    deleted = asyncio.run(
+        github_repo.delete_github_repo_sources(
+            [
+                {'repo': 'ii/docs', 'branch': 'main'},
+                {'repo': 'ii/book', 'branch': 'dev'},
+            ],
+            query_fn=fake_query,
+        )
+    )
+
+    assert [row['repo'] for row in deleted] == ['docs', 'book']
+    assert len(query_calls) == 2
+    assert all('DELETE FROM commons.data_github_repo' in sql for sql, _, _ in query_calls)
+
+
 def test_github_sync_worker_noops_when_head_unchanged(monkeypatch):
     query_calls = []
     execute_calls = []

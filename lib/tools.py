@@ -246,6 +246,10 @@ from lib.arxiv import (  # noqa: E402
     query_arxiv,
 )
 from lib.cutoff import normalize_knowledge_cutoffs  # noqa: E402
+from lib.github_repo import (  # noqa: E402
+    get_github_document_meta_by_id,
+    get_github_markdown_content,
+)
 from lib.policy import (  # noqa: E402
     PolicyJurisdiction,
     QueryConfigurationPolicy,
@@ -755,6 +759,8 @@ async def get_meta_by_id(identifier: str) -> dict:
         record = await get_pubmed_article_info_by_id(identifier)
     elif source == 'policy':
         record = await get_policy_meta_by_id(identifier)
+    elif source == 'github':
+        record = await get_github_document_meta_by_id(identifier)
     else:
         raise ValueError(f'Unsupported identifier source: {source}')
     if record is None:
@@ -841,6 +847,12 @@ async def get_markdown_by_id(
             return_content=return_content,
             fast=fast,
         )
+    if source == 'github':
+        return await get_github_markdown_content(
+            identifier,
+            return_content=return_content,
+            fast=fast,
+        )
     return None, None
 
 
@@ -892,6 +904,9 @@ def _standard_document_id_from_meta(record: dict) -> str:
 
     if source == 'policy':
         return identifier
+
+    if source == 'github':
+        return normalize_standard_document_id('github', identifier)
 
     raise ValueError(f'Unsupported preview source: {source}')
 

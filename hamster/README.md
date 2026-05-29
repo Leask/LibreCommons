@@ -63,6 +63,11 @@ Register one tracked GitHub repo:
 .venv/bin/python scripts/register_github_repo.py owner/repo --branch main
 ```
 
+Hamster tracks any number of configured GitHub repos. Each sync cycle compares
+the configured branch HEAD with the last synced HEAD, then refreshes the repo's
+Markdown documents. Unchanged files are skipped by blob/content hash, while
+deleted files are marked inactive.
+
 Reset OAI cursor progress before a full re-harvest:
 
 ```bash

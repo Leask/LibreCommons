@@ -88,6 +88,8 @@ There are three kinds of tables:
   - synced Markdown documents for tracked GitHub repos
   - unique per `(repo_id, path)`
   - stores source URLs, blob SHA, content SHA-256, active state, and vector
+  - supports API lookup by canonical identifier:
+    `GitHub:<owner>/<repo>@<branch>:<path>`
 
 ## Runtime operational tables
 

@@ -56,6 +56,13 @@ from lib.policy import (
     QueryConfigurationPolicy,
     query_policy as _query_policy_documents,
 )
+from lib.github_repo import (
+    QueryConfigurationGitHub,
+    delete_github_repo_sources as _delete_github_repo_sources,
+    list_github_repo_sources as _list_github_repo_sources,
+    query_github_documents as _query_github_documents,
+    register_github_repo_sources as _register_github_repo_sources,
+)
 from api.lifecycle import clean, init
 from fastmcp import FastMCP
 from fastapi.responses import PlainTextResponse, RedirectResponse
@@ -338,6 +345,10 @@ def _default_policy_options() -> QueryConfigurationPolicy:
     return QueryConfigurationPolicy(refine_query=True, rerank=True)
 
 
+def _default_github_options() -> QueryConfigurationGitHub:
+    return QueryConfigurationGitHub(refine_query=True, rerank=True)
+
+
 class TextRequestArxiv(BaseModel):
     topic: str
     max_results: int = 20
@@ -404,6 +415,30 @@ class TextRequestPolicy(BaseModel):
                     'refine_query': True,
                     'rerank': True,
                     'jurisdictions': ['US-CA'],
+                    'snippet_chars': 280,
+                },
+            }
+        }
+    )
+
+
+class TextRequestGitHub(BaseModel):
+    topic: str
+    max_results: int = 20
+    options: QueryConfigurationGitHub = Field(
+        default_factory=_default_github_options
+    )
+    model_config = ConfigDict(
+        extra='forbid',
+        json_schema_extra={
+            'example': {
+                'topic': 'CUDA setup guide',
+                'max_results': 20,
+                'options': {
+                    'refine_query': True,
+                    'rerank': True,
+                    'repos': ['intelligent-internet/ii-commons-dev'],
+                    'branch': 'main',
                     'snippet_chars': 280,
                 },
             }
@@ -524,6 +559,60 @@ class MetaResponse(BaseModel):
     paper: dict[str, Any]
 
 
+class GitHubRepoSourceRequest(BaseModel):
+    repo: str
+    branch: str = 'main'
+    include_globs: list[str] = Field(default_factory=list)
+    exclude_globs: list[str] = Field(default_factory=list)
+    enabled: bool = True
+    model_config = ConfigDict(extra='forbid')
+
+
+class GitHubRepoBatchUpsertRequest(BaseModel):
+    repos: List[GitHubRepoSourceRequest]
+    model_config = ConfigDict(extra='forbid')
+
+
+class GitHubRepoDeleteRequestItem(BaseModel):
+    repo: str
+    branch: str = 'main'
+    model_config = ConfigDict(extra='forbid')
+
+
+class GitHubRepoBatchDeleteRequest(BaseModel):
+    repos: List[GitHubRepoDeleteRequestItem]
+    model_config = ConfigDict(extra='forbid')
+
+
+class GitHubRepoSourceResponseItem(BaseModel):
+    id: str
+    owner: str
+    repo: str
+    branch: str
+    enabled: bool
+    include_globs: List[str] = Field(default_factory=list)
+    exclude_globs: List[str] = Field(default_factory=list)
+    last_seen_head_sha: Optional[str] = None
+    last_synced_head_sha: Optional[str] = None
+    last_checked_at: Optional[str] = None
+    last_synced_at: Optional[str] = None
+    last_error_at: Optional[str] = None
+    last_error_message: Optional[str] = None
+    created_at: Optional[str] = None
+    updated_at: Optional[str] = None
+    doc_count: int = 0
+    active_doc_count: int = 0
+    model_config = ConfigDict(extra='allow')
+
+
+class GitHubRepoBatchResponse(BaseModel):
+    repos: List[GitHubRepoSourceResponseItem]
+
+
+class GitHubRepoDeleteResponse(BaseModel):
+    deleted: List[GitHubRepoSourceResponseItem]
+
+
 def _resolve_auth_level(payload: dict) -> AuthLevel:
     value = payload.get("auth_level")
     try:
@@ -545,6 +634,24 @@ def _join_path_prefix(base_path: str, child_path: str) -> str:
     if child == '/':
         return base
     return f'{base}{child}'
+
+
+def _serialize_github_repo_rows(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    serialized: list[dict[str, Any]] = []
+    for row in rows:
+        item = dict(row)
+        for key in (
+            'last_checked_at',
+            'last_synced_at',
+            'last_error_at',
+            'created_at',
+            'updated_at',
+        ):
+            value = item.get(key)
+            if hasattr(value, 'isoformat'):
+                item[key] = value.isoformat()
+        serialized.append(item)
+    return serialized
 
 
 @asynccontextmanager
@@ -582,6 +689,7 @@ app = FastAPI(
 
 auth_manager: AuthManager = setup_auth(app)
 QUERY_AUTH_METHODS = {'api_key', 'llm_api_key', 'anonymous', 'disabled'}
+MANAGEMENT_AUTH_METHODS = {'api_key', 'llm_api_key', 'session', 'disabled'}
 session_middleware_kwargs = {
     "secret_key": auth_manager.settings.session_secret,
     "same_site": auth_manager.settings.session_cookie_same_site,
@@ -1039,6 +1147,54 @@ async def query_policy(
     return await _query_policy_endpoint(request, auth_user)
 
 
+@app.post(
+    "/api/query/github",
+    response_model=SearchDocumentsResp,
+    tags=["query", "github", "repo", "search", "topic"],
+    operation_id="query_github_documents",
+)
+async def query_github(
+    request: TextRequestGitHub,
+    auth_user: dict = Depends(auth_manager.auth_dependency(QUERY_AUTH_METHODS)),
+):
+    try:
+        auth_level = _resolve_auth_level(auth_user)
+
+        user_sub = auth_user.get("sub")
+        if auth_level is AuthLevel.AUTHENTICATED:
+            if not user_sub:
+                raise HTTPException(
+                    status_code=401, detail="Missing user identifier")
+        else:
+            user_sub = None
+
+        documents = await _query_github_documents(
+            request.topic,
+            request.max_results,
+            request.options,
+        )
+
+        if auth_level is AuthLevel.AUTHENTICATED and user_sub:
+            try:
+                await record_search_usage(
+                    user_sub,
+                    request_count=1,
+                    token_count=_estimate_text_tokens(request.topic),
+                )
+            except UsageLimitExceeded as exc:
+                _raise_quota_exception(exc)
+
+        return {"documents": documents}
+    except HTTPException:
+        raise
+    except Exception as e:
+        if os.getenv("DEBUG", "false").lower() == "true":
+            logger.exception('GitHub search failed: %s', e)
+        else:
+            logger.error('GitHub search failed: %s', e)
+        raise HTTPException(status_code=500, detail=f"Search failed: {str(e)}")
+
+
 async def _query_policy_endpoint(
     request: TextRequestPolicy,
     auth_user: dict,
@@ -1081,6 +1237,89 @@ async def _query_policy_endpoint(
         else:
             logger.error('policy search failed: %s', e)
         raise HTTPException(status_code=500, detail=f"Search failed: {str(e)}")
+
+
+@app.get(
+    "/api/github/repos",
+    response_model=GitHubRepoBatchResponse,
+    tags=["github", "repo", "management"],
+    operation_id="list_github_repos",
+)
+async def list_github_repos(
+    auth_user: dict = Depends(
+        auth_manager.auth_dependency(MANAGEMENT_AUTH_METHODS)
+    ),
+):
+    del auth_user
+    try:
+        rows = await _list_github_repo_sources()
+        return {"repos": _serialize_github_repo_rows(rows)}
+    except Exception as e:
+        if os.getenv("DEBUG", "false").lower() == "true":
+            logger.exception('List GitHub repos failed: %s', e)
+        else:
+            logger.error('List GitHub repos failed: %s', e)
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.post(
+    "/api/github/repos",
+    response_model=GitHubRepoBatchResponse,
+    tags=["github", "repo", "management"],
+    operation_id="register_github_repos",
+)
+async def register_github_repos(
+    request: GitHubRepoBatchUpsertRequest,
+    auth_user: dict = Depends(
+        auth_manager.auth_dependency(MANAGEMENT_AUTH_METHODS)
+    ),
+):
+    del auth_user
+    if not request.repos:
+        raise HTTPException(status_code=400, detail="repos must be non-empty")
+    try:
+        rows = await _register_github_repo_sources(
+            [repo.model_dump() for repo in request.repos]
+        )
+        return {"repos": _serialize_github_repo_rows(rows)}
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except Exception as e:
+        if os.getenv("DEBUG", "false").lower() == "true":
+            logger.exception('Register GitHub repos failed: %s', e)
+        else:
+            logger.error('Register GitHub repos failed: %s', e)
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.delete(
+    "/api/github/repos",
+    response_model=GitHubRepoDeleteResponse,
+    tags=["github", "repo", "management"],
+    operation_id="delete_github_repos",
+)
+async def delete_github_repos(
+    request: GitHubRepoBatchDeleteRequest,
+    auth_user: dict = Depends(
+        auth_manager.auth_dependency(MANAGEMENT_AUTH_METHODS)
+    ),
+):
+    del auth_user
+    if not request.repos:
+        raise HTTPException(status_code=400, detail="repos must be non-empty")
+    try:
+        deleted = await _delete_github_repo_sources(
+            [repo.model_dump() for repo in request.repos]
+        )
+        return {"deleted": _serialize_github_repo_rows(deleted)}
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except Exception as e:
+        if os.getenv("DEBUG", "false").lower() == "true":
+            logger.exception('Delete GitHub repos failed: %s', e)
+        else:
+            logger.error('Delete GitHub repos failed: %s', e)
+        raise HTTPException(status_code=500, detail=str(e))
 
 
 @app.get(
@@ -1147,7 +1386,7 @@ async def get_knowledge_cutoff():
 
 @app.get(
     "/api/markdown/plain/{identifier:path}",
-    tags=["get", "markdown", "arxiv", "pubmed", "policy", "plain-text"],
+    tags=["get", "markdown", "arxiv", "pubmed", "policy", "github", "plain-text"],
     operation_id="get_markdown_plain",
     response_class=PlainTextResponse,
 )
@@ -1156,7 +1395,8 @@ async def get_md_plain(identifier: str):
     Get an article's markdown as plain text by its unified identifier.
     Format examples: 'DOI:10.xxxx/yyyy', 'arXiv:2501.01234',
     'PMCID:PMC10554290', 'PMID:12345678',
-    'Policy:US-CA:<document_id>', 'Policy:US-TX:<document_id>', or
+    'Policy:US-CA:<document_id>', 'Policy:US-TX:<document_id>',
+    'GitHub:<owner>/<repo>@<branch>:<path>', or
     'Policy:US-WA:<document_id>'.
     Returns the markdown content, a redirect, or an error.
     """
@@ -1190,7 +1430,7 @@ async def get_md_plain(identifier: str):
 
 @app.get(
     "/api/markdown/json/{identifier:path}",
-    tags=["get", "markdown", "arxiv", "pubmed", "policy", "json"],
+    tags=["get", "markdown", "arxiv", "pubmed", "policy", "github", "json"],
     operation_id="get_markdown_json",
     response_model=GetMarkdown,
 )
@@ -1199,7 +1439,8 @@ async def get_md_json(identifier: str):
     Get an article's markdown as JSON by its unified identifier.
     Format examples: 'DOI:10.xxxx/yyyy', 'arXiv:2501.01234',
     'PMCID:PMC10554290', 'PMID:12345678',
-    'Policy:US-CA:<document_id>', 'Policy:US-TX:<document_id>', or
+    'Policy:US-CA:<document_id>', 'Policy:US-TX:<document_id>',
+    'GitHub:<owner>/<repo>@<branch>:<path>', or
     'Policy:US-WA:<document_id>'.
     Returns a JSON object with the markdown content.
     """
@@ -1273,6 +1514,14 @@ mcp_app.add_api_route(
     name="query_policy_documents",
 )
 mcp_app.add_api_route(
+    "/query/github",
+    query_github,
+    methods=["POST"],
+    response_model=SearchDocumentsResp,
+    tags=["query", "github", "repo", "search", "topic"],
+    name="query_github_documents",
+)
+mcp_app.add_api_route(
     "/knowledge/cutoff",
     get_knowledge_cutoff,
     methods=["GET"],
@@ -1285,7 +1534,7 @@ mcp_app.add_api_route(
     get_md_json,
     methods=["GET"],
     response_model=GetMarkdown,
-    tags=["get", "arxiv", "pubmed", "policy", "markdown", "json"],
+    tags=["get", "arxiv", "pubmed", "policy", "github", "markdown", "json"],
     name="get_document_markdown",
 )
 # Generate an MCP server from the separate mcp_app (markdown endpoints hidden from MCP)
@@ -1310,13 +1559,14 @@ def build_iic_a2a_app(a2a_base_url: str):
     _configure_warning_filters()
     document_query_skill = AgentSkill(
         id="document_query_skill",
-        name="arXiv / PubMed / policy query skill",
+        name="arXiv / PubMed / policy / GitHub query skill",
         description=(
-            "Query arXiv papers, PubMed articles, and policy documents; "
+            "Query arXiv papers, PubMed articles, policy documents, and "
+            "GitHub markdown repositories; "
             "get document metadata and markdown content."
         ),
         tags=["arxiv", "paper", "scientific",
-              "pubmed", "article", "biomedical", "policy", "legal"],
+              "pubmed", "article", "biomedical", "policy", "legal", "github", "repo"],
         examples=["What is the latest paper on CUDA?"],
         input_modes=["text/plain"],
     )

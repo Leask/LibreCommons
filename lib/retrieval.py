@@ -102,13 +102,14 @@ def print(*parts, sep=' ', end='', flush=False):  # type: ignore[override]
         message = f'{message}{end}'
     logger.info(message)
 
-IdentifierSource = Literal['arxiv', 'pubmed', 'policy', 'doi']
+IdentifierSource = Literal['arxiv', 'pubmed', 'policy', 'doi', 'github']
 IdentifierType = Literal[
     'id',
     'pmid',
     'pmcid',
     'doi',
     'doc_id',
+    'repo_path',
 ]
 DOI_PATTERN = re.compile(r'10\.\d{4,9}/[^\s,]+', re.IGNORECASE)
 TopicInput = Union[str, Sequence[str]]
@@ -345,6 +346,35 @@ def _normalize_pubmed_pmid(id_value: str) -> str:
     return pmid
 
 
+def _normalize_github_repo_path(id_value: str) -> str:
+    value = str(id_value or '').strip()
+    if not value:
+        raise ValueError('Invalid GitHub identifier: empty repo/path value')
+    repo_ref, separator, path = value.partition(':')
+    if not separator:
+        raise ValueError(
+            'GitHub identifiers must be github:<owner>/<repo>@<branch>:<path>'
+        )
+    repo_spec, ref_separator, branch = repo_ref.partition('@')
+    owner, slash, repo = repo_spec.strip().strip('/').partition('/')
+    normalized_path = path.strip().lstrip('/')
+    if (
+        not ref_separator
+        or not slash
+        or not owner.strip()
+        or not repo.strip()
+        or not branch.strip()
+        or not normalized_path
+    ):
+        raise ValueError(
+            'GitHub identifiers must be github:<owner>/<repo>@<branch>:<path>'
+        )
+    return (
+        f'{owner.strip().lower()}/{repo.strip().lower()}'
+        f'@{branch.strip()}:{normalized_path}'
+    )
+
+
 def normalize_identifier(
         source: IdentifierSource,
         id_type: IdentifierType,
@@ -367,6 +397,8 @@ def normalize_identifier(
         return doi
     if source == 'policy' and id_type == 'doc_id':
         return str(UUID(str(id_value)))
+    if source == 'github' and id_type == 'repo_path':
+        return _normalize_github_repo_path(id_value)
     raise ValueError(f"Unsupported id_type: {id_type}")
 
 
@@ -415,6 +447,14 @@ def parse_identifier(identifier: str) -> tuple[IdentifierSource, IdentifierType,
         source = 'policy'
         id_type = 'doc_id'
         value = parts[2].strip()
+    elif source == 'github':
+        if len(parts) != 3:
+            raise ValueError(
+                'GitHub identifiers must be '
+                'github:<owner>/<repo>@<branch>:<path>'
+            )
+        id_type = 'repo_path'
+        value = f'{parts[1].strip()}:{parts[2].strip()}'
     else:
         raise ValueError(f'Unsupported identifier source: {source}')
     if not value:

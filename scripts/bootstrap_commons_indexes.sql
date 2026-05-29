@@ -473,6 +473,13 @@ CREATE INDEX data_github_repo__enabled_updated_at__idx ON commons.data_github_re
 
 
 --
+-- Name: data_github_doc__search__gin_idx; Type: INDEX; Schema: commons; Owner: -
+--
+
+CREATE INDEX data_github_doc__search__gin_idx ON commons.data_github_doc USING gin (to_tsvector('english'::regconfig, ((COALESCE(title, ''::text) || ' '::text) || COALESCE(content, ''::text)))) WHERE (active = true);
+
+
+--
 -- Name: data_policy_ca__cutoff_desc__idx; Type: INDEX; Schema: commons; Owner: -
 --
 

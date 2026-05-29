@@ -999,6 +999,17 @@ def build_github_repo_storage_statements(
         ON {document_table_name} (active, updated_at)
         """.strip(),
         f"""
+        CREATE INDEX IF NOT EXISTS data_github_doc__search__gin_idx
+        ON {document_table_name}
+        USING GIN (
+            to_tsvector(
+                'english',
+                COALESCE(title, '') || ' ' || COALESCE(content, '')
+            )
+        )
+        WHERE (active = TRUE)
+        """.strip(),
+        f"""
         CREATE INDEX IF NOT EXISTS data_github_doc__vector__vchord_idx
         ON {document_table_name}
         USING vchordrq (vector public.rabitq8_l2_ops)

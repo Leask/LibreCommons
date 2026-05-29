@@ -200,7 +200,7 @@ def get_document_cache_bucket() -> str:
 def normalize_standard_document_id(source: str, article_id: str) -> str:
     normalized_source = source.strip().lower()
     normalized_article_id = str(article_id).strip()
-    if normalized_source not in {'arxiv', 'pubmed', 'policy'}:
+    if normalized_source not in {'arxiv', 'pubmed', 'policy', 'github'}:
         raise ValueError(f'Unsupported document cache source: {source}')
     if not normalized_article_id:
         raise ValueError('Document cache article id must be non-empty.')
