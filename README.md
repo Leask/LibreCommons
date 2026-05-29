@@ -12,6 +12,7 @@ The current production surfaces are:
 The current corpora are:
 
 - arXiv
+- GitHub repository markdown sources
 - PubMed / PMC
 - US state policy documents for California, Texas, and Washington
 
@@ -30,7 +31,7 @@ The current runtime is intentionally simplified:
   - A2A is text/task oriented; deterministic query and document operations
     live on REST/MCP
 - `hamster/`
-  - long-running ingestion scheduler for arXiv and PubMed
+  - long-running ingestion scheduler for arXiv, PubMed, and GitHub repos
 - `lib/`
   - shared retrieval, AI, DB, document, and source modules
 - `tests/api`
@@ -132,7 +133,14 @@ Run hamster for one dataset only:
 
 ```bash
 python3 -m hamster arxiv
+python3 -m hamster github
 python3 -m hamster pubmed
+```
+
+Register a tracked GitHub repo source:
+
+```bash
+.venv/bin/python scripts/register_github_repo.py owner/repo --branch main
 ```
 
 Reset OAI cursor progress before a full re-harvest:
@@ -162,6 +170,8 @@ Runtime-managed operational tables:
   - `commons.sys_cache`
 - hamster / source workers
   - `commons.sys_oai`
+  - `commons.data_github_repo`
+  - `commons.data_github_doc`
 - lazy shared infrastructure
   - `commons.sys_chunks`
   - `commons.sys_locks`

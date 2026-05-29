@@ -13,6 +13,8 @@ There are three kinds of tables:
 
 - corpus tables
   - preloaded dataset state required by the API
+- runtime ingestion tables
+  - source-of-truth rows maintained by hamster-managed sync workers
 - runtime operational tables
   - created automatically by the API or hamster
 - lazy shared tables
@@ -73,6 +75,19 @@ There are three kinds of tables:
   - currently present in the database but not part of the supported runtime
     contract
   - includes `vector rabitq8(256) NOT NULL`
+
+## Runtime ingestion tables
+
+### GitHub repo sources
+
+- `commons.data_github_repo`
+  - tracked GitHub repo configuration and sync state
+  - one row per configured `owner/repo + branch`
+  - stores include/exclude globs and last seen/synced HEAD SHA values
+- `commons.data_github_doc`
+  - synced Markdown documents for tracked GitHub repos
+  - unique per `(repo_id, path)`
+  - stores source URLs, blob SHA, content SHA-256, active state, and vector
 
 ## Runtime operational tables
 
@@ -138,6 +153,7 @@ Current Commons VectorChord `probes` policy, applied on AWS and elm as of
 | Index | Lists | Probes |
 | --- | ---: | ---: |
 | `commons.data_arxiv__vector__vchord_idx` | 8000 | 256 |
+| `commons.data_github_doc__vector__vchord_idx` | 512 | 128 |
 | `commons.data_pubmed__vector__vchord_idx` | 15000 | 128 |
 | `commons.data_policy_ca_chunks__vector__vchord_idx` | 9000 | 128 |
 | `commons.data_policy_wa_chunks__vector__vchord_idx` | 6000 | 128 |
@@ -181,6 +197,8 @@ Runtime initialization remains narrow:
 - `python3 -m hamster`
   - connects to PostgreSQL
   - ensures `commons.sys_oai` through the active OAI worker path
+  - ensures `commons.data_github_repo` and `commons.data_github_doc`
+    through the active GitHub sync worker path
 - runtime fetch/chunk paths
   - ensure `commons.sys_chunks` and `commons.sys_locks` lazily
 

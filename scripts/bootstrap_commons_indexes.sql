@@ -151,6 +151,38 @@ ALTER TABLE ONLY commons.data_policy_source
 
 
 --
+-- Name: data_github_doc data_github_doc_pkey; Type: CONSTRAINT; Schema: commons; Owner: -
+--
+
+ALTER TABLE ONLY commons.data_github_doc
+    ADD CONSTRAINT data_github_doc_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: data_github_doc data_github_doc_repo_id_path_key; Type: CONSTRAINT; Schema: commons; Owner: -
+--
+
+ALTER TABLE ONLY commons.data_github_doc
+    ADD CONSTRAINT data_github_doc_repo_id_path_key UNIQUE (repo_id, path);
+
+
+--
+-- Name: data_github_repo data_github_repo_owner_repo_branch_key; Type: CONSTRAINT; Schema: commons; Owner: -
+--
+
+ALTER TABLE ONLY commons.data_github_repo
+    ADD CONSTRAINT data_github_repo_owner_repo_branch_key UNIQUE (owner, repo, branch);
+
+
+--
+-- Name: data_github_repo data_github_repo_pkey; Type: CONSTRAINT; Schema: commons; Owner: -
+--
+
+ALTER TABLE ONLY commons.data_github_repo
+    ADD CONSTRAINT data_github_repo_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: data_pubmed data_pubmed_checksum_sha256_key; Type: CONSTRAINT; Schema: commons; Owner: -
 --
 
@@ -405,6 +437,39 @@ CREATE UNIQUE INDEX data_arxiv_organizations__nk_id__uidx ON commons.data_arxiv_
 --
 
 CREATE UNIQUE INDEX data_arxiv_organizations__ror_id__uidx ON commons.data_arxiv_organizations USING btree (ror_id) WHERE (ror_id IS NOT NULL);
+
+
+--
+-- Name: data_github_doc__active_updated_at__idx; Type: INDEX; Schema: commons; Owner: -
+--
+
+CREATE INDEX data_github_doc__active_updated_at__idx ON commons.data_github_doc USING btree (active, updated_at);
+
+
+--
+-- Name: data_github_doc__repo_id_active_path__idx; Type: INDEX; Schema: commons; Owner: -
+--
+
+CREATE INDEX data_github_doc__repo_id_active_path__idx ON commons.data_github_doc USING btree (repo_id, active, path);
+
+
+--
+-- Name: data_github_doc__vector__vchord_idx; Type: INDEX; Schema: commons; Owner: -
+--
+
+CREATE INDEX data_github_doc__vector__vchord_idx ON commons.data_github_doc USING vchordrq (vector public.rabitq8_l2_ops) WITH (options='
+    [build.internal]
+    lists = [512]
+    build_threads = 4
+    spherical_centroids = false
+', probes='128') WHERE (vector IS NOT NULL);
+
+
+--
+-- Name: data_github_repo__enabled_updated_at__idx; Type: INDEX; Schema: commons; Owner: -
+--
+
+CREATE INDEX data_github_repo__enabled_updated_at__idx ON commons.data_github_repo USING btree (enabled, updated_at);
 
 
 --
@@ -859,6 +924,14 @@ CREATE TRIGGER trig_touch_user_usage_limits BEFORE UPDATE ON commons.user_usage_
 
 ALTER TABLE ONLY commons.agent_history
     ADD CONSTRAINT agent_history_session_id_fkey FOREIGN KEY (session_id) REFERENCES commons.agent_sessions(session_id) ON DELETE CASCADE;
+
+
+--
+-- Name: data_github_doc data_github_doc_repo_id_fkey; Type: FK CONSTRAINT; Schema: commons; Owner: -
+--
+
+ALTER TABLE ONLY commons.data_github_doc
+    ADD CONSTRAINT data_github_doc_repo_id_fkey FOREIGN KEY (repo_id) REFERENCES commons.data_github_repo(id) ON DELETE CASCADE;
 
 
 --

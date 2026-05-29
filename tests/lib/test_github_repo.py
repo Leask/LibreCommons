@@ -1,0 +1,301 @@
+import asyncio
+
+from lib import github_repo
+
+
+def test_should_track_github_path_respects_include_and_exclude():
+    assert github_repo.should_track_github_path('README.md') is True
+    assert github_repo.should_track_github_path('docs/guide.markdown') is True
+    assert github_repo.should_track_github_path('docs/page.mdx') is True
+    assert github_repo.should_track_github_path('docs/image.png') is False
+    assert github_repo.should_track_github_path(
+        'docs/draft.md',
+        include_globs=['*.md'],
+        exclude_globs=['docs/*'],
+    ) is False
+
+
+def test_register_github_repo_source_normalizes_inputs(monkeypatch):
+    ensure_calls = []
+    query_calls = []
+
+    async def fake_ensure():
+        ensure_calls.append(True)
+
+    async def fake_query(sql, params=None, **kwargs):
+        query_calls.append((sql, params, kwargs))
+        return [{
+            'id': 'repo-1',
+            'owner': 'intelligent-internet',
+            'repo': 'ii-commons-dev',
+            'branch': 'main',
+            'enabled': True,
+            'include_globs': ['*.md'],
+            'exclude_globs': ['drafts/*'],
+        }]
+
+    monkeypatch.setattr(
+        github_repo,
+        'ensure_github_repo_storage',
+        fake_ensure,
+    )
+
+    row = asyncio.run(
+        github_repo.register_github_repo_source(
+            'Intelligent-Internet/II-Commons-dev',
+            include_globs=['*.md'],
+            exclude_globs=['drafts/*'],
+            query_fn=fake_query,
+        )
+    )
+
+    assert row['id'] == 'repo-1'
+    assert ensure_calls == [True]
+    sql, params, kwargs = query_calls[0]
+    assert 'INSERT INTO commons.data_github_repo' in sql
+    assert 'ON CONFLICT (owner, repo, branch) DO UPDATE' in sql
+    assert params == (
+        'intelligent-internet',
+        'ii-commons-dev',
+        'main',
+        True,
+        ['*.md'],
+        ['drafts/*'],
+    )
+    assert kwargs == {'access_mode': 'primary'}
+
+
+def test_github_sync_worker_noops_when_head_unchanged(monkeypatch):
+    query_calls = []
+    execute_calls = []
+    claim_calls = []
+    release_calls = []
+
+    class FakeClient:
+        async def fetch_branch_head(self, owner, repo, branch):
+            assert (owner, repo, branch) == (
+                'ii',
+                'docs',
+                'main',
+            )
+            return 'head-1'
+
+    async def fake_query(sql, params=None, **kwargs):
+        query_calls.append((sql, params, kwargs))
+        if f'FROM {github_repo.GITHUB_REPO_TABLE}' in sql:
+            return [{
+                'id': 'repo-1',
+                'owner': 'ii',
+                'repo': 'docs',
+                'branch': 'main',
+                'enabled': True,
+                'include_globs': ['*.md'],
+                'exclude_globs': [],
+                'last_seen_head_sha': 'head-1',
+                'last_synced_head_sha': 'head-1',
+            }]
+        raise AssertionError(sql)
+
+    async def fake_execute(sql, params=None, **kwargs):
+        execute_calls.append((sql, params, kwargs))
+        return []
+
+    async def fake_claim(**kwargs):
+        claim_calls.append(kwargs)
+        return True
+
+    async def fake_release(**kwargs):
+        release_calls.append(kwargs)
+
+    monkeypatch.setattr('lib.github_repo.GlobalConfig.DRYRUN', False)
+
+    worker = github_repo.GitHubRepoSyncWorker(
+        interval_seconds=300,
+        query_fn=fake_query,
+        execute_fn=fake_execute,
+        client=FakeClient(),
+        ensure_storage_fn=lambda: asyncio.sleep(0),
+        claim_fn=fake_claim,
+        release_claim_fn=fake_release,
+        worker_id='00000000-0000-0000-0000-000000000010',
+    )
+
+    result = asyncio.run(worker.run_cycle())
+
+    assert result == {
+        'dataset': 'github',
+        'stats': {
+            'sources_checked': 1,
+            'sources_synced': 0,
+            'sources_noop': 1,
+            'docs_seen': 0,
+            'docs_inserted': 0,
+            'docs_updated': 0,
+            'docs_unchanged': 0,
+            'docs_removed': 0,
+            'deferred': 0,
+            'errors': 0,
+        },
+        'operations': [{
+            'action': 'sync_github_repo',
+            'repo': 'ii/docs',
+            'branch': 'main',
+            'stats': {
+                'sources_checked': 1,
+                'sources_synced': 0,
+                'sources_noop': 1,
+                'docs_seen': 0,
+                'docs_inserted': 0,
+                'docs_updated': 0,
+                'docs_unchanged': 0,
+                'docs_removed': 0,
+            },
+        }],
+        'active': True,
+    }
+    assert len(execute_calls) == 1
+    sql, params, kwargs = execute_calls[0]
+    assert f'UPDATE {github_repo.GITHUB_REPO_TABLE}' in sql
+    assert 'SET last_seen_head_sha = %s' in sql
+    assert params == ('head-1', 'repo-1')
+    assert kwargs == {'access_mode': 'primary'}
+    assert claim_calls == [{
+        'task_key': 'github_repo:repo-1',
+        'task_type': 'github_repo',
+        'worker_id': '00000000-0000-0000-0000-000000000010',
+        'lease_seconds': worker.lease_seconds,
+    }]
+    assert release_calls == [{
+        'task_key': 'github_repo:repo-1',
+        'worker_id': '00000000-0000-0000-0000-000000000010',
+    }]
+
+
+def test_github_sync_worker_skips_unchanged_fetch_and_deactivates_removed(
+    monkeypatch,
+):
+    query_calls = []
+    execute_calls = []
+    blob_fetches = []
+
+    class FakeClient:
+        async def fetch_branch_head(self, owner, repo, branch):
+            assert (owner, repo, branch) == ('ii', 'docs', 'main')
+            return 'head-2'
+
+        async def fetch_repo_tree(self, owner, repo, head_sha):
+            assert (owner, repo, head_sha) == ('ii', 'docs', 'head-2')
+            return [
+                github_repo.GitHubTreeBlob('same.md', 'blob-same'),
+                github_repo.GitHubTreeBlob('changed.md', 'blob-changed-new'),
+                github_repo.GitHubTreeBlob('new.md', 'blob-new'),
+                github_repo.GitHubTreeBlob('notes.txt', 'blob-ignore'),
+            ]
+
+        async def fetch_blob_text(self, owner, repo, blob_sha):
+            blob_fetches.append((owner, repo, blob_sha))
+            return {
+                'blob-changed-new': '# Changed\nnew content',
+                'blob-new': '# New\nnew doc',
+            }[blob_sha]
+
+    async def fake_query(sql, params=None, **kwargs):
+        query_calls.append((sql, params, kwargs))
+        if f'FROM {github_repo.GITHUB_REPO_TABLE}' in sql:
+            return [{
+                'id': 'repo-1',
+                'owner': 'ii',
+                'repo': 'docs',
+                'branch': 'main',
+                'enabled': True,
+                'include_globs': ['*.md'],
+                'exclude_globs': [],
+                'last_seen_head_sha': 'head-1',
+                'last_synced_head_sha': 'head-1',
+            }]
+        if f'FROM {github_repo.GITHUB_DOCUMENT_TABLE}' in sql:
+            return [
+                {
+                    'id': 'doc-1',
+                    'path': 'same.md',
+                    'blob_sha': 'blob-same',
+                    'active': True,
+                },
+                {
+                    'id': 'doc-2',
+                    'path': 'changed.md',
+                    'blob_sha': 'blob-changed-old',
+                    'active': True,
+                },
+                {
+                    'id': 'doc-3',
+                    'path': 'removed.md',
+                    'blob_sha': 'blob-removed',
+                    'active': True,
+                },
+            ]
+        if sql.startswith(f'UPDATE {github_repo.GITHUB_DOCUMENT_TABLE}') and 'RETURNING path' in sql:
+            assert params == ('repo-1', ['same.md', 'changed.md', 'new.md'])
+            return [{'path': 'removed.md'}]
+        raise AssertionError(sql)
+
+    async def fake_execute(sql, params=None, **kwargs):
+        execute_calls.append((sql, params, kwargs))
+        return []
+
+    async def fake_claim(**kwargs):
+        return True
+
+    async def fake_release(**kwargs):
+        return None
+
+    monkeypatch.setattr('lib.github_repo.GlobalConfig.DRYRUN', False)
+
+    worker = github_repo.GitHubRepoSyncWorker(
+        query_fn=fake_query,
+        execute_fn=fake_execute,
+        client=FakeClient(),
+        ensure_storage_fn=lambda: asyncio.sleep(0),
+        claim_fn=fake_claim,
+        release_claim_fn=fake_release,
+    )
+
+    result = asyncio.run(worker.run_cycle())
+
+    assert result['dataset'] == 'github'
+    assert result['stats'] == {
+        'sources_checked': 1,
+        'sources_synced': 1,
+        'sources_noop': 0,
+        'docs_seen': 3,
+        'docs_inserted': 1,
+        'docs_updated': 1,
+        'docs_unchanged': 1,
+        'docs_removed': 1,
+        'deferred': 0,
+        'errors': 0,
+    }
+    assert blob_fetches == [
+        ('ii', 'docs', 'blob-changed-new'),
+        ('ii', 'docs', 'blob-new'),
+    ]
+    assert any(
+        sql.startswith(f'UPDATE {github_repo.GITHUB_DOCUMENT_TABLE}')
+        and 'SET active = TRUE' in sql
+        for sql, _, _ in execute_calls
+    )
+    upserts = [
+        (sql, params, kwargs)
+        for sql, params, kwargs in execute_calls
+        if sql.startswith(f'INSERT INTO {github_repo.GITHUB_DOCUMENT_TABLE}')
+    ]
+    assert len(upserts) == 2
+    changed_params = upserts[0][1]
+    new_params = upserts[1][1]
+    assert changed_params[1] == 'changed.md'
+    assert new_params[1] == 'new.md'
+    assert any(
+        sql.startswith(f'UPDATE {github_repo.GITHUB_REPO_TABLE}')
+        and 'last_synced_head_sha = %s' in sql
+        for sql, _, _ in execute_calls
+    )

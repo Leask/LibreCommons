@@ -925,6 +925,94 @@ def build_markdown_priority_queue_storage_statements(
     ]
 
 
+def build_github_repo_storage_statements(
+    *,
+    repo_table_name: str,
+    document_table_name: str,
+) -> list[str]:
+    return [
+        'CREATE EXTENSION IF NOT EXISTS pgcrypto',
+        'CREATE EXTENSION IF NOT EXISTS vchord CASCADE',
+        f"""
+        CREATE TABLE IF NOT EXISTS {repo_table_name} (
+            id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+            owner TEXT NOT NULL,
+            repo TEXT NOT NULL,
+            branch TEXT NOT NULL DEFAULT 'main',
+            enabled BOOLEAN NOT NULL DEFAULT TRUE,
+            include_globs TEXT[] NOT NULL DEFAULT ARRAY[
+                '*.md',
+                '*.markdown',
+                '*.mdx'
+            ]::TEXT[],
+            exclude_globs TEXT[] NOT NULL DEFAULT ARRAY[]::TEXT[],
+            last_seen_head_sha TEXT NULL,
+            last_synced_head_sha TEXT NULL,
+            last_checked_at TIMESTAMPTZ NULL,
+            last_synced_at TIMESTAMPTZ NULL,
+            last_error_at TIMESTAMPTZ NULL,
+            last_error_message TEXT NULL,
+            created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE (owner, repo, branch),
+            CHECK (btrim(owner) <> ''),
+            CHECK (btrim(repo) <> ''),
+            CHECK (btrim(branch) <> '')
+        )
+        """.strip(),
+        f"""
+        CREATE TABLE IF NOT EXISTS {document_table_name} (
+            id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+            repo_id UUID NOT NULL REFERENCES {repo_table_name}(id)
+                ON DELETE CASCADE,
+            path TEXT NOT NULL,
+            title TEXT NOT NULL DEFAULT '',
+            content TEXT NOT NULL,
+            content_hash TEXT NOT NULL,
+            blob_sha TEXT NOT NULL,
+            source_url TEXT NOT NULL,
+            raw_url TEXT NOT NULL,
+            commit_sha TEXT NOT NULL,
+            active BOOLEAN NOT NULL DEFAULT TRUE,
+            synced_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            vector rabitq8(256) NULL,
+            UNIQUE (repo_id, path),
+            CHECK (btrim(path) <> ''),
+            CHECK (btrim(content_hash) <> ''),
+            CHECK (btrim(blob_sha) <> ''),
+            CHECK (btrim(source_url) <> ''),
+            CHECK (btrim(raw_url) <> ''),
+            CHECK (btrim(commit_sha) <> '')
+        )
+        """.strip(),
+        f"""
+        CREATE INDEX IF NOT EXISTS data_github_repo__enabled_updated_at__idx
+        ON {repo_table_name} (enabled, updated_at)
+        """.strip(),
+        f"""
+        CREATE INDEX IF NOT EXISTS data_github_doc__repo_id_active_path__idx
+        ON {document_table_name} (repo_id, active, path)
+        """.strip(),
+        f"""
+        CREATE INDEX IF NOT EXISTS data_github_doc__active_updated_at__idx
+        ON {document_table_name} (active, updated_at)
+        """.strip(),
+        f"""
+        CREATE INDEX IF NOT EXISTS data_github_doc__vector__vchord_idx
+        ON {document_table_name}
+        USING vchordrq (vector public.rabitq8_l2_ops)
+        WITH (options='
+            [build.internal]
+            lists = [512]
+            build_threads = 4
+            spherical_centroids = false
+        ', probes='128')
+        WHERE (vector IS NOT NULL)
+        """.strip(),
+    ]
+
+
 def build_worker_claim_storage_statements(
     *,
     table_name: str,
@@ -1045,6 +1133,65 @@ def build_claim_preprocess_item_sql(
             candidate.title,
             candidate.abstract,
             candidate.introduction,
+            candidate.claim_key
+        FROM candidate
+        JOIN claimed ON claimed.task_key = candidate.claim_key
+    """.strip()
+
+
+def build_claim_github_document_preprocess_sql(
+    *,
+    item_table_name: str,
+    claim_table_name: str,
+) -> str:
+    task_key_expr = "(%s || ':' || item.id::text)"
+    return f"""
+        WITH candidate AS MATERIALIZED (
+            SELECT
+                item.id::text AS id,
+                item.path,
+                item.title,
+                item.content,
+                {task_key_expr} AS claim_key
+            FROM {item_table_name} AS item
+            WHERE item.active = TRUE
+              AND item.vector IS NULL
+              AND NOT EXISTS (
+                  SELECT 1
+                  FROM {claim_table_name} AS active_claim
+                  WHERE active_claim.task_key = {task_key_expr}
+                    AND active_claim.claimed_until > CURRENT_TIMESTAMP
+              )
+            ORDER BY item.updated_at ASC, item.path ASC, item.id ASC
+            LIMIT 1
+        ),
+        claimed AS (
+            INSERT INTO {claim_table_name} AS claims (
+                task_key,
+                task_type,
+                worker_id,
+                claimed_until
+            )
+            SELECT
+                candidate.claim_key,
+                %s,
+                %s::uuid,
+                CURRENT_TIMESTAMP + (%s * interval '1 second')
+            FROM candidate
+            ON CONFLICT (task_key) DO UPDATE
+            SET task_type = EXCLUDED.task_type,
+                worker_id = EXCLUDED.worker_id,
+                claimed_until = EXCLUDED.claimed_until,
+                updated_at = CURRENT_TIMESTAMP
+            WHERE claims.claimed_until <= CURRENT_TIMESTAMP
+               OR claims.worker_id = EXCLUDED.worker_id
+            RETURNING task_key
+        )
+        SELECT
+            candidate.id,
+            candidate.path,
+            candidate.title,
+            candidate.content,
             candidate.claim_key
         FROM candidate
         JOIN claimed ON claimed.task_key = candidate.claim_key
@@ -4188,12 +4335,14 @@ __all__ = [
     'build_hybrid_search_policy_sql',
     'build_hybrid_search_pubmed_sql',
     'build_increment_usage_sql',
+    'build_github_repo_storage_statements',
     'build_insert_api_key_sql',
     'build_insert_arxiv_metadata_sql',
     'build_list_api_keys_sql',
     'build_load_oai_task_sql',
     'build_mark_oai_completed_sql',
     'build_markdown_priority_queue_storage_statements',
+    'build_claim_github_document_preprocess_sql',
     'build_claim_markdown_backfill_item_sql',
     'build_claim_markdown_priority_queue_item_sql',
     'build_claim_preprocess_item_sql',

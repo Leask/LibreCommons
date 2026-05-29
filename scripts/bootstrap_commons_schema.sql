@@ -785,6 +785,60 @@ CREATE TABLE commons.data_policy_source (
 
 
 --
+-- Name: data_github_repo; Type: TABLE; Schema: commons; Owner: -
+--
+
+CREATE TABLE commons.data_github_repo (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    owner text NOT NULL,
+    repo text NOT NULL,
+    branch text DEFAULT 'main'::text NOT NULL,
+    enabled boolean DEFAULT true NOT NULL,
+    include_globs text[] DEFAULT ARRAY['*.md'::text, '*.markdown'::text, '*.mdx'::text] NOT NULL,
+    exclude_globs text[] DEFAULT ARRAY[]::text[] NOT NULL,
+    last_seen_head_sha text,
+    last_synced_head_sha text,
+    last_checked_at timestamp with time zone,
+    last_synced_at timestamp with time zone,
+    last_error_at timestamp with time zone,
+    last_error_message text,
+    created_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    updated_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    CONSTRAINT data_github_repo_branch_nonempty CHECK ((btrim(branch) <> ''::text)),
+    CONSTRAINT data_github_repo_owner_nonempty CHECK ((btrim(owner) <> ''::text)),
+    CONSTRAINT data_github_repo_repo_nonempty CHECK ((btrim(repo) <> ''::text))
+);
+
+
+--
+-- Name: data_github_doc; Type: TABLE; Schema: commons; Owner: -
+--
+
+CREATE TABLE commons.data_github_doc (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    repo_id uuid NOT NULL,
+    path text NOT NULL,
+    title text DEFAULT ''::text NOT NULL,
+    content text NOT NULL,
+    content_hash text NOT NULL,
+    blob_sha text NOT NULL,
+    source_url text NOT NULL,
+    raw_url text NOT NULL,
+    commit_sha text NOT NULL,
+    active boolean DEFAULT true NOT NULL,
+    synced_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    updated_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    vector public.rabitq8(256),
+    CONSTRAINT data_github_doc_blob_sha_nonempty CHECK ((btrim(blob_sha) <> ''::text)),
+    CONSTRAINT data_github_doc_commit_sha_nonempty CHECK ((btrim(commit_sha) <> ''::text)),
+    CONSTRAINT data_github_doc_content_hash_nonempty CHECK ((btrim(content_hash) <> ''::text)),
+    CONSTRAINT data_github_doc_path_nonempty CHECK ((btrim(path) <> ''::text)),
+    CONSTRAINT data_github_doc_raw_url_nonempty CHECK ((btrim(raw_url) <> ''::text)),
+    CONSTRAINT data_github_doc_source_url_nonempty CHECK ((btrim(source_url) <> ''::text))
+);
+
+
+--
 -- Name: data_pubmed; Type: TABLE; Schema: commons; Owner: -
 --
 

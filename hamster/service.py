@@ -15,6 +15,7 @@ from lib.worker_claims import ensure_worker_claim_storage
 
 from .cache import MarkdownCacheWorker, build_default_markdown_cache_workers
 from .cleanup import CleanupWorker
+from .github_preprocess import GitHubDocumentPreprocessWorker
 from .preprocess import DATASETS, PreprocessWorker, build_default_preprocessors
 from .pubmed_citations import PubMedImpactMaintenanceWorker
 from .reporting import select_datasets
@@ -27,6 +28,7 @@ load_root_env()
 logger = logging.getLogger(__name__)
 ArxivOAIHarvester = None
 ArxivRSSWorker = None
+GitHubRepoSyncWorker = None
 build_pubmed_oai_harvesters = None
 OAI_TABLE = table_name('sys_oai')
 RESET_WORKERS = (
@@ -56,7 +58,10 @@ def _hamster_db_pool_max_size(task_count: int) -> int:
 
 
 def build_pipeline(name: Optional[str]) -> List[object]:
-    global ArxivOAIHarvester, ArxivRSSWorker, build_pubmed_oai_harvesters
+    global ArxivOAIHarvester
+    global ArxivRSSWorker
+    global GitHubRepoSyncWorker
+    global build_pubmed_oai_harvesters
     dataset_names = select_datasets(name)
 
     if (
@@ -72,6 +77,12 @@ def build_pipeline(name: Optional[str]) -> List[object]:
             ArxivOAIHarvester = _ArxivOAIHarvester
         if ArxivRSSWorker is None:
             ArxivRSSWorker = _ArxivRSSWorker
+    if 'github' in dataset_names and GitHubRepoSyncWorker is None:
+        from lib.github_repo import (
+            GitHubRepoSyncWorker as _GitHubRepoSyncWorker,
+        )
+
+        GitHubRepoSyncWorker = _GitHubRepoSyncWorker
     if 'pubmed' in dataset_names and build_pubmed_oai_harvesters is None:
         from lib.pubmed import (
             build_pubmed_oai_harvesters as _build_pubmed_oai_harvesters,
@@ -88,6 +99,9 @@ def build_pipeline(name: Optional[str]) -> List[object]:
             tasks.append(ArxivOAIHarvester())
             tasks.extend(build_default_preprocessors([dataset]))
             tasks.extend(build_default_markdown_cache_workers([dataset]))
+        elif dataset == 'github':
+            tasks.append(GitHubRepoSyncWorker())
+            tasks.append(GitHubDocumentPreprocessWorker())
         elif dataset == 'pubmed':
             # PubMed metadata comes from two independent PMC OAI routes.
             # Downstream parsing/indexing is intentionally not part of this
@@ -216,6 +230,8 @@ __all__ = [
     'CleanupWorker',
     'DATASETS',
     'ArxivRSSWorker',
+    'GitHubDocumentPreprocessWorker',
+    'GitHubRepoSyncWorker',
     'MarkdownCacheWorker',
     'PreprocessWorker',
     'PubMedImpactMaintenanceWorker',

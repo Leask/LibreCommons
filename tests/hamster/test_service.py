@@ -22,10 +22,11 @@ class _FailingCycleWorker:
 
 
 def test_select_datasets_matches_supported_runtime_datasets():
-    assert select_datasets(None) == ['arxiv', 'pubmed']
-    assert select_datasets('feed') == ['arxiv', 'pubmed']
-    assert select_datasets('hamster') == ['arxiv', 'pubmed']
+    assert select_datasets(None) == ['arxiv', 'github', 'pubmed']
+    assert select_datasets('feed') == ['arxiv', 'github', 'pubmed']
+    assert select_datasets('hamster') == ['arxiv', 'github', 'pubmed']
     assert select_datasets('arxiv') == ['arxiv']
+    assert select_datasets('github') == ['github']
 
 
 def test_service_collects_non_empty_cycle_results(monkeypatch):
@@ -120,6 +121,12 @@ def test_build_pipeline_adds_arxiv_vector_worker(monkeypatch):
     class FakePubMedPMCFMHarvester:
         pass
 
+    class FakeGitHubRepoSyncWorker:
+        pass
+
+    class FakeGitHubDocumentPreprocessWorker:
+        pass
+
     class FakeCleanupWorker:
         pass
 
@@ -132,6 +139,11 @@ def test_build_pipeline_adds_arxiv_vector_worker(monkeypatch):
         hamster_service,
         'ArxivRSSWorker',
         FakeArxivRSSWorker,
+    )
+    monkeypatch.setattr(
+        hamster_service,
+        'GitHubRepoSyncWorker',
+        FakeGitHubRepoSyncWorker,
     )
     monkeypatch.setattr(
         hamster_service,
@@ -169,6 +181,11 @@ def test_build_pipeline_adds_arxiv_vector_worker(monkeypatch):
         'PubMedImpactMaintenanceWorker',
         FakePubMedImpactMaintenanceWorker,
     )
+    monkeypatch.setattr(
+        hamster_service,
+        'GitHubDocumentPreprocessWorker',
+        FakeGitHubDocumentPreprocessWorker,
+    )
 
     workers = hamster_service.build_pipeline('all')
 
@@ -177,6 +194,8 @@ def test_build_pipeline_adds_arxiv_vector_worker(monkeypatch):
         'FakeArxivHarvester',
         'FakeArxivVectorWorker',
         'FakeArxivMarkdownWorker',
+        'FakeGitHubRepoSyncWorker',
+        'FakeGitHubDocumentPreprocessWorker',
         'FakePubMedPMCHarvester',
         'FakePubMedPMCFMHarvester',
         'FakePubMedVectorWorker',

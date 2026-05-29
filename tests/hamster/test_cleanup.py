@@ -35,6 +35,7 @@ def test_cleanup_worker_deletes_old_documents_by_document_group():
     worker = CleanupWorker(
         query_fn=fake_query,
         ensure_chunk_storage_fn=fake_ensure_storage,
+        ensure_cache_storage_fn=fake_ensure_storage,
         claim_fn=fake_claim,
         release_claim_fn=fake_release,
         worker_id='00000000-0000-0000-0000-000000000006',
@@ -54,7 +55,7 @@ def test_cleanup_worker_deletes_old_documents_by_document_group():
         'operations': [],
         'active': True,
     }
-    assert ensure_calls == [True]
+    assert ensure_calls == [True, True]
     assert len(query_calls) == 2
     sql, params, kwargs = query_calls[0]
     assert f'FROM {SYS_CHUNKS_TABLE}' in sql
@@ -111,6 +112,7 @@ def test_cleanup_worker_runs_every_cycle():
     worker = CleanupWorker(
         query_fn=fake_query,
         ensure_chunk_storage_fn=fake_ensure_storage,
+        ensure_cache_storage_fn=fake_ensure_storage,
         claim_fn=fake_claim,
         release_claim_fn=fake_release,
     )
@@ -145,6 +147,7 @@ def test_cleanup_worker_reports_errors_and_runs_again_next_cycle():
     worker = CleanupWorker(
         query_fn=fake_query,
         ensure_chunk_storage_fn=fake_ensure_storage,
+        ensure_cache_storage_fn=fake_ensure_storage,
         claim_fn=fake_claim,
         release_claim_fn=fake_release,
     )

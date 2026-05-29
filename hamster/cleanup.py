@@ -33,6 +33,9 @@ class CleanupWorker:
         ensure_chunk_storage_fn: Callable[..., Awaitable[None]] = (
             ensure_document_chunk_storage
         ),
+        ensure_cache_storage_fn: Callable[..., Awaitable[None]] = (
+            ensure_query_cache_storage
+        ),
         chunk_document_retention_limit: int = (
             DEFAULT_CHUNK_DOCUMENT_RETENTION_LIMIT
         ),
@@ -48,6 +51,7 @@ class CleanupWorker:
     ) -> None:
         self.query_fn = query_fn
         self.ensure_chunk_storage_fn = ensure_chunk_storage_fn
+        self.ensure_cache_storage_fn = ensure_cache_storage_fn
         self.chunk_document_retention_limit = chunk_document_retention_limit
         self.cache_entry_retention_limit = cache_entry_retention_limit
         self.claim_fn = claim_fn
@@ -73,7 +77,7 @@ class CleanupWorker:
         }
 
     async def cleanup_sys_cache(self) -> dict[str, int]:
-        await ensure_query_cache_storage()
+        await self.ensure_cache_storage_fn()
         sql = build_cleanup_sys_cache_sql(table_name=SYS_CACHE_TABLE)
         rows = await self.query_fn(
             sql,

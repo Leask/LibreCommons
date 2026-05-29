@@ -11,11 +11,13 @@ that still ingest through OAI workflows.
 Supported datasets:
 
 - `arxiv`
+- `github`
 - `pubmed`
 
 Current responsibilities:
 
 - OAI metadata harvesting
+- GitHub repo polling and sync
 - OAI progress tracking
 - vector backfill for rows missing embeddings
 - markdown cache backfill
@@ -51,7 +53,14 @@ Run a single dataset:
 
 ```bash
 python3 -m hamster arxiv
+python3 -m hamster github
 python3 -m hamster pubmed
+```
+
+Register one tracked GitHub repo:
+
+```bash
+.venv/bin/python scripts/register_github_repo.py owner/repo --branch main
 ```
 
 Reset OAI cursor progress before a full re-harvest:
@@ -72,6 +81,10 @@ Hamster assumes the corpus tables already exist in `commons`.
 
 It writes or maintains:
 
+- `commons.data_github_repo`
+  - tracked GitHub repo configuration and sync state
+- `commons.data_github_doc`
+  - synced Markdown documents for tracked repos
 - `commons.sys_oai`
   - OAI cursor / completion state
 
@@ -85,6 +98,8 @@ It also exercises shared operational paths that may lazily ensure:
 
 - arXiv harvesting is metadata-first. Full markdown and chunk prep are handled
   by later worker paths or on-the-fly analysis paths.
+- GitHub repo ingestion polls configured repos, compares tracked branch HEAD
+  values, and uses per-file content hashes to skip redundant re-embedding.
 - PubMed harvesting includes the active PMC OAI routes used by the current
   runtime.
 - Cleanup is operational, not a historical stage-based migration tool.

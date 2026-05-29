@@ -5,7 +5,7 @@ from typing import Any, Optional, Sequence
 
 logger = logging.getLogger(__name__)
 
-SUPPORTED_DATASETS = {'arxiv', 'pubmed'}
+SUPPORTED_DATASETS = {'arxiv', 'github', 'pubmed'}
 
 
 def select_datasets(name: Optional[str]) -> Sequence[str]:
@@ -16,7 +16,8 @@ def select_datasets(name: Optional[str]) -> Sequence[str]:
         return sorted(SUPPORTED_DATASETS)
     if normalized not in SUPPORTED_DATASETS:
         raise ValueError(
-            'Hamster supports dataset filters: "arxiv" or "pubmed".'
+            'Hamster supports dataset filters: "arxiv", "pubmed", '
+            'or "github".'
         )
     return [normalized]
 
