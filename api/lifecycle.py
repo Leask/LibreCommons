@@ -8,7 +8,7 @@ from api.auth.api_keys import ensure_api_key_storage
 from api.auth.usage import ensure_usage_storage
 from lib.db import clean_db, init_db, prewarm_vector_indexes
 from lib.embedding import close_tei_client
-from lib.reranker import ensure_reranker_ready
+from lib.reranker import ensure_reranker_ready, reranker_startup_required
 from lib.retrieval import ensure_query_cache_storage
 from lib.upstream import initialize_upstream_egress_identity
 
@@ -17,8 +17,11 @@ logger = logging.getLogger(__name__)
 
 
 async def init() -> None:
-    logger.info('Validating reranker configuration...')
-    ensure_reranker_ready()
+    if reranker_startup_required():
+        logger.info('Validating reranker configuration...')
+        ensure_reranker_ready()
+    else:
+        logger.info('Skipping reranker startup validation.')
     logger.info('Initializing upstream egress identity...')
     await initialize_upstream_egress_identity()
     logger.info('Initializing PostgreSQL connection pools...')

@@ -94,6 +94,8 @@ Edit `.env` before starting services.
 
 The API and hamster processes validate reranker credentials during startup and
 exit immediately if they are missing or invalid.
+For local or test runs that do not exercise reranking, set
+`GOOGLE_RERANK_REQUIRED=false` to skip that startup validation.
 
 `AZURE_OPENAI_DEPLOYMENT` should point at the main agent model. Set
 `AZURE_OPENAI_DEPLOYMENT_FAST` to a cheaper, lower-latency deployment such as

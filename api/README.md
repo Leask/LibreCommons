@@ -70,6 +70,8 @@ Optional:
 
 The API validates reranker credentials during startup and exits immediately if
 they are missing or invalid.
+For local or test runs that do not exercise reranking, set
+`GOOGLE_RERANK_REQUIRED=false` to skip that startup validation.
 
 Configure `AZURE_OPENAI_DEPLOYMENT` for the main agent model and
 `AZURE_OPENAI_DEPLOYMENT_FAST` for lower-cost refine work such as REST and MCP

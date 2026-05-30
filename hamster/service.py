@@ -7,7 +7,7 @@ from typing import List, Optional
 from lib.db import execute, init_db, table_name
 from lib.env import GlobalConfig, load_root_env
 from lib.markdown_queue import ensure_markdown_priority_queue_storage
-from lib.reranker import ensure_reranker_ready
+from lib.reranker import ensure_reranker_ready, reranker_startup_required
 from lib.sql import build_reset_oai_progress_sql
 from lib.upstream import initialize_upstream_egress_identity
 from lib.upstream import upstream_process_label
@@ -125,7 +125,8 @@ def build_pipeline(name: Optional[str]) -> List[object]:
 
 def run(name: Optional[str]) -> None:
     async def _run() -> None:
-        ensure_reranker_ready()
+        if reranker_startup_required():
+            ensure_reranker_ready()
         await initialize_upstream_egress_identity()
         tasks = build_pipeline(name)
         await init_db(

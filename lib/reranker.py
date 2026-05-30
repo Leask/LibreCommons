@@ -36,6 +36,11 @@ class _RerankerState:
 _STATE = _RerankerState()
 
 
+def reranker_startup_required() -> bool:
+    value = (os.getenv('GOOGLE_RERANK_REQUIRED') or 'true').strip().lower()
+    return value not in {'0', 'false', 'no', 'off'}
+
+
 def _get_discoveryengine():
     global _discoveryengine
     if _discoveryengine is not None:
@@ -188,4 +193,5 @@ __all__ = [
     'get_rerank_input_limit',
     'rerank',
     'rerank_documents',
+    'reranker_startup_required',
 ]

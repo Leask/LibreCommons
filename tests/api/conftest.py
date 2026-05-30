@@ -15,10 +15,14 @@ from dotenv import load_dotenv
 REPO_ROOT = Path(__file__).resolve().parents[2]
 API_ROOT = REPO_ROOT / 'api'
 SERVER_ENTRYPOINT = API_ROOT / '__main__.py'
+ENV_TEMPLATE_PATHS = (
+    REPO_ROOT / '.env.example',
+    REPO_ROOT / 'sample.env',
+    REPO_ROOT / '.env',
+)
 
-# Load .env file to get the real port for logging
-dotenv_path = REPO_ROOT / '.env'
-load_dotenv(dotenv_path=dotenv_path)
+# Load local env for display values when available.
+load_dotenv(dotenv_path=REPO_ROOT / '.env')
 REAL_API_PORT = os.getenv('API_SERVER_PORT', '8081')
 STARTUP_TIMEOUT_SECONDS = float(
     os.getenv('API_TEST_SERVER_STARTUP_TIMEOUT', '120')
@@ -93,6 +97,20 @@ def _parse_env_file(path: Path) -> Dict[str, str]:
     return values
 
 
+def _load_test_env_defaults() -> Dict[str, str]:
+    values: Dict[str, str] = {}
+    for path in ENV_TEMPLATE_PATHS:
+        values.update(_parse_env_file(path))
+    return values
+
+
+def _has_explicit_runtime_database_config() -> bool:
+    if (REPO_ROOT / '.env').exists():
+        return True
+    required = ('POSTGRES_USER', 'POSTGRES_PASSWORD', 'POSTGRES_DB')
+    return all((os.environ.get(name) or '').strip() for name in required)
+
+
 def _find_free_port() -> int:
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
         s.bind(("127.0.0.1", 0))
@@ -122,8 +140,8 @@ def _wait_for_port(port: int, *, timeout: float, proc: subprocess.Popen, log_pat
 
 
 def _build_env() -> Dict[str, str]:
-    env: Dict[str, str] = os.environ.copy()
-    env.update(_parse_env_file(REPO_ROOT / '.env'))
+    env: Dict[str, str] = _load_test_env_defaults()
+    env.update(os.environ.copy())
 
     base_port = _find_free_port()
     env['API_SERVER_PORT'] = str(base_port)
@@ -132,6 +150,7 @@ def _build_env() -> Dict[str, str]:
     env.setdefault('USAGE_DEFAULT_SEARCH_TOKEN_LIMIT', '0')
     env.setdefault('USAGE_DEFAULT_A2A_MESSAGE_LIMIT', '1000000')
     env.setdefault('USAGE_DEFAULT_A2A_TOKEN_LIMIT', '0')
+    env.setdefault('GOOGLE_RERANK_REQUIRED', 'false')
     return env
 
 
@@ -181,6 +200,12 @@ class APIServerHandle:
 
 @pytest.fixture(scope="session")
 def api_server() -> Iterator[APIServerHandle]:
+    if not _has_explicit_runtime_database_config():
+        pytest.skip(
+            'API e2e tests require a repository .env or explicit '
+            'POSTGRES_USER/POSTGRES_PASSWORD/POSTGRES_DB environment '
+            'variables.'
+        )
     env = _build_env()
     log_fd, log_path_str = tempfile.mkstemp(prefix="api-server-", suffix=".log")
     os.close(log_fd)
