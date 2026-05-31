@@ -659,7 +659,7 @@ async def query_github_documents(
         query_vector = await text_encode(query_text, query=True)
     except Exception as exc:
         logger.warning('GitHub query embedding failed: %s', exc)
-    query_vector_value = query_vector[0] if isinstance(query_vector, list) else query_vector
+    query_vector_value = query_vector
 
     repo_filter_sql = ''
     repo_filter_params: list[Any] = []

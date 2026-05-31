@@ -236,6 +236,41 @@ def test_list_github_repo_sources_groups_all_selected_repo_columns(monkeypatch):
     assert captured['kwargs'] == {'access_mode': 'primary'}
 
 
+def test_query_github_documents_uses_full_embedding_vector(monkeypatch):
+    captured = {}
+
+    async def fake_query(sql, params=None, **kwargs):
+        captured['sql'] = sql
+        captured['params'] = params
+        captured['kwargs'] = kwargs
+        return []
+
+    async def fake_text_encode(_value, query=False):
+        assert query is True
+        return [0.1, 0.2, 0.3]
+
+    monkeypatch.setattr(
+        github_repo,
+        'ensure_github_repo_storage',
+        lambda: asyncio.sleep(0),
+    )
+    monkeypatch.setattr(github_repo, 'text_encode', fake_text_encode)
+
+    rows = asyncio.run(
+        github_repo.query_github_documents(
+            'gpu runtime setup',
+            query_fn=fake_query,
+        )
+    )
+
+    assert rows == []
+    params = captured['params']
+    assert params is not None
+    vector_params = params[1:9]
+    assert vector_params
+    assert all(value == [0.1, 0.2, 0.3] for value in vector_params)
+
+
 def test_github_sync_worker_noops_when_head_unchanged(monkeypatch):
     query_calls = []
     execute_calls = []
