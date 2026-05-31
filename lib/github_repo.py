@@ -432,7 +432,22 @@ async def list_github_repo_sources(
         LEFT JOIN {GITHUB_DOCUMENT_TABLE} AS doc
           ON doc.repo_id = repo.id
         {where_sql}
-        GROUP BY repo.id
+        GROUP BY
+            repo.id,
+            repo.owner,
+            repo.repo,
+            repo.branch,
+            repo.enabled,
+            repo.include_globs,
+            repo.exclude_globs,
+            repo.last_seen_head_sha,
+            repo.last_synced_head_sha,
+            repo.last_checked_at,
+            repo.last_synced_at,
+            repo.last_error_at,
+            repo.last_error_message,
+            repo.created_at,
+            repo.updated_at
         ORDER BY repo.updated_at DESC, repo.owner ASC, repo.repo ASC, repo.branch ASC
         """.strip(),
         access_mode='primary',

@@ -208,6 +208,34 @@ def test_delete_github_repo_sources_deletes_each_repo(monkeypatch):
     )]
 
 
+def test_list_github_repo_sources_groups_all_selected_repo_columns(monkeypatch):
+    captured = {}
+
+    async def fake_query(sql, params=None, **kwargs):
+        captured['sql'] = sql
+        captured['params'] = params
+        captured['kwargs'] = kwargs
+        return []
+
+    monkeypatch.setattr(
+        github_repo,
+        'ensure_github_repo_storage',
+        lambda: asyncio.sleep(0),
+    )
+
+    rows = asyncio.run(
+        github_repo.list_github_repo_sources(query_fn=fake_query)
+    )
+
+    assert rows == []
+    sql = captured['sql']
+    assert 'GROUP BY' in sql
+    assert 'repo.owner' in sql
+    assert 'repo.repo' in sql
+    assert 'repo.branch' in sql
+    assert captured['kwargs'] == {'access_mode': 'primary'}
+
+
 def test_github_sync_worker_noops_when_head_unchanged(monkeypatch):
     query_calls = []
     execute_calls = []

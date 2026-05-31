@@ -609,8 +609,16 @@ class GitHubRepoBatchResponse(BaseModel):
     repos: List[GitHubRepoSourceResponseItem]
 
 
+class GitHubRepoDeleteResponseItem(BaseModel):
+    id: str
+    owner: str
+    repo: str
+    branch: str
+    model_config = ConfigDict(extra='allow')
+
+
 class GitHubRepoDeleteResponse(BaseModel):
-    deleted: List[GitHubRepoSourceResponseItem]
+    deleted: List[GitHubRepoDeleteResponseItem]
 
 
 def _resolve_auth_level(payload: dict) -> AuthLevel:
