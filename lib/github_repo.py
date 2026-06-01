@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import asyncio
-import base64
 import fnmatch
 import hashlib
 import logging
@@ -32,6 +31,7 @@ from lib.retrieval import (
 )
 from lib.sql import build_github_repo_storage_statements
 from lib.upstream import (
+    FOREGROUND_PRIORITY,
     UpstreamBusyError,
     delay_upstream_start_slot,
 )
@@ -853,16 +853,19 @@ class GitHubRepoClient:
         self,
         *,
         api_base_url: str = GITHUB_API_BASE_URL,
+        raw_base_url: str = GITHUB_RAW_BASE_URL,
         token: str | None = None,
         request_rate_limiter=None,
     ) -> None:
         self.api_base_url = api_base_url.rstrip('/')
+        self.raw_base_url = raw_base_url.rstrip('/')
         self.token = str(token or os.getenv('GITHUB_TOKEN') or '').strip()
         self.request_rate_limiter = (
             request_rate_limiter
             or get_request_rate_limiter(
                 GITHUB_API_RATE_LIMIT_KEY,
                 GITHUB_API_MIN_INTERVAL_SECONDS,
+                priority=FOREGROUND_PRIORITY,
             )
         )
 
@@ -898,6 +901,33 @@ class GitHubRepoClient:
         if not isinstance(payload, dict):
             raise ValueError(f'Unexpected GitHub API payload for {path}')
         return payload
+
+    async def fetch_raw_text(
+        self,
+        owner: str,
+        repo: str,
+        ref: str,
+        path: str,
+    ) -> str:
+        quoted_path = quote(path, safe='/')
+        url = (
+            f'{self.raw_base_url}/{owner}/{repo}/'
+            f'{quote(ref, safe="")}/{quoted_path}'
+        )
+        response = await self.request_rate_limiter.get(
+            url,
+            params={},
+            headers=self.build_headers(),
+            timeout=GITHUB_REQUEST_TIMEOUT,
+        )
+        if response.status_code == 429:
+            await delay_upstream_start_slot(
+                self.request_rate_limiter.key,
+                GITHUB_TOO_MANY_REQUESTS_BACKOFF_SECONDS,
+                message=f'GitHub raw returned 429 for {owner}/{repo}:{path}',
+            )
+        response.raise_for_status()
+        return response.content.decode('utf-8')
 
     async def fetch_branch_head(
         self,
@@ -943,26 +973,6 @@ class GitHubRepoClient:
                 continue
             results.append(GitHubTreeBlob(path=path, blob_sha=blob_sha))
         return results
-
-    async def fetch_blob_text(
-        self,
-        owner: str,
-        repo: str,
-        blob_sha: str,
-    ) -> str:
-        payload = await self._request_json(
-            f'/repos/{owner}/{repo}/git/blobs/{blob_sha}',
-        )
-        encoding = str(payload.get('encoding') or '').strip().lower()
-        if encoding != 'base64':
-            raise ValueError(
-                f'Unsupported GitHub blob encoding "{encoding}" '
-                f'for {owner}/{repo}:{blob_sha}'
-            )
-        content = str(payload.get('content') or '')
-        normalized = content.replace('\n', '')
-        decoded = base64.b64decode(normalized)
-        return decoded.decode('utf-8')
 
 
 class GitHubRepoSyncWorker:
@@ -1271,7 +1281,7 @@ class GitHubRepoSyncWorker:
             source_url, raw_url = build_github_blob_urls(
                 owner,
                 repo,
-                branch,
+                head_sha,
                 entry.path,
             )
 
@@ -1290,7 +1300,12 @@ class GitHubRepoSyncWorker:
                     )
                 continue
 
-            content = await self.client.fetch_blob_text(owner, repo, entry.blob_sha)
+            content = await self.client.fetch_raw_text(
+                owner,
+                repo,
+                head_sha,
+                entry.path,
+            )
             title = derive_github_document_title(entry.path, content)
             content_hash = hash_github_document_content(content)
 

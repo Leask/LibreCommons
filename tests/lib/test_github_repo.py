@@ -102,6 +102,29 @@ def test_build_github_identifier_normalizes_path():
     ) == 'GitHub:intelligent-internet/ii-commons-dev@main:docs/README.md'
 
 
+def test_github_repo_client_waits_for_rate_slots(monkeypatch):
+    calls = []
+
+    def fake_get_request_rate_limiter(key, interval, *, priority):
+        calls.append((key, interval, priority))
+        return object()
+
+    monkeypatch.setattr(
+        github_repo,
+        'get_request_rate_limiter',
+        fake_get_request_rate_limiter,
+    )
+
+    client = github_repo.GitHubRepoClient()
+
+    assert client.request_rate_limiter is not None
+    assert calls == [(
+        github_repo.GITHUB_API_RATE_LIMIT_KEY,
+        github_repo.GITHUB_API_MIN_INTERVAL_SECONDS,
+        github_repo.FOREGROUND_PRIORITY,
+    )]
+
+
 def test_get_github_document_meta_by_id_packs_record(monkeypatch):
     async def fake_query(sql, params=None, **kwargs):
         assert 'FROM commons.data_github_doc AS doc' in sql
@@ -382,7 +405,7 @@ def test_github_sync_worker_skips_unchanged_fetch_and_deactivates_removed(
 ):
     query_calls = []
     execute_calls = []
-    blob_fetches = []
+    document_fetches = []
 
     class FakeClient:
         async def fetch_branch_head(self, owner, repo, branch):
@@ -398,12 +421,12 @@ def test_github_sync_worker_skips_unchanged_fetch_and_deactivates_removed(
                 github_repo.GitHubTreeBlob('notes.txt', 'blob-ignore'),
             ]
 
-        async def fetch_blob_text(self, owner, repo, blob_sha):
-            blob_fetches.append((owner, repo, blob_sha))
+        async def fetch_raw_text(self, owner, repo, ref, path):
+            document_fetches.append((owner, repo, ref, path))
             return {
-                'blob-changed-new': '# Changed\nnew content',
-                'blob-new': '# New\nnew doc',
-            }[blob_sha]
+                'changed.md': '# Changed\nnew content',
+                'new.md': '# New\nnew doc',
+            }[path]
 
     async def fake_query(sql, params=None, **kwargs):
         query_calls.append((sql, params, kwargs))
@@ -481,9 +504,9 @@ def test_github_sync_worker_skips_unchanged_fetch_and_deactivates_removed(
         'deferred': 0,
         'errors': 0,
     }
-    assert blob_fetches == [
-        ('ii', 'docs', 'blob-changed-new'),
-        ('ii', 'docs', 'blob-new'),
+    assert document_fetches == [
+        ('ii', 'docs', 'head-2', 'changed.md'),
+        ('ii', 'docs', 'head-2', 'new.md'),
     ]
     assert any(
         sql.startswith(f'UPDATE {github_repo.GITHUB_DOCUMENT_TABLE}')
@@ -499,6 +522,10 @@ def test_github_sync_worker_skips_unchanged_fetch_and_deactivates_removed(
     changed_params = upserts[0][1]
     new_params = upserts[1][1]
     assert changed_params[1] == 'changed.md'
+    assert changed_params[6] == 'https://github.com/ii/docs/blob/head-2/changed.md'
+    assert changed_params[7] == (
+        'https://raw.githubusercontent.com/ii/docs/head-2/changed.md'
+    )
     assert new_params[1] == 'new.md'
     assert any(
         sql.startswith(f'UPDATE {github_repo.GITHUB_REPO_TABLE}')
