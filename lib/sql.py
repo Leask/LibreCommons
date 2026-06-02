@@ -1177,18 +1177,13 @@ def build_claim_github_document_preprocess_sql(
                 repo.branch,
                 item.title,
                 item.content,
-                item.content_hash,
-                item.chunk_content_hash,
                 item.vector IS NULL AS needs_vector,
                 {task_key_expr} AS claim_key
             FROM {item_table_name} AS item
             INNER JOIN {repo_table_name} AS repo
               ON repo.id = item.repo_id
             WHERE item.active = TRUE
-              AND (
-                  item.vector IS NULL
-                  OR item.chunk_content_hash IS DISTINCT FROM item.content_hash
-              )
+              AND item.vector IS NULL
               AND NOT EXISTS (
                   SELECT 1
                   FROM {claim_table_name} AS active_claim
@@ -1228,8 +1223,6 @@ def build_claim_github_document_preprocess_sql(
             candidate.branch,
             candidate.title,
             candidate.content,
-            candidate.content_hash,
-            candidate.chunk_content_hash,
             candidate.needs_vector,
             candidate.claim_key
         FROM candidate

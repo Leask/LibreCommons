@@ -6,13 +6,10 @@ from uuid import uuid4
 from lib.embedding import TEI_TOKEN_LIMIT, text_encode, trim_tokens
 from lib.db import execute, query
 from lib.github_repo import (
-    build_github_identifier,
     GITHUB_DOCUMENT_TABLE,
     ensure_github_repo_storage,
-    mark_github_document_chunks_indexed,
 )
 from lib.sql import build_claim_github_document_preprocess_sql
-from lib.tools import ensure_document_chunk_storage, prepare_document_chunks_for_markdown
 from lib.worker_claims import (
     DEFAULT_WORKER_CLAIM_LEASE_SECONDS,
     WORKER_CLAIMS_TABLE,
@@ -36,15 +33,6 @@ class GitHubDocumentPreprocessWorker:
         ensure_storage_fn: Callable[..., Awaitable[None]] = (
             ensure_github_repo_storage
         ),
-        ensure_chunk_storage_fn: Callable[..., Awaitable[None]] = (
-            ensure_document_chunk_storage
-        ),
-        prepare_chunks_fn: Callable[..., Awaitable[bool]] = (
-            prepare_document_chunks_for_markdown
-        ),
-        mark_chunks_indexed_fn: Callable[..., Awaitable[None]] = (
-            mark_github_document_chunks_indexed
-        ),
         release_claim_fn: Callable[..., Awaitable[None]] = (
             release_worker_claim_safely
         ),
@@ -55,16 +43,12 @@ class GitHubDocumentPreprocessWorker:
         self.execute_fn = execute_fn
         self.encode_fn = encode_fn
         self.ensure_storage_fn = ensure_storage_fn
-        self.ensure_chunk_storage_fn = ensure_chunk_storage_fn
-        self.prepare_chunks_fn = prepare_chunks_fn
-        self.mark_chunks_indexed_fn = mark_chunks_indexed_fn
         self.release_claim_fn = release_claim_fn
         self.worker_id = worker_id or str(uuid4())
         self.lease_seconds = int(lease_seconds)
 
     async def get_next_item(self) -> Optional[dict[str, Any]]:
         await self.ensure_storage_fn()
-        await self.ensure_chunk_storage_fn()
         task_type = 'preprocess:github'
         rows = await self.query_fn(
             build_claim_github_document_preprocess_sql(
@@ -112,24 +96,6 @@ class GitHubDocumentPreprocessWorker:
             (vector, doc_id),
         )
 
-    async def index_chunks(self, item: dict[str, Any]) -> bool:
-        identifier = build_github_identifier(
-            str(item.get('owner') or ''),
-            str(item.get('repo') or ''),
-            str(item.get('branch') or ''),
-            str(item.get('path') or ''),
-        )
-        content = str(item.get('content') or '')
-        content_hash = str(item.get('content_hash') or '').strip()
-        if not content or not content_hash:
-            return False
-        await self.prepare_chunks_fn(identifier, content)
-        await self.mark_chunks_indexed_fn(
-            identifier,
-            content_hash=content_hash,
-        )
-        return True
-
     async def process_item(self, item: dict[str, Any]) -> bool:
         doc_id = str(item.get('id') or '').strip()
         path = str(item.get('path') or '').strip()
@@ -138,17 +104,13 @@ class GitHubDocumentPreprocessWorker:
             f"@{item.get('branch') or ''}"
         )
         needs_vector = bool(item.get('needs_vector'))
-        chunk_content_hash = str(item.get('chunk_content_hash') or '').strip()
-        content_hash = str(item.get('content_hash') or '').strip()
-        needs_chunks = chunk_content_hash != content_hash
         logger.info(
             'GitHub preprocess item start doc_id=%s repo=%s path=%s '
-            'needs_vector=%s needs_chunks=%s content_chars=%s',
+            'needs_vector=%s content_chars=%s',
             doc_id,
             repo_label,
             path,
             needs_vector,
-            needs_chunks,
             len(str(item.get('content') or '')),
         )
         processed = False
@@ -178,19 +140,6 @@ class GitHubDocumentPreprocessWorker:
                 time.perf_counter() - vector_started_at,
             )
             processed = True
-
-        if needs_chunks:
-            chunk_started_at = time.perf_counter()
-            chunked = await self.index_chunks(item)
-            logger.info(
-                'GitHub preprocess chunks done doc_id=%s path=%s '
-                'content_hash=%s elapsed=%.3fs',
-                doc_id,
-                path,
-                content_hash,
-                time.perf_counter() - chunk_started_at,
-            )
-            processed = processed or chunked
 
         if not processed:
             await self.mark_attempted(doc_id)
