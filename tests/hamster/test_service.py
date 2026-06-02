@@ -27,6 +27,8 @@ def test_select_datasets_matches_supported_runtime_datasets():
     assert select_datasets('hamster') == ['arxiv', 'github', 'pubmed']
     assert select_datasets('arxiv') == ['arxiv']
     assert select_datasets('github') == ['github']
+    assert select_datasets('github-sync') == ['github-sync']
+    assert select_datasets('github-preprocess') == ['github-preprocess']
 
 
 def test_service_collects_non_empty_cycle_results(monkeypatch):
@@ -240,6 +242,45 @@ def test_build_pipeline_adds_arxiv_vector_worker(monkeypatch):
         'FakePubMedVectorWorker',
         'FakePubMedMarkdownWorker',
         'FakePubMedImpactMaintenanceWorker',
+        'FakeCleanupWorker',
+    ]
+
+
+def test_build_pipeline_can_split_github_workers(monkeypatch):
+    class FakeGitHubRepoSyncWorker:
+        pass
+
+    class FakeGitHubDocumentPreprocessWorker:
+        pass
+
+    class FakeCleanupWorker:
+        pass
+
+    monkeypatch.setattr(
+        hamster_service,
+        'GitHubRepoSyncWorker',
+        FakeGitHubRepoSyncWorker,
+    )
+    monkeypatch.setattr(
+        hamster_service,
+        'GitHubDocumentPreprocessWorker',
+        FakeGitHubDocumentPreprocessWorker,
+    )
+    monkeypatch.setattr(
+        hamster_service,
+        'CleanupWorker',
+        FakeCleanupWorker,
+    )
+
+    sync_workers = hamster_service.build_pipeline('github-sync')
+    preprocess_workers = hamster_service.build_pipeline('github-preprocess')
+
+    assert [worker.__class__.__name__ for worker in sync_workers] == [
+        'FakeGitHubRepoSyncWorker',
+        'FakeCleanupWorker',
+    ]
+    assert [worker.__class__.__name__ for worker in preprocess_workers] == [
+        'FakeGitHubDocumentPreprocessWorker',
         'FakeCleanupWorker',
     ]
 

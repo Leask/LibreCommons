@@ -1,7 +1,4 @@
-import logging
-import time
-from typing import Any, Awaitable, Callable, Dict, Optional
-from uuid import uuid4
+from typing import Any, Awaitable, Callable, Optional
 
 from lib.embedding import TEI_TOKEN_LIMIT, text_encode, trim_tokens
 from lib.db import execute, query
@@ -16,13 +13,17 @@ from lib.worker_claims import (
     release_worker_claim_safely,
 )
 
+from .preprocess import DatasetConfig, PreprocessWorker
 
-logger = logging.getLogger(__name__)
-
-
-class GitHubDocumentPreprocessWorker:
+class GitHubDocumentPreprocessWorker(PreprocessWorker):
     sleep_seconds = 1
     dataset_name = 'github'
+    config = DatasetConfig(
+        name='github',
+        table_name=GITHUB_DOCUMENT_TABLE,
+        pk_field='id',
+        id_template='GitHub:{id}',
+    )
 
     def __init__(
         self,
@@ -39,13 +40,16 @@ class GitHubDocumentPreprocessWorker:
         worker_id: Optional[str] = None,
         lease_seconds: int = DEFAULT_WORKER_CLAIM_LEASE_SECONDS,
     ) -> None:
-        self.query_fn = query_fn
-        self.execute_fn = execute_fn
-        self.encode_fn = encode_fn
+        super().__init__(
+            self.config,
+            query_fn=query_fn,
+            execute_fn=execute_fn,
+            encode_fn=encode_fn,
+            release_claim_fn=release_claim_fn,
+            worker_id=worker_id,
+            lease_seconds=lease_seconds,
+        )
         self.ensure_storage_fn = ensure_storage_fn
-        self.release_claim_fn = release_claim_fn
-        self.worker_id = worker_id or str(uuid4())
-        self.lease_seconds = int(lease_seconds)
 
     async def get_next_item(self) -> Optional[dict[str, Any]]:
         await self.ensure_storage_fn()
@@ -95,102 +99,6 @@ class GitHubDocumentPreprocessWorker:
             f'WHERE id = %s::uuid',
             (vector, doc_id),
         )
-
-    async def process_item(self, item: dict[str, Any]) -> bool:
-        doc_id = str(item.get('id') or '').strip()
-        path = str(item.get('path') or '').strip()
-        repo_label = (
-            f"{item.get('owner') or ''}/{item.get('repo') or ''}"
-            f"@{item.get('branch') or ''}"
-        )
-        needs_vector = bool(item.get('needs_vector'))
-        logger.info(
-            'GitHub preprocess item start doc_id=%s repo=%s path=%s '
-            'needs_vector=%s content_chars=%s',
-            doc_id,
-            repo_label,
-            path,
-            needs_vector,
-            len(str(item.get('content') or '')),
-        )
-        processed = False
-        if needs_vector:
-            vector_started_at = time.perf_counter()
-            vector_text = self.build_vector_text(item)
-            if not vector_text:
-                logger.info(
-                    'Skipping GitHub document vector generation for %s; no text',
-                    item.get('path'),
-                )
-                await self.mark_attempted(doc_id)
-                return False
-
-            vector = await self.encode_fn(vector_text)
-            if not vector:
-                raise RuntimeError(
-                    f'GitHub document {doc_id} returned an empty vector'
-                )
-            await self.mark_success(doc_id, vector)
-            logger.info(
-                'GitHub preprocess vector done doc_id=%s path=%s '
-                'vector_text_chars=%s elapsed=%.3fs',
-                doc_id,
-                path,
-                len(vector_text),
-                time.perf_counter() - vector_started_at,
-            )
-            processed = True
-
-        if not processed:
-            await self.mark_attempted(doc_id)
-        return processed
-
-    async def run_cycle(self) -> Optional[Dict[str, Any]]:
-        cycle_started_at = time.perf_counter()
-        item = await self.get_next_item()
-        claim_elapsed = time.perf_counter() - cycle_started_at
-        if not item:
-            return None
-
-        doc_id = str(item.get('id') or '').strip()
-        claim_key = item.get('claim_key')
-        stats = {'processed': 1, 'success': 0, 'skipped': 0, 'errors': 0}
-
-        try:
-            processed = await self.process_item(item)
-            if processed:
-                stats['success'] = 1
-            else:
-                stats['skipped'] = 1
-        except Exception as exc:
-            logger.error(
-                'Error generating GitHub document vector for %s: %s',
-                doc_id,
-                exc,
-                exc_info=True,
-            )
-            await self.mark_attempted(doc_id)
-            stats['errors'] = 1
-        finally:
-            await self.release_claim_fn(
-                task_key=claim_key,
-                worker_id=self.worker_id,
-            )
-
-        logger.info(
-            'GitHub preprocess cycle finished doc_id=%s claim_elapsed=%.3fs '
-            'total_elapsed=%.3fs stats=%s',
-            doc_id,
-            claim_elapsed,
-            time.perf_counter() - cycle_started_at,
-            stats,
-        )
-        return {
-            'dataset': self.dataset_name,
-            'stats': stats,
-            'operations': [],
-            'active': True,
-        }
 
 
 __all__ = ['GitHubDocumentPreprocessWorker']

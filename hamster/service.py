@@ -77,7 +77,10 @@ def build_pipeline(name: Optional[str]) -> List[object]:
             ArxivOAIHarvester = _ArxivOAIHarvester
         if ArxivRSSWorker is None:
             ArxivRSSWorker = _ArxivRSSWorker
-    if 'github' in dataset_names and GitHubRepoSyncWorker is None:
+    if (
+        any(name in dataset_names for name in ('github', 'github-sync'))
+        and GitHubRepoSyncWorker is None
+    ):
         from lib.github_repo import (
             GitHubRepoSyncWorker as _GitHubRepoSyncWorker,
         )
@@ -101,6 +104,10 @@ def build_pipeline(name: Optional[str]) -> List[object]:
             tasks.extend(build_default_markdown_cache_workers([dataset]))
         elif dataset == 'github':
             tasks.append(GitHubRepoSyncWorker())
+            tasks.append(GitHubDocumentPreprocessWorker())
+        elif dataset == 'github-sync':
+            tasks.append(GitHubRepoSyncWorker())
+        elif dataset == 'github-preprocess':
             tasks.append(GitHubDocumentPreprocessWorker())
         elif dataset == 'pubmed':
             # PubMed metadata comes from two independent PMC OAI routes.

@@ -5,19 +5,26 @@ from typing import Any, Optional, Sequence
 
 logger = logging.getLogger(__name__)
 
-SUPPORTED_DATASETS = {'arxiv', 'github', 'pubmed'}
+SUPPORTED_DATASETS = {
+    'arxiv',
+    'github',
+    'github-preprocess',
+    'github-sync',
+    'pubmed',
+}
+DEFAULT_DATASETS = {'arxiv', 'github', 'pubmed'}
 
 
 def select_datasets(name: Optional[str]) -> Sequence[str]:
     if not name:
-        return sorted(SUPPORTED_DATASETS)
+        return sorted(DEFAULT_DATASETS)
     normalized = name.strip().lower()
     if normalized in ('', 'feed', 'all', 'hamster'):
-        return sorted(SUPPORTED_DATASETS)
+        return sorted(DEFAULT_DATASETS)
     if normalized not in SUPPORTED_DATASETS:
         raise ValueError(
             'Hamster supports dataset filters: "arxiv", "pubmed", '
-            'or "github".'
+            '"github", "github-sync", or "github-preprocess".'
         )
     return [normalized]
 
