@@ -53,7 +53,8 @@ Run a single dataset:
 
 ```bash
 python3 -m hamster arxiv
-python3 -m hamster github
+python3 -m hamster github-sync
+python3 -m hamster github-preprocess
 python3 -m hamster pubmed
 ```
 

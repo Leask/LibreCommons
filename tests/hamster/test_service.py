@@ -1,5 +1,7 @@
 import asyncio
 
+import pytest
+
 import hamster.service as hamster_service
 
 from hamster.reporting import select_datasets
@@ -22,13 +24,20 @@ class _FailingCycleWorker:
 
 
 def test_select_datasets_matches_supported_runtime_datasets():
-    assert select_datasets(None) == ['arxiv', 'github', 'pubmed']
-    assert select_datasets('feed') == ['arxiv', 'github', 'pubmed']
-    assert select_datasets('hamster') == ['arxiv', 'github', 'pubmed']
+    expected_default = [
+        'arxiv',
+        'github-preprocess',
+        'github-sync',
+        'pubmed',
+    ]
+    assert select_datasets(None) == expected_default
+    assert select_datasets('feed') == expected_default
+    assert select_datasets('hamster') == expected_default
     assert select_datasets('arxiv') == ['arxiv']
-    assert select_datasets('github') == ['github']
     assert select_datasets('github-sync') == ['github-sync']
     assert select_datasets('github-preprocess') == ['github-preprocess']
+    with pytest.raises(ValueError):
+        select_datasets('github')
 
 
 def test_service_collects_non_empty_cycle_results(monkeypatch):
@@ -235,8 +244,8 @@ def test_build_pipeline_adds_arxiv_vector_worker(monkeypatch):
         'FakeArxivHarvester',
         'FakeArxivVectorWorker',
         'FakeArxivMarkdownWorker',
-        'FakeGitHubRepoSyncWorker',
         'FakeGitHubDocumentPreprocessWorker',
+        'FakeGitHubRepoSyncWorker',
         'FakePubMedPMCHarvester',
         'FakePubMedPMCFMHarvester',
         'FakePubMedVectorWorker',

@@ -135,7 +135,8 @@ Run hamster for one dataset only:
 
 ```bash
 python3 -m hamster arxiv
-python3 -m hamster github
+python3 -m hamster github-sync
+python3 -m hamster github-preprocess
 python3 -m hamster pubmed
 ```
 
