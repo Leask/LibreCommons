@@ -3,6 +3,7 @@ import logging
 import os
 import random
 import re
+import time
 from datetime import datetime, timezone
 from typing import List, Optional
 
@@ -1003,6 +1004,14 @@ async def _prepare_document_chunks(
         )
         return
 
+    started_at = time.perf_counter()
+    logger.info(
+        'sys_chunks embedding start document_id=%s chunks=%s '
+        'concurrency=%s',
+        document_id,
+        len(chunks),
+        CHUNK_EMBED_CONCURRENCY,
+    )
     semaphore = asyncio.Semaphore(CHUNK_EMBED_CONCURRENCY)
 
     async def worker(chunk_id: int, content: str) -> None:
@@ -1035,6 +1044,16 @@ async def _prepare_document_chunks(
         (document_id, len(chunks)),
         access_mode='primary',
     )
+    elapsed = time.perf_counter() - started_at
+    chunks_per_second = len(chunks) / elapsed if elapsed > 0 else 0.0
+    logger.info(
+        'sys_chunks embedding done document_id=%s chunks=%s '
+        'elapsed=%.3fs chunks_per_second=%.2f',
+        document_id,
+        len(chunks),
+        elapsed,
+        chunks_per_second,
+    )
 
 
 async def delete_document_chunks(
@@ -1059,13 +1078,18 @@ async def prepare_document_chunks_for_markdown(
     dry_run: bool = False,
 ) -> bool:
     await ensure_document_chunk_storage()
+    chunk_started_at = time.perf_counter()
     chunks = chunk(markdown)
+    chunk_elapsed = time.perf_counter() - chunk_started_at
     if not chunks:
         raise Exception('Document chunking failed: No chunks produced')
     logger.info(
-        'Preparing sys_chunks for %s: chunks=%s',
+        'Preparing sys_chunks for %s: chunks=%s markdown_chars=%s '
+        'chunk_elapsed=%.3fs',
         document_id,
         len(chunks),
+        len(markdown),
+        chunk_elapsed,
     )
     await _prepare_document_chunks(
         document_id,

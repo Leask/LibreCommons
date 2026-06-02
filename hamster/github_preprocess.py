@@ -1,4 +1,5 @@
 import logging
+import time
 from typing import Any, Awaitable, Callable, Dict, Optional
 from uuid import uuid4
 
@@ -131,8 +132,28 @@ class GitHubDocumentPreprocessWorker:
 
     async def process_item(self, item: dict[str, Any]) -> bool:
         doc_id = str(item.get('id') or '').strip()
+        path = str(item.get('path') or '').strip()
+        repo_label = (
+            f"{item.get('owner') or ''}/{item.get('repo') or ''}"
+            f"@{item.get('branch') or ''}"
+        )
+        needs_vector = bool(item.get('needs_vector'))
+        chunk_content_hash = str(item.get('chunk_content_hash') or '').strip()
+        content_hash = str(item.get('content_hash') or '').strip()
+        needs_chunks = chunk_content_hash != content_hash
+        logger.info(
+            'GitHub preprocess item start doc_id=%s repo=%s path=%s '
+            'needs_vector=%s needs_chunks=%s content_chars=%s',
+            doc_id,
+            repo_label,
+            path,
+            needs_vector,
+            needs_chunks,
+            len(str(item.get('content') or '')),
+        )
         processed = False
-        if bool(item.get('needs_vector')):
+        if needs_vector:
+            vector_started_at = time.perf_counter()
             vector_text = self.build_vector_text(item)
             if not vector_text:
                 logger.info(
@@ -148,12 +169,27 @@ class GitHubDocumentPreprocessWorker:
                     f'GitHub document {doc_id} returned an empty vector'
                 )
             await self.mark_success(doc_id, vector)
+            logger.info(
+                'GitHub preprocess vector done doc_id=%s path=%s '
+                'vector_text_chars=%s elapsed=%.3fs',
+                doc_id,
+                path,
+                len(vector_text),
+                time.perf_counter() - vector_started_at,
+            )
             processed = True
 
-        chunk_content_hash = str(item.get('chunk_content_hash') or '').strip()
-        content_hash = str(item.get('content_hash') or '').strip()
-        if chunk_content_hash != content_hash:
+        if needs_chunks:
+            chunk_started_at = time.perf_counter()
             chunked = await self.index_chunks(item)
+            logger.info(
+                'GitHub preprocess chunks done doc_id=%s path=%s '
+                'content_hash=%s elapsed=%.3fs',
+                doc_id,
+                path,
+                content_hash,
+                time.perf_counter() - chunk_started_at,
+            )
             processed = processed or chunked
 
         if not processed:
@@ -161,7 +197,9 @@ class GitHubDocumentPreprocessWorker:
         return processed
 
     async def run_cycle(self) -> Optional[Dict[str, Any]]:
+        cycle_started_at = time.perf_counter()
         item = await self.get_next_item()
+        claim_elapsed = time.perf_counter() - cycle_started_at
         if not item:
             return None
 
@@ -190,6 +228,14 @@ class GitHubDocumentPreprocessWorker:
                 worker_id=self.worker_id,
             )
 
+        logger.info(
+            'GitHub preprocess cycle finished doc_id=%s claim_elapsed=%.3fs '
+            'total_elapsed=%.3fs stats=%s',
+            doc_id,
+            claim_elapsed,
+            time.perf_counter() - cycle_started_at,
+            stats,
+        )
         return {
             'dataset': self.dataset_name,
             'stats': stats,

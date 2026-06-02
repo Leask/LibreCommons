@@ -1235,6 +1235,7 @@ class GitHubRepoSyncWorker:
         ]
 
     async def sync_source(self, source: dict[str, Any]) -> dict[str, int]:
+        started_at = time.perf_counter()
         source_id = str(source.get('id') or '').strip()
         owner = str(source.get('owner') or '').strip()
         repo = str(source.get('repo') or '').strip()
@@ -1259,6 +1260,13 @@ class GitHubRepoSyncWorker:
             await self.mark_source_checked(source_id, head_sha)
         if last_synced_head_sha and head_sha == last_synced_head_sha:
             stats['sources_noop'] = 1
+            logger.info(
+                'GitHub repo sync source noop repo=%s/%s@%s elapsed=%.3fs',
+                owner,
+                repo,
+                branch,
+                time.perf_counter() - started_at,
+            )
             return stats
 
         tree_entries = await self.client.fetch_repo_tree(owner, repo, head_sha)
@@ -1347,18 +1355,35 @@ class GitHubRepoSyncWorker:
             await self.mark_source_synced(source_id, head_sha)
 
         stats['sources_synced'] = 1
+        logger.info(
+            'GitHub repo sync source done repo=%s/%s@%s elapsed=%.3fs '
+            'stats=%s',
+            owner,
+            repo,
+            branch,
+            time.perf_counter() - started_at,
+            stats,
+        )
         return stats
 
     async def run_cycle(self) -> Optional[dict[str, Any]]:
+        cycle_started_at = time.perf_counter()
         now = self.time_fn()
         if now < self.next_run_at:
             return None
 
+        storage_started_at = time.perf_counter()
         await self.ensure_storage_fn()
         sources = await self.list_enabled_sources()
+        source_list_elapsed = time.perf_counter() - storage_started_at
         self.next_run_at = self.time_fn() + self.interval_seconds
         if not sources:
             return None
+        logger.info(
+            'GitHub repo sync cycle start sources=%s source_list_elapsed=%.3fs',
+            len(sources),
+            source_list_elapsed,
+        )
 
         stats = {
             'sources_checked': 0,
@@ -1431,6 +1456,14 @@ class GitHubRepoSyncWorker:
         if not operations and not stats['errors'] and not stats['deferred']:
             return None
 
+        logger.info(
+            'GitHub repo sync cycle finished sources=%s operations=%s '
+            'elapsed=%.3fs stats=%s',
+            len(sources),
+            len(operations),
+            time.perf_counter() - cycle_started_at,
+            stats,
+        )
         return {
             'dataset': self.dataset_name,
             'stats': stats,
