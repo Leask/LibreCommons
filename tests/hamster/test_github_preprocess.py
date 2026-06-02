@@ -70,7 +70,6 @@ def test_github_preprocess_worker_updates_vector():
     assert 'INNER JOIN commons.data_github_repo AS repo' in sql
     assert 'WHERE item.active = TRUE' in sql
     assert 'item.vector IS NULL' in sql
-    assert 'item.chunk_content_hash IS DISTINCT FROM item.content_hash' not in sql
     assert params[:3] == ('preprocess:github',) * 3
     assert kwargs == {'access_mode': 'primary'}
     assert encode_calls == ['Title\nGuide\nContent\n# Guide\nHello world']

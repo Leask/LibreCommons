@@ -62,34 +62,25 @@ def test_get_markdown_by_id_dispatches_to_github(monkeypatch):
 
 def test_get_chunks_ready_supports_github(monkeypatch):
     prepared = []
-    marked = []
-
-    async def fake_state(identifier):
-        assert identifier == (
-            'GitHub:intelligent-internet/ii-commons-dev@main:docs/README.md'
-        )
-        return {
-            'content': '# README\nBody',
-            'content_hash': 'hash-1',
-            'chunk_content_hash': None,
-        }
 
     async def fake_stats(document_id):
         assert document_id.startswith('GitHub:')
         return {'total_count': 0}
 
+    async def fake_fetch_markdown(identifier):
+        assert identifier == (
+            'GitHub:intelligent-internet/ii-commons-dev@main:docs/README.md'
+        )
+        return '# README\nBody'
+
     async def fake_prepare(document_id, markdown, *, dry_run=False):
         prepared.append((document_id, markdown, dry_run))
         return True
 
-    async def fake_mark(identifier, *, content_hash):
-        marked.append((identifier, content_hash))
-
     monkeypatch.setattr(tools, 'ensure_document_chunk_storage', lambda: asyncio.sleep(0))
     monkeypatch.setattr(tools, '_get_chunk_readiness_stats', fake_stats)
-    monkeypatch.setattr(tools, 'get_github_document_chunk_state_by_id', fake_state)
+    monkeypatch.setattr(tools, 'fetch_markdown_by_id_for_analysis', fake_fetch_markdown)
     monkeypatch.setattr(tools, 'prepare_document_chunks_for_markdown', fake_prepare)
-    monkeypatch.setattr(tools, 'mark_github_document_chunks_indexed', fake_mark)
 
     ready = asyncio.run(
         tools.get_chunks_ready(
@@ -102,10 +93,6 @@ def test_get_chunks_ready_supports_github(monkeypatch):
         'GitHub:intelligent-internet/ii-commons-dev@main:docs/README.md',
         '# README\nBody',
         False,
-    )]
-    assert marked == [(
-        'GitHub:intelligent-internet/ii-commons-dev@main:docs/README.md',
-        'hash-1',
     )]
 
 

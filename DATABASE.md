@@ -87,8 +87,7 @@ There are three kinds of tables:
 - `commons.data_github_doc`
   - synced Markdown documents for tracked GitHub repos
   - unique per `(repo_id, path)`
-  - stores source URLs, blob SHA, content SHA-256, active state, vector, and
-    the last chunk-indexed content hash
+  - stores source URLs, blob SHA, content SHA-256, active state, and vector
   - supports API lookup by canonical identifier:
     `GitHub:<owner>/<repo>@<branch>:<path>`
 

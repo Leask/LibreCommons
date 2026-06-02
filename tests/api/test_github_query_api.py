@@ -111,7 +111,6 @@ def github_sample(github_repo_spec) -> dict[str, str]:
                 title,
                 content,
                 content_hash,
-                chunk_content_hash,
                 blob_sha,
                 source_url,
                 raw_url,
@@ -129,7 +128,6 @@ def github_sample(github_repo_spec) -> dict[str, str]:
                 %s,
                 %s,
                 %s,
-                %s,
                 TRUE,
                 quantize_to_rabitq8(%s::vector)
             )
@@ -137,7 +135,6 @@ def github_sample(github_repo_spec) -> dict[str, str]:
             SET title = EXCLUDED.title,
                 content = EXCLUDED.content,
                 content_hash = EXCLUDED.content_hash,
-                chunk_content_hash = EXCLUDED.chunk_content_hash,
                 blob_sha = EXCLUDED.blob_sha,
                 source_url = EXCLUDED.source_url,
                 raw_url = EXCLUDED.raw_url,
@@ -151,7 +148,6 @@ def github_sample(github_repo_spec) -> dict[str, str]:
                 path,
                 'GPU Setup Guide',
                 content,
-                content_hash,
                 content_hash,
                 f'blob-{repo}',
                 f'https://github.com/{owner}/{repo}/blob/{branch}/{path}',

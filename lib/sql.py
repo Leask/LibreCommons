@@ -981,15 +981,10 @@ def build_github_repo_storage_statements(
             active BOOLEAN NOT NULL DEFAULT TRUE,
             synced_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
             updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
-            chunk_content_hash TEXT NULL,
             vector rabitq8(256) NULL,
             UNIQUE (repo_id, path),
             CHECK (btrim(path) <> ''),
             CHECK (btrim(content_hash) <> ''),
-            CHECK (
-                chunk_content_hash IS NULL
-                OR btrim(chunk_content_hash) <> ''
-            ),
             CHECK (btrim(blob_sha) <> ''),
             CHECK (btrim(source_url) <> ''),
             CHECK (btrim(raw_url) <> ''),

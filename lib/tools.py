@@ -248,10 +248,8 @@ from lib.arxiv import (  # noqa: E402
 )
 from lib.cutoff import normalize_knowledge_cutoffs  # noqa: E402
 from lib.github_repo import (  # noqa: E402
-    get_github_document_chunk_state_by_id,
     get_github_document_meta_by_id,
     get_github_markdown_content,
-    mark_github_document_chunks_indexed,
 )
 from lib.policy import (  # noqa: E402
     PolicyJurisdiction,
@@ -1126,36 +1124,6 @@ async def get_chunks_ready(
     document_lock = await _get_document_prepare_lock(document_id)
     async with document_lock:
         stats = await _get_chunk_readiness_stats(document_id)
-        if source == 'github':
-            state = await get_github_document_chunk_state_by_id(document_id)
-            if state is None:
-                raise LookupError(f'GitHub document not found: {document_id}')
-            content_hash = str(state.get('content_hash') or '').strip()
-            chunk_content_hash = str(
-                state.get('chunk_content_hash') or ''
-            ).strip()
-            if (
-                stats['total_count'] > 0
-                and chunk_content_hash
-                and chunk_content_hash == content_hash
-                and not dry_run
-            ):
-                return True
-            markdown = str(state.get('content') or '')
-            if not markdown:
-                raise Exception('Document analysis failed')
-            await prepare_document_chunks_for_markdown(
-                document_id,
-                markdown,
-                dry_run=dry_run,
-            )
-            if not dry_run:
-                await mark_github_document_chunks_indexed(
-                    document_id,
-                    content_hash=content_hash,
-                )
-            return True
-
         if stats['total_count'] > 0 and not dry_run:
             return True
 
