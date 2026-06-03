@@ -819,7 +819,6 @@ CREATE TABLE commons.data_github_doc (
     repo_id uuid NOT NULL,
     path text NOT NULL,
     title text DEFAULT ''::text NOT NULL,
-    content_ref text DEFAULT ''::text NOT NULL,
     content_preview text DEFAULT ''::text NOT NULL,
     content_hash text NOT NULL,
     blob_sha text NOT NULL,

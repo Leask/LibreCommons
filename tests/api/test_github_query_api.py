@@ -10,20 +10,16 @@ from dotenv import load_dotenv
 REPO_ROOT = Path(__file__).resolve().parents[2]
 load_dotenv(dotenv_path=REPO_ROOT / '.env')
 
-from lib.document import document_markdown_key
 from lib.db import execute_query, table_name
 from lib.github_repo import (
     GITHUB_DOCUMENT_TABLE,
     GITHUB_REPO_TABLE,
     build_github_identifier,
-    build_github_standard_document_id,
     ensure_github_repo_storage,
 )
 from tests.api.utils import (
     api_path,
     llm_api_key,
-    md_json_path,
-    md_plain_path,
     meta_path,
     request,
 )
@@ -83,8 +79,6 @@ def github_sample(github_repo_spec) -> dict[str, str]:
         'GPU runtime setup, Linux inference deployment, and model serving.'
     )
     content_hash = hashlib.sha256(content.encode('utf-8')).hexdigest()
-    standard_id = build_github_standard_document_id(owner, repo, branch, path)
-    content_ref = document_markdown_key(standard_id)
     asyncio.run(ensure_github_repo_storage())
     source_rows = asyncio.run(
         execute_query(
@@ -115,7 +109,6 @@ def github_sample(github_repo_spec) -> dict[str, str]:
                 repo_id,
                 path,
                 title,
-                content_ref,
                 content_preview,
                 content_hash,
                 blob_sha,
@@ -135,13 +128,11 @@ def github_sample(github_repo_spec) -> dict[str, str]:
                 %s,
                 %s,
                 %s,
-                %s,
                 TRUE,
                 quantize_to_rabitq8(%s::vector)
             )
             ON CONFLICT (repo_id, path) DO UPDATE
             SET title = EXCLUDED.title,
-                content_ref = EXCLUDED.content_ref,
                 content_preview = EXCLUDED.content_preview,
                 content_hash = EXCLUDED.content_hash,
                 blob_sha = EXCLUDED.blob_sha,
@@ -156,7 +147,6 @@ def github_sample(github_repo_spec) -> dict[str, str]:
                 repo_id,
                 path,
                 'GPU Setup Guide',
-                content_ref,
                 ' '.join(content.split()),
                 content_hash,
                 f'blob-{repo}',
@@ -235,7 +225,7 @@ def test_github_repo_management_crud(api_server, github_repo_spec):
     assert deleted[0]['repo'] == github_repo_spec['repo']
 
 
-def test_github_meta_and_missing_markdown_routes(api_server, github_sample):
+def test_github_meta_route(api_server, github_sample):
     meta_resp = request(
         api_server,
         'get',
@@ -246,20 +236,6 @@ def test_github_meta_and_missing_markdown_routes(api_server, github_sample):
     assert paper.get('id') == github_sample['identifier']
     assert paper.get('title') == 'GPU Setup Guide'
     assert paper.get('extended', {}).get('path') == github_sample['path']
-
-    markdown_json_resp = request(
-        api_server,
-        'get',
-        md_json_path(github_sample['identifier']),
-    )
-    assert markdown_json_resp.status_code == 404, markdown_json_resp.text
-
-    markdown_plain_resp = request(
-        api_server,
-        'get',
-        md_plain_path(github_sample['identifier']),
-    )
-    assert markdown_plain_resp.status_code == 404, markdown_plain_resp.text
 
 
 def test_github_query_route(api_server, github_sample):

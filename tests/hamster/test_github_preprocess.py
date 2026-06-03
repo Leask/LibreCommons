@@ -24,7 +24,6 @@ def test_github_preprocess_worker_updates_vector():
             'repo': 'docs',
             'branch': 'main',
             'title': 'Guide',
-            'content_ref': 'github/cache/key/index.md',
             'content_preview': '# Guide',
             'content_hash': 'hash-1',
             'commit_sha': 'commit-1',
@@ -115,7 +114,6 @@ def test_github_preprocess_worker_uses_markdown_helper():
             'branch': 'main',
             'title': 'Guide',
             'content_preview': '# Guide',
-            'content_ref': 'github/cache/key/index.md',
             'content_hash': 'hash-1',
             'commit_sha': 'commit-1',
             'needs_vector': True,
@@ -150,7 +148,7 @@ def test_github_preprocess_worker_uses_markdown_helper():
 
     assert result['stats']['success'] == 1
     assert len(markdown_calls) == 1
-    assert markdown_calls[0]['content_ref'] == 'github/cache/key/index.md'
+    assert markdown_calls[0]['commit_sha'] == 'commit-1'
     assert encode_calls == [
         'Title\nGuide\nContent\n# Guide\nCached full markdown'
     ]
@@ -170,7 +168,6 @@ def test_github_preprocess_worker_touches_updated_at_on_failure():
             'repo': 'docs',
             'branch': 'main',
             'title': 'Guide',
-            'content_ref': 'github/cache/key/index.md',
             'content_preview': '# Guide',
             'content_hash': 'hash-1',
             'commit_sha': 'commit-1',

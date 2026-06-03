@@ -16,7 +16,6 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from lib.db import execute_query, query, table_name
 from lib.document import (
-    document_markdown_key,
     download_cached_markdown,
     normalize_standard_document_id,
     upload_markdown,
@@ -287,7 +286,6 @@ def _github_document_extended_fields(row: dict[str, Any]) -> dict[str, Any]:
         'repo': row.get('repo') or '',
         'branch': row.get('branch') or '',
         'path': row.get('path') or '',
-        'content_ref': row.get('content_ref') or '',
         'blob_sha': row.get('blob_sha') or '',
         'commit_sha': row.get('commit_sha') or '',
         'content_hash': row.get('content_hash') or '',
@@ -555,7 +553,6 @@ async def get_github_document_row_by_identifier(
             repo.branch,
             doc.path,
             doc.title,
-            doc.content_ref,
             doc.content_preview,
             doc.content_hash,
             doc.blob_sha,
@@ -812,7 +809,6 @@ async def query_github_documents(
             repo.branch,
             doc.path,
             doc.title,
-            doc.content_ref,
             doc.content_preview,
             doc.content_hash,
             doc.blob_sha,
@@ -901,7 +897,6 @@ async def query_github_documents(
             repo.branch,
             doc.path,
             doc.title,
-            doc.content_ref,
             doc.content_preview,
             doc.content_hash,
             doc.blob_sha,
@@ -1158,7 +1153,6 @@ class GitHubRepoSyncWorker:
                 path,
                 blob_sha,
                 content_hash,
-                content_ref,
                 content_preview,
                 active
             FROM {GITHUB_DOCUMENT_TABLE}
@@ -1238,7 +1232,6 @@ class GitHubRepoSyncWorker:
         source_url: str,
         raw_url: str,
         head_sha: str,
-        content_ref: str = '',
     ) -> None:
         await self.execute_fn(
             f"""
@@ -1246,14 +1239,13 @@ class GitHubRepoSyncWorker:
             SET active = TRUE,
                 source_url = %s,
                 raw_url = %s,
-                content_ref = COALESCE(NULLIF(%s, ''), content_ref),
                 commit_sha = %s,
                 synced_at = CURRENT_TIMESTAMP,
                 updated_at = CURRENT_TIMESTAMP
             WHERE repo_id = %s::uuid
               AND path = %s
             """.strip(),
-            (source_url, raw_url, content_ref, head_sha, source_id, path),
+            (source_url, raw_url, head_sha, source_id, path),
             access_mode='primary',
         )
 
@@ -1269,7 +1261,6 @@ class GitHubRepoSyncWorker:
         source_url: str,
         raw_url: str,
         head_sha: str,
-        content_ref: str,
     ) -> None:
         content_preview = _github_content_summary(
             content,
@@ -1281,7 +1272,6 @@ class GitHubRepoSyncWorker:
                 repo_id,
                 path,
                 title,
-                content_ref,
                 content_preview,
                 content_hash,
                 blob_sha,
@@ -1300,12 +1290,10 @@ class GitHubRepoSyncWorker:
                 %s,
                 %s,
                 %s,
-                %s,
                 TRUE
             )
             ON CONFLICT (repo_id, path) DO UPDATE
             SET title = EXCLUDED.title,
-                content_ref = EXCLUDED.content_ref,
                 content_preview = EXCLUDED.content_preview,
                 content_hash = EXCLUDED.content_hash,
                 blob_sha = EXCLUDED.blob_sha,
@@ -1326,7 +1314,6 @@ class GitHubRepoSyncWorker:
                 source_id,
                 path,
                 title,
-                content_ref,
                 content_preview,
                 content_hash,
                 blob_sha,
@@ -1425,7 +1412,6 @@ class GitHubRepoSyncWorker:
                 branch,
                 entry.path,
             )
-            content_ref = document_markdown_key(standard_id)
 
             if (
                 current is not None
@@ -1439,10 +1425,6 @@ class GitHubRepoSyncWorker:
                         source_url=source_url,
                         raw_url=raw_url,
                         head_sha=head_sha,
-                        content_ref=(
-                            str(current.get('content_ref') or '').strip()
-                            or content_ref
-                        ),
                     )
                 continue
 
@@ -1456,7 +1438,7 @@ class GitHubRepoSyncWorker:
             content_hash = hash_github_document_content(content)
 
             if not GlobalConfig.DRYRUN:
-                cached_ref = await _cache_github_markdown_best_effort(
+                await _cache_github_markdown_best_effort(
                     standard_id,
                     content,
                     content_hash=content_hash,
@@ -1471,7 +1453,6 @@ class GitHubRepoSyncWorker:
                     source_url=source_url,
                     raw_url=raw_url,
                     head_sha=head_sha,
-                    content_ref=cached_ref or content_ref,
                 )
 
             if current is None:

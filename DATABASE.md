@@ -88,8 +88,7 @@ There are three kinds of tables:
   - synced Markdown documents for tracked GitHub repos
   - unique per `(repo_id, path)`
   - stores source URLs, raw URL references, blob SHA, content SHA-256,
-    document-cache `content_ref`, short `content_preview`, active state, and
-    vector
+    short `content_preview`, active state, and vector
   - full Markdown is stored in the document cache and read back by
     `content_hash`-checked cache lookup; cache misses fetch GitHub raw content
     by indexed `commit_sha` and write it back to the cache

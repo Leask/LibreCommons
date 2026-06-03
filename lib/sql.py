@@ -972,7 +972,6 @@ def build_github_repo_storage_statements(
                 ON DELETE CASCADE,
             path TEXT NOT NULL,
             title TEXT NOT NULL DEFAULT '',
-            content_ref TEXT NOT NULL DEFAULT '',
             content_preview TEXT NOT NULL DEFAULT '',
             content_hash TEXT NOT NULL,
             blob_sha TEXT NOT NULL,
@@ -994,11 +993,11 @@ def build_github_repo_storage_statements(
         """.strip(),
         f"""
         ALTER TABLE {document_table_name}
-        ADD COLUMN IF NOT EXISTS content_ref TEXT NOT NULL DEFAULT ''
+        ADD COLUMN IF NOT EXISTS content_preview TEXT NOT NULL DEFAULT ''
         """.strip(),
         f"""
         ALTER TABLE {document_table_name}
-        ADD COLUMN IF NOT EXISTS content_preview TEXT NOT NULL DEFAULT ''
+        DROP COLUMN IF EXISTS content_ref
         """.strip(),
         f"""
         ALTER TABLE {document_table_name}
@@ -1187,7 +1186,6 @@ def build_claim_github_document_preprocess_sql(
                 repo.repo,
                 repo.branch,
                 item.title,
-                item.content_ref,
                 item.content_preview,
                 item.content_hash,
                 item.commit_sha,
@@ -1236,7 +1234,6 @@ def build_claim_github_document_preprocess_sql(
             candidate.repo,
             candidate.branch,
             candidate.title,
-            candidate.content_ref,
             candidate.content_preview,
             candidate.content_hash,
             candidate.commit_sha,
