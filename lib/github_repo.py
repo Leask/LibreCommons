@@ -279,23 +279,6 @@ def _github_content_summary(content: str, *, limit: int) -> str:
     return text[:limit]
 
 
-def _github_document_extended_fields(row: dict[str, Any]) -> dict[str, Any]:
-    return {
-        'repo_id': row.get('repo_id') or '',
-        'owner': row.get('owner') or '',
-        'repo': row.get('repo') or '',
-        'branch': row.get('branch') or '',
-        'path': row.get('path') or '',
-        'blob_sha': row.get('blob_sha') or '',
-        'commit_sha': row.get('commit_sha') or '',
-        'content_hash': row.get('content_hash') or '',
-        'raw_url': row.get('raw_url') or '',
-        'active': bool(row.get('active')),
-        'synced_at': str(row.get('synced_at') or ''),
-        'updated_at': str(row.get('updated_at') or ''),
-    }
-
-
 def pack_github_document_meta(
     row: dict[str, Any],
     *,
@@ -311,6 +294,20 @@ def pack_github_document_meta(
         row.get('content_preview') or '',
         limit=max(0, int(snippet_chars)),
     )
+    extended = {
+        'repo_id': row.get('repo_id') or '',
+        'owner': row.get('owner') or '',
+        'repo': row.get('repo') or '',
+        'branch': row.get('branch') or '',
+        'path': row.get('path') or '',
+        'blob_sha': row.get('blob_sha') or '',
+        'commit_sha': row.get('commit_sha') or '',
+        'content_hash': row.get('content_hash') or '',
+        'raw_url': row.get('raw_url') or '',
+        'active': bool(row.get('active')),
+        'synced_at': str(row.get('synced_at') or ''),
+        'updated_at': str(row.get('updated_at') or ''),
+    }
     return pack_document_meta({
         'id': identifier,
         'doi': '',
@@ -328,7 +325,7 @@ def pack_github_document_meta(
         'url_markdown': (
             f'{base_url}/api/markdown/plain/{quote(identifier, safe=":/@")}'
         ),
-    }, _github_document_extended_fields(row))
+    }, extended)
 
 
 async def ensure_github_repo_storage() -> None:
@@ -630,44 +627,37 @@ async def get_github_markdown_from_cache_or_source(
     )
     content_hash = str(row.get('content_hash') or '').strip()
 
-    cached_content = await _download_github_cached_markdown(
-        standard_id,
-        content_hash=content_hash,
-    )
-    if cached_content is not None:
-        return cached_content
-
-    upstream_content = await _fetch_github_source_markdown(row, client=client)
-    if upstream_content is None:
-        return None
-    if content_hash and hash_github_document_content(upstream_content) != content_hash:
-        logger.warning(
-            'Ignoring GitHub source markdown for %s; content_hash mismatch',
+    try:
+        cached_content = await download_cached_markdown(standard_id)
+    except Exception as exc:
+        logger.debug(
+            'GitHub markdown cache read failed for %s: %s',
             standard_id,
+            exc,
         )
-        return None
+        cached_content = None
+    if cached_content is not None:
+        if (
+            content_hash
+            and hash_github_document_content(cached_content) != content_hash
+        ):
+            logger.warning(
+                'Ignoring stale GitHub markdown cache for %s; '
+                'content_hash mismatch',
+                standard_id,
+            )
+        else:
+            return cached_content
 
-    await _cache_github_markdown_best_effort(
-        standard_id,
-        upstream_content,
-        content_hash=content_hash,
-    )
-    return upstream_content
-
-
-async def _fetch_github_source_markdown(
-    row: dict[str, Any],
-    *,
-    client: 'GitHubRepoClient | None',
-) -> str | None:
     owner = str(row.get('owner') or '').strip()
     repo = str(row.get('repo') or '').strip()
     commit_sha = str(row.get('commit_sha') or '').strip()
     path = str(row.get('path') or '').strip()
     if not all((owner, repo, commit_sha, path)):
         return None
+
     try:
-        return await (client or GitHubRepoClient()).fetch_raw_text(
+        upstream_content = await (client or GitHubRepoClient()).fetch_raw_text(
             owner,
             repo,
             commit_sha,
@@ -684,30 +674,21 @@ async def _fetch_github_source_markdown(
         )
         return None
 
-
-async def _download_github_cached_markdown(
-    standard_id: str,
-    *,
-    content_hash: str,
-) -> str | None:
-    try:
-        markdown = await download_cached_markdown(standard_id)
-    except Exception as exc:
-        logger.debug(
-            'GitHub markdown cache read failed for %s: %s',
-            standard_id,
-            exc,
-        )
+    if upstream_content is None:
         return None
-    if markdown is None:
-        return None
-    if content_hash and hash_github_document_content(markdown) != content_hash:
+    if content_hash and hash_github_document_content(upstream_content) != content_hash:
         logger.warning(
-            'Ignoring stale GitHub markdown cache for %s; content_hash mismatch',
+            'Ignoring GitHub source markdown for %s; content_hash mismatch',
             standard_id,
         )
         return None
-    return markdown
+
+    await _cache_github_markdown_best_effort(
+        standard_id,
+        upstream_content,
+        content_hash=content_hash,
+    )
+    return upstream_content
 
 
 async def _cache_github_markdown_best_effort(
@@ -732,14 +713,6 @@ async def _cache_github_markdown_best_effort(
         return None
 
 
-def _normalize_repo_filters(values: Sequence[str] | None) -> list[str]:
-    normalized: list[str] = []
-    for value in values or []:
-        owner, repo = parse_github_repo_spec(str(value or ''))
-        normalized.append(f'{owner}/{repo}')
-    return normalized
-
-
 async def query_github_documents(
     topic: str,
     max_results: int = DEFAULT_RESULTS,
@@ -761,7 +734,10 @@ async def query_github_documents(
             logger.warning('GitHub query refinement failed: %s', exc)
 
     limit = max(1, min(int(max_results), MAX_RESULTS))
-    repo_filters = _normalize_repo_filters(cfg.repos)
+    repo_filters: list[str] = []
+    for value in cfg.repos or []:
+        owner, repo = parse_github_repo_spec(str(value or ''))
+        repo_filters.append(f'{owner}/{repo}')
     branch_filter = _normalize_branch(cfg.branch) if cfg.branch else None
     query_vector = None
     try:
