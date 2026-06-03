@@ -92,6 +92,9 @@ There are three kinds of tables:
   - full Markdown is stored in the document cache and read back by
     `content_hash`-checked cache lookup; cache misses fetch GitHub raw content
     by indexed `commit_sha` and write it back to the cache
+  - file-level vectors are retained as a candidate recall layer; candidate
+    documents can be lazily chunked into `commons.sys_chunks` for in-file
+    matching snippets
   - supports API lookup by canonical identifier:
     `GitHub:<owner>/<repo>@<branch>:<path>`
 
@@ -125,8 +128,10 @@ There are three kinds of tables:
 ### On-the-fly document chunk state
 
 - `commons.sys_chunks`
-  - used for arXiv and PubMed on-the-fly analysis preparation
+  - used for arXiv, PubMed, and GitHub on-the-fly analysis preparation
   - chunk rows are ephemeral operational state
+  - GitHub rows carry the source file `content_hash` so stale chunks can be
+    detected and rebuilt after file updates
   - invariant: `vector rabitq8(256) NOT NULL`
 
 ### Upstream rate-limiting / gate state

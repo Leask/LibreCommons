@@ -103,6 +103,9 @@ class QueryConfigurationGitHub(BaseModel):
     repos: list[str] = Field(default_factory=list)
     branch: str | None = None
     snippet_chars: int = GITHUB_DEFAULT_SNIPPET_CHARS
+    chunk_search: bool = True
+    chunk_candidate_docs: int = 8
+    chunks_per_document: int = 2
 
     model_config = ConfigDict(extra='forbid')
 
@@ -308,6 +311,9 @@ def pack_github_document_meta(
         'synced_at': str(row.get('synced_at') or ''),
         'updated_at': str(row.get('updated_at') or ''),
     }
+    matching_chunks = row.get('matching_chunks')
+    if matching_chunks:
+        extended['matching_chunks'] = matching_chunks
     return pack_document_meta({
         'id': identifier,
         'doi': '',
@@ -929,6 +935,48 @@ async def query_github_documents(
     else:
         rows = rows[:limit]
 
+    if cfg.chunk_search and rows:
+        chunk_candidate_docs = max(
+            0,
+            min(int(cfg.chunk_candidate_docs), len(rows)),
+        )
+        chunks_per_document = max(0, int(cfg.chunks_per_document))
+        if chunk_candidate_docs and chunks_per_document:
+            try:
+                from lib.tools import query_chunks_in_document  # noqa: PLC0415
+
+                enriched_rows: list[dict[str, Any]] = []
+                for index, row in enumerate(rows):
+                    if index >= chunk_candidate_docs:
+                        enriched_rows.append(row)
+                        continue
+                    identifier = build_github_identifier(
+                        str(row.get('owner') or ''),
+                        str(row.get('repo') or ''),
+                        str(row.get('branch') or ''),
+                        str(row.get('path') or ''),
+                    )
+                    try:
+                        matching_chunks = await query_chunks_in_document(
+                            identifier,
+                            [query_text],
+                            chunks_per_document,
+                        )
+                    except Exception as exc:
+                        logger.debug(
+                            'GitHub chunk search skipped for %s: %s',
+                            identifier,
+                            exc,
+                        )
+                        matching_chunks = []
+                    if matching_chunks:
+                        row = dict(row)
+                        row['matching_chunks'] = matching_chunks
+                    enriched_rows.append(row)
+                rows = enriched_rows
+            except Exception as exc:
+                logger.warning('GitHub chunk search failed: %s', exc)
+
     return [
         pack_github_document_meta(
             row,
@@ -1414,6 +1462,23 @@ class GitHubRepoSyncWorker:
             content_hash = hash_github_document_content(content)
 
             if not GlobalConfig.DRYRUN:
+                if (
+                    current is not None
+                    and str(current.get('content_hash') or '').strip()
+                    != content_hash
+                ):
+                    await self.execute_fn(
+                        f'DELETE FROM {SYS_CHUNKS_TABLE} WHERE document_id = %s',
+                        (
+                            build_github_identifier(
+                                owner,
+                                repo,
+                                branch,
+                                entry.path,
+                            ),
+                        ),
+                        access_mode='primary',
+                    )
                 await _cache_github_markdown_best_effort(
                     standard_id,
                     content,

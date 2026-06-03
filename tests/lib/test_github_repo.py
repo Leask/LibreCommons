@@ -489,6 +489,62 @@ def test_query_github_documents_uses_full_embedding_vector(monkeypatch):
     assert all(value == [0.1, 0.2, 0.3] for value in vector_params)
 
 
+def test_query_github_documents_adds_matching_chunks(monkeypatch):
+    import lib.tools as tools
+
+    async def fake_query(sql, params=None, **kwargs):
+        assert 'FROM commons.data_github_doc AS doc' in sql
+        assert params is not None
+        assert kwargs == {'access_mode': 'read'}
+        return [{
+            'id': 'doc-1',
+            'repo_id': 'repo-1',
+            'owner': 'ii',
+            'repo': 'docs',
+            'branch': 'main',
+            'path': 'guide.md',
+            'title': 'Guide',
+            'content_preview': 'Guide preview',
+            'content_hash': 'hash-1',
+            'blob_sha': 'blob-1',
+            'source_url': 'https://github.com/ii/docs/blob/main/guide.md',
+            'raw_url': 'https://raw.githubusercontent.com/ii/docs/main/guide.md',
+            'commit_sha': 'commit-1',
+            'active': True,
+            'synced_at': None,
+            'updated_at': None,
+            'bm25_score': 1.0,
+        }]
+
+    async def fake_text_encode(_value, query=False):
+        assert query is True
+        return None
+
+    async def fake_query_chunks(document_id, topic, limit):
+        assert document_id == 'GitHub:ii/docs@main:guide.md'
+        assert topic == ['runtime setup']
+        assert limit == 2
+        return ['runtime chunk']
+
+    monkeypatch.setattr(
+        github_repo,
+        'ensure_github_repo_storage',
+        lambda: asyncio.sleep(0),
+    )
+    monkeypatch.setattr(github_repo, 'text_encode', fake_text_encode)
+    monkeypatch.setattr(tools, 'query_chunks_in_document', fake_query_chunks)
+
+    rows = asyncio.run(
+        github_repo.query_github_documents(
+            'runtime setup',
+            max_results=3,
+            query_fn=fake_query,
+        )
+    )
+
+    assert rows[0]['extended']['matching_chunks'] == ['runtime chunk']
+
+
 def test_github_sync_worker_noops_when_head_unchanged(monkeypatch):
     query_calls = []
     execute_calls = []
@@ -645,18 +701,21 @@ def test_github_sync_worker_skips_unchanged_fetch_and_deactivates_removed(
                     'id': 'doc-1',
                     'path': 'same.md',
                     'blob_sha': 'blob-same',
+                    'content_hash': 'hash-same',
                     'active': True,
                 },
                 {
                     'id': 'doc-2',
                     'path': 'changed.md',
                     'blob_sha': 'blob-changed-old',
+                    'content_hash': 'hash-old',
                     'active': True,
                 },
                 {
                     'id': 'doc-3',
                     'path': 'removed.md',
                     'blob_sha': 'blob-removed',
+                    'content_hash': 'hash-removed',
                     'active': True,
                 },
             ]
@@ -709,6 +768,16 @@ def test_github_sync_worker_skips_unchanged_fetch_and_deactivates_removed(
         sql.startswith(f'UPDATE {github_repo.GITHUB_DOCUMENT_TABLE}')
         and 'SET active = TRUE' in sql
         for sql, _, _ in execute_calls
+    )
+    chunk_deletes = [
+        (sql, params, kwargs)
+        for sql, params, kwargs in execute_calls
+        if sql.startswith(f'DELETE FROM {github_repo.SYS_CHUNKS_TABLE}')
+    ]
+    assert chunk_deletes[0] == (
+        f'DELETE FROM {github_repo.SYS_CHUNKS_TABLE} WHERE document_id = %s',
+        ('GitHub:ii/docs@main:changed.md',),
+        {'access_mode': 'primary'},
     )
     upserts = [
         (sql, params, kwargs)

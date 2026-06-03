@@ -120,7 +120,9 @@ It auto-creates the operational tables it owns:
 It also relies on lazy shared operational tables:
 
 - `commons.sys_chunks`
-  - created on demand when arXiv or PubMed document analysis needs chunk prep
+  - created on demand when arXiv, PubMed, or GitHub document analysis needs
+    chunk prep
+  - GitHub chunk rows are tied to the source file `content_hash`
 - `commons.sys_locks`
   - created lazily by upstream gating helpers
 

@@ -1618,9 +1618,14 @@ def build_sys_chunks_storage_statements(
             id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
             document_id TEXT NOT NULL,
             chunk_id INTEGER NOT NULL,
+            content_hash TEXT NOT NULL DEFAULT '',
             content TEXT NOT NULL,
             updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
         )
+        """.strip(),
+        f"""
+        ALTER TABLE {table_name}
+        ADD COLUMN IF NOT EXISTS content_hash TEXT NOT NULL DEFAULT ''
         """.strip(),
         f"""
         ALTER TABLE {table_name}
@@ -1644,6 +1649,10 @@ def build_sys_chunks_storage_statements(
         ON {table_name} (document_id)
         """.strip(),
         f"""
+        CREATE INDEX IF NOT EXISTS sys_chunks__document_id_content_hash__idx
+        ON {table_name} (document_id, content_hash)
+        """.strip(),
+        f"""
         CREATE INDEX IF NOT EXISTS sys_chunks__chunk_id__idx
         ON {table_name} (chunk_id)
         """.strip(),
@@ -1659,7 +1668,11 @@ def build_get_chunk_readiness_stats_sql(
     table_name: str,
 ) -> str:
     return f"""
-        SELECT COUNT(*)::int AS total_count
+        SELECT
+            COUNT(*)::int AS total_count,
+            COUNT(*) FILTER (
+                WHERE (%s IS NULL OR content_hash = %s)
+            )::int AS matching_count
         FROM {table_name}
         WHERE document_id = %s
     """.strip()
@@ -1673,12 +1686,14 @@ def build_upsert_document_chunk_sql(
         INSERT INTO {table_name} (
             document_id,
             chunk_id,
+            content_hash,
             content,
             vector
         )
-        VALUES (%s, %s, %s, quantize_to_rabitq8(%s::vector))
+        VALUES (%s, %s, %s, %s, quantize_to_rabitq8(%s::vector))
         ON CONFLICT (document_id, chunk_id)
         DO UPDATE SET
+            content_hash = EXCLUDED.content_hash,
             content = EXCLUDED.content,
             vector = EXCLUDED.vector,
             updated_at = NOW()

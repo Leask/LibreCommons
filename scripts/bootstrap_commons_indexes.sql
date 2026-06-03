@@ -789,6 +789,13 @@ CREATE INDEX sys_chunks__document_id__idx ON commons.sys_chunks USING btree (doc
 
 
 --
+-- Name: sys_chunks__document_id_content_hash__idx; Type: INDEX; Schema: commons; Owner: -
+--
+
+CREATE INDEX sys_chunks__document_id_content_hash__idx ON commons.sys_chunks USING btree (document_id, content_hash);
+
+
+--
 -- Name: sys_chunks__document_id_chunk_id__uidx; Type: INDEX; Schema: commons; Owner: -
 --
 

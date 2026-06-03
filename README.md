@@ -156,6 +156,8 @@ GitHub repo management and document access are also exposed through the API:
   - list tracked repos and sync status
 - `POST /api/query/github`
   - search synced GitHub markdown documents
+  - by default, top file-level candidates are lazily chunked and enriched with
+    matching chunk snippets
 - `GET /api/meta/GitHub:<owner>/<repo>@<branch>:<path>`
 - `GET /api/markdown/plain/GitHub:<owner>/<repo>@<branch>:<path>`
 - `GET /api/markdown/json/GitHub:<owner>/<repo>@<branch>:<path>`
@@ -317,8 +319,10 @@ Convenience scripts:
 - REST and MCP must stay behaviorally aligned.
 - A2A should stay aligned at the corpus/tool level, but remains the
   conversational agent surface rather than a deterministic RPC layer.
-- arXiv and PubMed support on-the-fly markdown and chunk preparation through
-  `commons.sys_chunks`.
+- arXiv, PubMed, and GitHub support on-the-fly markdown and chunk preparation
+  through `commons.sys_chunks`.
+- GitHub chunk rows are versioned by the source file `content_hash` and are
+  rebuilt when the tracked file content changes.
 - Policy chunks are precomputed in the per-jurisdiction
   `commons.data_policy_*_chunks` tables.
 - Legacy schema migrations are no longer part of the supported runtime.

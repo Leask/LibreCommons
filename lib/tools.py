@@ -45,6 +45,22 @@ CHUNK_EMBED_CONCURRENCY = max(
     1,
     int(os.getenv('DOCUMENT_CHUNK_EMBED_CONCURRENCY', '16')),
 )
+DOCUMENT_CHUNK_SIZE = max(
+    256,
+    int(os.getenv('DOCUMENT_CHUNK_SIZE', '1024')),
+)
+DOCUMENT_CHUNK_OVERLAP = max(
+    0,
+    int(os.getenv('DOCUMENT_CHUNK_OVERLAP', '1')),
+)
+GITHUB_DOCUMENT_CHUNK_SIZE = max(
+    256,
+    int(os.getenv('GITHUB_DOCUMENT_CHUNK_SIZE', str(DOCUMENT_CHUNK_SIZE))),
+)
+GITHUB_DOCUMENT_CHUNK_OVERLAP = max(
+    0,
+    int(os.getenv('GITHUB_DOCUMENT_CHUNK_OVERLAP', str(DOCUMENT_CHUNK_OVERLAP))),
+)
 
 MARKDOWN_PATTERN = re.compile(r'MARKDOWN:\s*([A-Za-z0-9\.\_\-\:/]+)')
 MARKDOWN_EXPAND_ERROR = (
@@ -248,6 +264,7 @@ from lib.arxiv import (  # noqa: E402
 )
 from lib.cutoff import normalize_knowledge_cutoffs  # noqa: E402
 from lib.github_repo import (  # noqa: E402
+    get_github_document_row_by_identifier,
     get_github_document_meta_by_id,
     get_github_markdown_content,
 )
@@ -931,15 +948,19 @@ async def ensure_document_chunk_storage() -> None:
         _chunk_storage_ready = True
 
 
-async def _get_chunk_readiness_stats(document_id: str) -> dict:
+async def _get_chunk_readiness_stats(
+    document_id: str,
+    *,
+    content_hash: str | None = None,
+) -> dict:
     rows = await execute_query(
         build_get_chunk_readiness_stats_sql(
             table_name=DOCUMENT_CHUNKS_TABLE,
         ),
-        (document_id,),
+        (content_hash, content_hash, document_id),
         access_mode='read',
     )
-    return rows[0] if rows else {'total_count': 0}
+    return rows[0] if rows else {'total_count': 0, 'matching_count': 0}
 
 
 async def _upsert_document_chunk(
@@ -948,12 +969,13 @@ async def _upsert_document_chunk(
     content: str,
     vector: list[float],
     *,
+    content_hash: str = '',
     dry_run: bool = False,
 ) -> None:
     sql = build_upsert_document_chunk_sql(
         table_name=DOCUMENT_CHUNKS_TABLE,
     )
-    values = (document_id, chunk_id, content, vector)
+    values = (document_id, chunk_id, content_hash, content, vector)
 
     if dry_run:
         logger.info(
@@ -971,6 +993,7 @@ async def _embed_and_store_chunk(
     chunk_id: int,
     content: str,
     *,
+    content_hash: str = '',
     dry_run: bool = False,
 ) -> None:
     vector = await text_encode(content)
@@ -984,6 +1007,7 @@ async def _embed_and_store_chunk(
         chunk_id,
         content,
         vector,
+        content_hash=content_hash,
         dry_run=dry_run,
     )
 
@@ -992,6 +1016,7 @@ async def _prepare_document_chunks(
     document_id: str,
     chunks: list[str],
     *,
+    content_hash: str = '',
     dry_run: bool = False,
 ) -> None:
     if dry_run:
@@ -1018,6 +1043,7 @@ async def _prepare_document_chunks(
                 document_id,
                 chunk_id,
                 content,
+                content_hash=content_hash,
                 dry_run=dry_run,
             )
 
@@ -1058,25 +1084,32 @@ async def prepare_document_chunks_for_markdown(
     document_id: str,
     markdown: str,
     *,
+    content_hash: str = '',
+    chunk_size: int = DOCUMENT_CHUNK_SIZE,
+    chunk_overlap: int = DOCUMENT_CHUNK_OVERLAP,
     dry_run: bool = False,
 ) -> bool:
     await ensure_document_chunk_storage()
     chunk_started_at = time.perf_counter()
-    chunks = chunk(markdown)
+    chunks = chunk(markdown, size=chunk_size, overlap=chunk_overlap)
     chunk_elapsed = time.perf_counter() - chunk_started_at
     if not chunks:
         raise Exception('Document chunking failed: No chunks produced')
     logger.info(
         'Preparing sys_chunks for %s: chunks=%s markdown_chars=%s '
-        'chunk_elapsed=%.3fs',
+        'content_hash=%s chunk_size=%s chunk_overlap=%s chunk_elapsed=%.3fs',
         document_id,
         len(chunks),
         len(markdown),
+        content_hash,
+        chunk_size,
+        chunk_overlap,
         chunk_elapsed,
     )
     await _prepare_document_chunks(
         document_id,
         chunks,
+        content_hash=content_hash,
         dry_run=dry_run,
     )
     return True
@@ -1096,6 +1129,18 @@ async def get_chunks_ready(
         raise ValueError(
             f'Chunk preparation is not supported for source: {source}'
         )
+    content_hash: str | None = None
+    chunk_size = DOCUMENT_CHUNK_SIZE
+    chunk_overlap = DOCUMENT_CHUNK_OVERLAP
+    if source == 'github':
+        row = await get_github_document_row_by_identifier(document_id)
+        if row is None:
+            raise Exception('GitHub document not found')
+        content_hash = str(row.get('content_hash') or '').strip()
+        if not content_hash:
+            raise Exception('GitHub document content_hash missing')
+        chunk_size = GITHUB_DOCUMENT_CHUNK_SIZE
+        chunk_overlap = GITHUB_DOCUMENT_CHUNK_OVERLAP
 
     await ensure_document_chunk_storage()
 
@@ -1108,9 +1153,22 @@ async def get_chunks_ready(
 
     document_lock = await _get_document_prepare_lock(document_id)
     async with document_lock:
-        stats = await _get_chunk_readiness_stats(document_id)
-        if stats['total_count'] > 0 and not dry_run:
+        stats = await _get_chunk_readiness_stats(
+            document_id,
+            content_hash=content_hash,
+        )
+        if (
+            stats['total_count'] > 0
+            and stats.get('matching_count', 0) == stats['total_count']
+            and not dry_run
+        ):
             return True
+        if content_hash and stats['total_count'] > 0 and not dry_run:
+            await execute_query(
+                f'DELETE FROM {DOCUMENT_CHUNKS_TABLE} WHERE document_id = %s',
+                (document_id,),
+                access_mode='primary',
+            )
 
         markdown = await fetch_markdown_by_id_for_analysis(document_id)
         if not markdown:
@@ -1119,6 +1177,9 @@ async def get_chunks_ready(
         await prepare_document_chunks_for_markdown(
             document_id,
             markdown,
+            content_hash=content_hash or '',
+            chunk_size=chunk_size,
+            chunk_overlap=chunk_overlap,
             dry_run=dry_run,
         )
 

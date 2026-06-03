@@ -15,9 +15,10 @@ async def test_get_chunks_ready_returns_when_vectors_already_exist(monkeypatch):
     async def fake_ensure_storage():
         return None
 
-    async def fake_stats(document_id):
+    async def fake_stats(document_id, *, content_hash=None):
         assert document_id == 'arxiv:2411.01830'
-        return {'total_count': 3}
+        assert content_hash is None
+        return {'total_count': 3, 'matching_count': 3}
 
     async def fail_fetch(_document_id):
         raise AssertionError('markdown fetch should not run')
@@ -37,13 +38,16 @@ async def test_get_chunks_ready_streams_chunk_upserts(monkeypatch):
     async def fake_ensure_storage():
         return None
 
-    async def fake_stats(_document_id):
-        return {'total_count': 0}
+    async def fake_stats(_document_id, *, content_hash=None):
+        assert content_hash is None
+        return {'total_count': 0, 'matching_count': 0}
 
     async def fake_fetch(_document_id):
         return 'ignored markdown'
 
-    def fake_chunk(_markdown):
+    def fake_chunk(_markdown, *, size=1024, overlap=1):
+        assert size == tools.DOCUMENT_CHUNK_SIZE
+        assert overlap == tools.DOCUMENT_CHUNK_OVERLAP
         return ['first chunk', 'second chunk']
 
     async def fake_text_encode(value, query=False):
@@ -59,6 +63,7 @@ async def test_get_chunks_ready_streams_chunk_upserts(monkeypatch):
         normalized_sql = ' '.join(sql.split())
         if 'INSERT INTO commons.sys_chunks' in normalized_sql:
             insert_order.append(values[1])
+            assert values[2] == ''
             return []
         if normalized_sql.startswith('DELETE FROM commons.sys_chunks'):
             return []
