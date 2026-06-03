@@ -828,7 +828,6 @@ CREATE TABLE commons.data_github_doc (
     active boolean DEFAULT true NOT NULL,
     synced_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
     updated_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
-    vector public.rabitq8(256),
     CONSTRAINT data_github_doc_blob_sha_nonempty CHECK ((btrim(blob_sha) <> ''::text)),
     CONSTRAINT data_github_doc_commit_sha_nonempty CHECK ((btrim(commit_sha) <> ''::text)),
     CONSTRAINT data_github_doc_content_hash_nonempty CHECK ((btrim(content_hash) <> ''::text)),

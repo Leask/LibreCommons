@@ -136,7 +136,6 @@ Run hamster for one dataset only:
 ```bash
 python3 -m hamster arxiv
 python3 -m hamster github-sync
-python3 -m hamster github-preprocess
 python3 -m hamster pubmed
 ```
 
@@ -156,8 +155,8 @@ GitHub repo management and document access are also exposed through the API:
   - list tracked repos and sync status
 - `POST /api/query/github`
   - search synced GitHub markdown documents
-  - by default, top file-level candidates are lazily chunked and enriched with
-    matching chunk snippets
+  - searches GitHub document chunks and aggregates matching chunks back to
+    file-level results
 - `GET /api/meta/GitHub:<owner>/<repo>@<branch>:<path>`
 - `GET /api/markdown/plain/GitHub:<owner>/<repo>@<branch>:<path>`
 - `GET /api/markdown/json/GitHub:<owner>/<repo>@<branch>:<path>`

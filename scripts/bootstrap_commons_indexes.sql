@@ -462,18 +462,6 @@ CREATE INDEX data_github_doc__repo_id_active_path__idx ON commons.data_github_do
 
 
 --
--- Name: data_github_doc__vector__vchord_idx; Type: INDEX; Schema: commons; Owner: -
---
-
-CREATE INDEX data_github_doc__vector__vchord_idx ON commons.data_github_doc USING vchordrq (vector public.rabitq8_l2_ops) WITH (options='
-    [build.internal]
-    lists = [512]
-    build_threads = 4
-    spherical_centroids = false
-', probes='128') WHERE (vector IS NOT NULL);
-
-
---
 -- Name: data_github_repo__enabled_updated_at__idx; Type: INDEX; Schema: commons; Owner: -
 --
 

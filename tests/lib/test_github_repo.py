@@ -454,48 +454,16 @@ def test_list_github_repo_sources_groups_all_selected_repo_columns(monkeypatch):
     assert captured['kwargs'] == {'access_mode': 'primary'}
 
 
-def test_query_github_documents_uses_full_embedding_vector(monkeypatch):
+def test_query_github_documents_searches_chunks_not_file_vectors(monkeypatch):
     captured = {}
 
     async def fake_query(sql, params=None, **kwargs):
         captured['sql'] = sql
         captured['params'] = params
         captured['kwargs'] = kwargs
-        return []
-
-    async def fake_text_encode(_value, query=False):
-        assert query is True
-        return [0.1, 0.2, 0.3]
-
-    monkeypatch.setattr(
-        github_repo,
-        'ensure_github_repo_storage',
-        lambda: asyncio.sleep(0),
-    )
-    monkeypatch.setattr(github_repo, 'text_encode', fake_text_encode)
-
-    rows = asyncio.run(
-        github_repo.query_github_documents(
-            'gpu runtime setup',
-            query_fn=fake_query,
-        )
-    )
-
-    assert rows == []
-    params = captured['params']
-    assert params is not None
-    vector_params = params[1:9]
-    assert vector_params
-    assert all(value == [0.1, 0.2, 0.3] for value in vector_params)
-
-
-def test_query_github_documents_adds_matching_chunks(monkeypatch):
-    import lib.tools as tools
-
-    async def fake_query(sql, params=None, **kwargs):
-        assert 'FROM commons.data_github_doc AS doc' in sql
-        assert params is not None
-        assert kwargs == {'access_mode': 'read'}
+        assert f'FROM {github_repo.GITHUB_DOCUMENT_TABLE} AS doc' in sql
+        assert f'INNER JOIN {github_repo.SYS_CHUNKS_TABLE} AS chunk' in sql
+        assert 'doc.vector' not in sql
         return [{
             'id': 'doc-1',
             'repo_id': 'repo-1',
@@ -513,18 +481,16 @@ def test_query_github_documents_adds_matching_chunks(monkeypatch):
             'active': True,
             'synced_at': None,
             'updated_at': None,
+            'chunk_id': 0,
+            'chunk_content': 'runtime chunk',
+            'vector_distance': 0.1,
             'bm25_score': 1.0,
+            'hybrid_score': 1.0,
         }]
 
     async def fake_text_encode(_value, query=False):
         assert query is True
-        return None
-
-    async def fake_query_chunks(document_id, topic, limit):
-        assert document_id == 'GitHub:ii/docs@main:guide.md'
-        assert topic == ['runtime setup']
-        assert limit == 2
-        return ['runtime chunk']
+        return [0.1, 0.2, 0.3]
 
     monkeypatch.setattr(
         github_repo,
@@ -532,7 +498,89 @@ def test_query_github_documents_adds_matching_chunks(monkeypatch):
         lambda: asyncio.sleep(0),
     )
     monkeypatch.setattr(github_repo, 'text_encode', fake_text_encode)
-    monkeypatch.setattr(tools, 'query_chunks_in_document', fake_query_chunks)
+
+    rows = asyncio.run(
+        github_repo.query_github_documents(
+            'gpu runtime setup',
+            config=github_repo.QueryConfigurationGitHub(
+                chunk_prepare_documents=0,
+            ),
+            query_fn=fake_query,
+        )
+    )
+
+    assert rows[0]['extended']['matching_chunks'] == ['runtime chunk']
+    params = captured['params']
+    assert params is not None
+    assert params[0] == 'gpu runtime setup'
+    assert params[1] == [0.1, 0.2, 0.3]
+
+
+def test_query_github_documents_adds_matching_chunks(monkeypatch):
+    prepared = []
+
+    async def fake_query(sql, params=None, **kwargs):
+        assert kwargs == {'access_mode': 'read'}
+        if 'ORDER BY doc.updated_at DESC' in sql:
+            return [{
+                'id': 'doc-1',
+                'repo_id': 'repo-1',
+                'owner': 'ii',
+                'repo': 'docs',
+                'branch': 'main',
+                'path': 'guide.md',
+                'title': 'Guide',
+                'content_preview': 'Guide preview',
+                'content_hash': 'hash-1',
+                'blob_sha': 'blob-1',
+                'source_url': 'https://github.com/ii/docs/blob/main/guide.md',
+                'raw_url': 'https://raw.githubusercontent.com/ii/docs/main/guide.md',
+                'commit_sha': 'commit-1',
+                'active': True,
+                'synced_at': None,
+                'updated_at': None,
+            }]
+        return [{
+            'id': 'doc-1',
+            'repo_id': 'repo-1',
+            'owner': 'ii',
+            'repo': 'docs',
+            'branch': 'main',
+            'path': 'guide.md',
+            'title': 'Guide',
+            'content_preview': 'Guide preview',
+            'content_hash': 'hash-1',
+            'blob_sha': 'blob-1',
+            'source_url': 'https://github.com/ii/docs/blob/main/guide.md',
+            'raw_url': 'https://raw.githubusercontent.com/ii/docs/main/guide.md',
+            'commit_sha': 'commit-1',
+            'active': True,
+            'synced_at': None,
+            'updated_at': None,
+            'chunk_id': 0,
+            'chunk_content': 'runtime chunk',
+            'vector_distance': None,
+            'bm25_score': 1.0,
+            'hybrid_score': 1.0,
+        }]
+
+    async def fake_text_encode(_value, query=False):
+        assert query is True
+        return None
+
+    async def fake_get_chunks_ready(document_id, dry_run=False):
+        assert document_id == 'GitHub:ii/docs@main:guide.md'
+        assert dry_run is False
+        prepared.append(document_id)
+        return True
+
+    monkeypatch.setattr(
+        github_repo,
+        'ensure_github_repo_storage',
+        lambda: asyncio.sleep(0),
+    )
+    monkeypatch.setattr(github_repo, 'text_encode', fake_text_encode)
+    monkeypatch.setattr('lib.tools.get_chunks_ready', fake_get_chunks_ready)
 
     rows = asyncio.run(
         github_repo.query_github_documents(
@@ -542,6 +590,7 @@ def test_query_github_documents_adds_matching_chunks(monkeypatch):
         )
     )
 
+    assert prepared == ['GitHub:ii/docs@main:guide.md']
     assert rows[0]['extended']['matching_chunks'] == ['runtime chunk']
 
 

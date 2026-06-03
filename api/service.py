@@ -440,7 +440,8 @@ class TextRequestGitHub(BaseModel):
                     'repos': ['intelligent-internet/ii-commons-dev'],
                     'branch': 'main',
                     'snippet_chars': 280,
-                    'chunk_search': True,
+                    'chunk_prepare_documents': 64,
+                    'chunks_per_document': 3,
                 },
             }
         }

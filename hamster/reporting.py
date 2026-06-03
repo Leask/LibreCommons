@@ -7,13 +7,11 @@ logger = logging.getLogger(__name__)
 
 SUPPORTED_DATASETS = {
     'arxiv',
-    'github-preprocess',
     'github-sync',
     'pubmed',
 }
 DEFAULT_DATASETS = {
     'arxiv',
-    'github-preprocess',
     'github-sync',
     'pubmed',
 }
@@ -28,7 +26,7 @@ def select_datasets(name: Optional[str]) -> Sequence[str]:
     if normalized not in SUPPORTED_DATASETS:
         raise ValueError(
             'Hamster supports dataset filters: "arxiv", "pubmed", '
-            '"github-sync", or "github-preprocess".'
+            'or "github-sync".'
         )
     return [normalized]
 
