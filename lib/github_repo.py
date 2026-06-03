@@ -1025,6 +1025,8 @@ class GitHubRepoSyncWorker:
             UPDATE {GITHUB_REPO_TABLE}
             SET last_seen_head_sha = %s,
                 last_checked_at = CURRENT_TIMESTAMP,
+                last_error_at = NULL,
+                last_error_message = NULL,
                 updated_at = CURRENT_TIMESTAMP
             WHERE id = %s::uuid
             """.strip(),

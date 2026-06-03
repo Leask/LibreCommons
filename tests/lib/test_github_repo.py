@@ -386,6 +386,8 @@ def test_github_sync_worker_noops_when_head_unchanged(monkeypatch):
     sql, params, kwargs = execute_calls[0]
     assert f'UPDATE {github_repo.GITHUB_REPO_TABLE}' in sql
     assert 'SET last_seen_head_sha = %s' in sql
+    assert 'last_error_at = NULL' in sql
+    assert 'last_error_message = NULL' in sql
     assert params == ('head-1', 'repo-1')
     assert kwargs == {'access_mode': 'primary'}
     assert claim_calls == [{
