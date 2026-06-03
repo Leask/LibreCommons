@@ -1,5 +1,6 @@
 import asyncio
 
+from lib.document import document_markdown_key
 from lib import github_repo
 
 
@@ -102,6 +103,21 @@ def test_build_github_identifier_normalizes_path():
     ) == 'GitHub:intelligent-internet/ii-commons-dev@main:docs/README.md'
 
 
+def test_build_github_standard_document_id_uses_document_cache_layout():
+    standard_id = github_repo.build_github_standard_document_id(
+        'II',
+        'Docs',
+        'main',
+        '/README.md',
+    )
+
+    assert standard_id == 'github:ii/docs@main:README.md'
+    content_ref = document_markdown_key(standard_id)
+    assert content_ref.startswith('github/')
+    assert content_ref.endswith('/index.md')
+    assert '/ii/docs%40main%3AREADME.md/' in content_ref
+
+
 def test_github_repo_client_waits_for_rate_slots(monkeypatch):
     calls = []
 
@@ -142,7 +158,8 @@ def test_get_github_document_meta_by_id_packs_record(monkeypatch):
             'branch': 'main',
             'path': 'docs/README.md',
             'title': 'Read Me',
-            'content': '# Read Me\nBody',
+            'content_ref': 'github/cache/key/index.md',
+            'content_preview': '# Read Me Body',
             'content_hash': 'hash-1',
             'blob_sha': 'blob-1',
             'source_url': 'https://github.com/intelligent-internet/ii-commons-dev/blob/main/docs/README.md',
@@ -174,6 +191,137 @@ def test_get_github_document_meta_by_id_packs_record(monkeypatch):
         '/api/markdown/plain/GitHub:intelligent-internet/ii-commons-dev@main:docs/README.md'
     )
     assert record['extended']['path'] == 'docs/README.md'
+
+
+def test_get_github_markdown_content_prefers_consistent_cache(monkeypatch):
+    cached_content = '# Cached\nBody'
+    cache_reads = []
+
+    async def fake_query(sql, params=None, **kwargs):
+        return [{
+            'id': 'doc-1',
+            'repo_id': 'repo-1',
+            'owner': 'intelligent-internet',
+            'repo': 'ii-commons-dev',
+            'branch': 'main',
+            'path': 'docs/README.md',
+            'title': 'Read Me',
+            'content_ref': 'github/cache/key/index.md',
+            'content_preview': '# Cached',
+            'content_hash': github_repo.hash_github_document_content(
+                cached_content
+            ),
+            'blob_sha': 'blob-1',
+            'source_url': 'https://github.com/intelligent-internet/ii-commons-dev/blob/main/docs/README.md',
+            'raw_url': 'https://raw.githubusercontent.com/intelligent-internet/ii-commons-dev/main/docs/README.md',
+            'commit_sha': 'commit-1',
+            'active': True,
+            'synced_at': '2026-01-01T00:00:00+00:00',
+            'updated_at': '2026-01-01T00:00:00+00:00',
+        }]
+
+    async def fake_download(standard_id):
+        cache_reads.append(standard_id)
+        return cached_content
+
+    async def fake_upload(*_args, **_kwargs):
+        raise AssertionError('cache hit should not upload markdown')
+
+    class FakeClient:
+        async def fetch_raw_text(self, *_args):
+            raise AssertionError('cache hit should not fetch GitHub raw content')
+
+    monkeypatch.setattr(
+        github_repo,
+        'ensure_github_repo_storage',
+        lambda: asyncio.sleep(0),
+    )
+    monkeypatch.setattr(github_repo, 'download_cached_markdown', fake_download)
+    monkeypatch.setattr(github_repo, 'upload_markdown', fake_upload)
+
+    _, markdown = asyncio.run(
+        github_repo.get_github_markdown_content(
+            'GitHub:Intelligent-Internet/II-Commons-dev@main:docs/README.md',
+            return_content=True,
+            query_fn=fake_query,
+            client=FakeClient(),
+        )
+    )
+
+    assert markdown == cached_content
+    assert cache_reads == [
+        'github:intelligent-internet/ii-commons-dev@main:docs/README.md'
+    ]
+
+
+def test_get_github_markdown_content_fetches_source_on_cache_miss(monkeypatch):
+    source_content = '# Source\nBody'
+    uploads = []
+    fetches = []
+
+    async def fake_query(sql, params=None, **kwargs):
+        del sql, params, kwargs
+        return [{
+            'id': 'doc-1',
+            'repo_id': 'repo-1',
+            'owner': 'intelligent-internet',
+            'repo': 'ii-commons-dev',
+            'branch': 'main',
+            'path': 'docs/README.md',
+            'title': 'Read Me',
+            'content_ref': 'github/cache/key/index.md',
+            'content_preview': '# Source',
+            'content_hash': github_repo.hash_github_document_content(
+                source_content
+            ),
+            'blob_sha': 'blob-1',
+            'source_url': 'https://github.com/intelligent-internet/ii-commons-dev/blob/commit-1/docs/README.md',
+            'raw_url': 'https://raw.githubusercontent.com/intelligent-internet/ii-commons-dev/commit-1/docs/README.md',
+            'commit_sha': 'commit-1',
+            'active': True,
+            'synced_at': '2026-01-01T00:00:00+00:00',
+            'updated_at': '2026-01-01T00:00:00+00:00',
+        }]
+
+    async def fake_download(_standard_id):
+        return None
+
+    async def fake_upload(standard_id, markdown):
+        uploads.append((standard_id, markdown))
+        return type('Cached', (), {'key': 'github/cache/key/index.md'})()
+
+    class FakeClient:
+        async def fetch_raw_text(self, owner, repo, ref, path):
+            fetches.append((owner, repo, ref, path))
+            return source_content
+
+    monkeypatch.setattr(
+        github_repo,
+        'ensure_github_repo_storage',
+        lambda: asyncio.sleep(0),
+    )
+    monkeypatch.setattr(github_repo, 'download_cached_markdown', fake_download)
+    monkeypatch.setattr(github_repo, 'upload_markdown', fake_upload)
+
+    _, markdown = asyncio.run(
+        github_repo.get_github_markdown_content(
+            'GitHub:Intelligent-Internet/II-Commons-dev@main:docs/README.md',
+            query_fn=fake_query,
+            client=FakeClient(),
+        )
+    )
+
+    assert markdown == source_content
+    assert fetches == [(
+        'intelligent-internet',
+        'ii-commons-dev',
+        'commit-1',
+        'docs/README.md',
+    )]
+    assert uploads == [(
+        'github:intelligent-internet/ii-commons-dev@main:docs/README.md',
+        source_content,
+    )]
 
 
 def test_delete_github_repo_sources_deletes_each_repo(monkeypatch):
@@ -524,11 +672,14 @@ def test_github_sync_worker_skips_unchanged_fetch_and_deactivates_removed(
     changed_params = upserts[0][1]
     new_params = upserts[1][1]
     assert changed_params[1] == 'changed.md'
-    assert changed_params[6] == 'https://github.com/ii/docs/blob/head-2/changed.md'
-    assert changed_params[7] == (
+    assert changed_params[3].endswith('/index.md')
+    assert changed_params[4] == '# Changed new content'
+    assert changed_params[7] == 'https://github.com/ii/docs/blob/head-2/changed.md'
+    assert changed_params[8] == (
         'https://raw.githubusercontent.com/ii/docs/head-2/changed.md'
     )
     assert new_params[1] == 'new.md'
+    assert new_params[3].endswith('/index.md')
     assert any(
         sql.startswith(f'UPDATE {github_repo.GITHUB_REPO_TABLE}')
         and 'last_synced_head_sha = %s' in sql

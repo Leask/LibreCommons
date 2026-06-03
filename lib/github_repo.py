@@ -15,6 +15,12 @@ from uuid import uuid4
 from pydantic import BaseModel, ConfigDict, Field
 
 from lib.db import execute_query, query, table_name
+from lib.document import (
+    document_markdown_key,
+    download_cached_markdown,
+    normalize_standard_document_id,
+    upload_markdown,
+)
 from lib.embedding import text_encode
 from lib.env import GlobalConfig
 from lib.llm import refine_query
@@ -76,6 +82,11 @@ GITHUB_TOO_MANY_REQUESTS_BACKOFF_SECONDS = max(
 GITHUB_REQUEST_TIMEOUT = (10, 60)
 GITHUB_API_RATE_LIMIT_KEY = 'github_api'
 GITHUB_DEFAULT_SNIPPET_CHARS = 280
+GITHUB_CONTENT_PREVIEW_CHARS = 1200
+GITHUB_QUERY_EMBED_TIMEOUT_SECONDS = max(
+    1.0,
+    float(os.getenv('GITHUB_QUERY_EMBED_TIMEOUT_SECONDS', '15')),
+)
 
 _storage_ready = False
 _storage_lock = asyncio.Lock()
@@ -219,6 +230,21 @@ def build_github_identifier(
     )
 
 
+def build_github_standard_document_id(
+    owner: str,
+    repo: str,
+    branch: str,
+    path: str,
+) -> str:
+    normalized_path = normalize_github_document_path(path)
+    article_id = (
+        f'{_normalize_repo_identifier(owner, label="owner")}/'
+        f'{_normalize_repo_identifier(repo, label="repo")}'
+        f'@{_normalize_branch(branch)}:{normalized_path}'
+    )
+    return normalize_standard_document_id('github', article_id)
+
+
 def _split_github_identifier(identifier: str) -> tuple[str, str, str, str]:
     normalized = str(identifier or '').strip()
     if not normalized:
@@ -261,6 +287,7 @@ def _github_document_extended_fields(row: dict[str, Any]) -> dict[str, Any]:
         'repo': row.get('repo') or '',
         'branch': row.get('branch') or '',
         'path': row.get('path') or '',
+        'content_ref': row.get('content_ref') or '',
         'blob_sha': row.get('blob_sha') or '',
         'commit_sha': row.get('commit_sha') or '',
         'content_hash': row.get('content_hash') or '',
@@ -283,7 +310,7 @@ def pack_github_document_meta(
     identifier = build_github_identifier(owner, repo, branch, path)
     base_url = get_public_base_url()
     snippet = _github_content_summary(
-        row.get('content') or '',
+        row.get('content_preview') or '',
         limit=max(0, int(snippet_chars)),
     )
     return pack_document_meta({
@@ -528,7 +555,8 @@ async def get_github_document_row_by_identifier(
             repo.branch,
             doc.path,
             doc.title,
-            doc.content,
+            doc.content_ref,
+            doc.content_preview,
             doc.content_hash,
             doc.blob_sha,
             doc.source_url,
@@ -573,18 +601,138 @@ async def get_github_markdown_content(
     return_content: bool = False,
     fast: bool = False,
     query_fn: Callable[..., Awaitable[list[dict[str, Any]]]] = query,
+    client: 'GitHubRepoClient | None' = None,
 ) -> tuple[str | None, str | None]:
-    del fast
+    del fast, return_content
     row = await get_github_document_row_by_identifier(
         identifier,
         query_fn=query_fn,
     )
     if row is None:
         return None, None
-    content = str(row.get('content') or '')
-    if return_content:
-        return None, content
-    return None, content
+
+    markdown = await get_github_markdown_from_cache_or_source(
+        row,
+        client=client,
+    )
+    if markdown is None:
+        return None, None
+    return None, markdown
+
+
+async def get_github_markdown_from_cache_or_source(
+    row: dict[str, Any],
+    *,
+    client: 'GitHubRepoClient | None' = None,
+) -> str | None:
+    standard_id = build_github_standard_document_id(
+        str(row.get('owner') or ''),
+        str(row.get('repo') or ''),
+        str(row.get('branch') or ''),
+        str(row.get('path') or ''),
+    )
+    content_hash = str(row.get('content_hash') or '').strip()
+
+    cached_content = await _download_github_cached_markdown(
+        standard_id,
+        content_hash=content_hash,
+    )
+    if cached_content is not None:
+        return cached_content
+
+    upstream_content = await _fetch_github_source_markdown(row, client=client)
+    if upstream_content is None:
+        return None
+    if content_hash and hash_github_document_content(upstream_content) != content_hash:
+        logger.warning(
+            'Ignoring GitHub source markdown for %s; content_hash mismatch',
+            standard_id,
+        )
+        return None
+
+    await _cache_github_markdown_best_effort(
+        standard_id,
+        upstream_content,
+        content_hash=content_hash,
+    )
+    return upstream_content
+
+
+async def _fetch_github_source_markdown(
+    row: dict[str, Any],
+    *,
+    client: 'GitHubRepoClient | None',
+) -> str | None:
+    owner = str(row.get('owner') or '').strip()
+    repo = str(row.get('repo') or '').strip()
+    commit_sha = str(row.get('commit_sha') or '').strip()
+    path = str(row.get('path') or '').strip()
+    if not all((owner, repo, commit_sha, path)):
+        return None
+    try:
+        return await (client or GitHubRepoClient()).fetch_raw_text(
+            owner,
+            repo,
+            commit_sha,
+            path,
+        )
+    except Exception as exc:
+        logger.info(
+            'GitHub source markdown fetch failed for %s/%s@%s:%s: %s',
+            owner,
+            repo,
+            commit_sha,
+            path,
+            exc,
+        )
+        return None
+
+
+async def _download_github_cached_markdown(
+    standard_id: str,
+    *,
+    content_hash: str,
+) -> str | None:
+    try:
+        markdown = await download_cached_markdown(standard_id)
+    except Exception as exc:
+        logger.debug(
+            'GitHub markdown cache read failed for %s: %s',
+            standard_id,
+            exc,
+        )
+        return None
+    if markdown is None:
+        return None
+    if content_hash and hash_github_document_content(markdown) != content_hash:
+        logger.warning(
+            'Ignoring stale GitHub markdown cache for %s; content_hash mismatch',
+            standard_id,
+        )
+        return None
+    return markdown
+
+
+async def _cache_github_markdown_best_effort(
+    standard_id: str,
+    markdown: str,
+    *,
+    content_hash: str,
+) -> str | None:
+    if content_hash and hash_github_document_content(markdown) != content_hash:
+        raise ValueError(
+            f'GitHub markdown content_hash mismatch for {standard_id}'
+        )
+    try:
+        cached_doc = await upload_markdown(standard_id, markdown)
+        return cached_doc.key
+    except Exception as exc:
+        logger.debug(
+            'GitHub markdown cache write failed for %s: %s',
+            standard_id,
+            exc,
+        )
+        return None
 
 
 def _normalize_repo_filters(values: Sequence[str] | None) -> list[str]:
@@ -620,9 +768,12 @@ async def query_github_documents(
     branch_filter = _normalize_branch(cfg.branch) if cfg.branch else None
     query_vector = None
     try:
-        query_vector = await text_encode(query_text, query=True)
+        query_vector = await asyncio.wait_for(
+            text_encode(query_text, query=True),
+            timeout=GITHUB_QUERY_EMBED_TIMEOUT_SECONDS,
+        )
     except Exception as exc:
-        logger.warning('GitHub query embedding failed: %s', exc)
+        logger.info('GitHub query embedding unavailable; using BM25: %s', exc)
     query_vector_value = query_vector
 
     repo_filter_sql = ''
@@ -642,7 +793,8 @@ async def query_github_documents(
                 ts_rank_cd(
                     to_tsvector(
                         'english',
-                        COALESCE(doc.title, '') || ' ' || COALESCE(doc.content, '')
+                        COALESCE(doc.title, '') || ' '
+                        || COALESCE(doc.content_preview, '')
                     ),
                     websearch_to_tsquery('english', %s)
                 ) AS bm25_score
@@ -660,7 +812,8 @@ async def query_github_documents(
             repo.branch,
             doc.path,
             doc.title,
-            doc.content,
+            doc.content_ref,
+            doc.content_preview,
             doc.content_hash,
             doc.blob_sha,
             doc.source_url,
@@ -748,7 +901,8 @@ async def query_github_documents(
             repo.branch,
             doc.path,
             doc.title,
-            doc.content,
+            doc.content_ref,
+            doc.content_preview,
             doc.content_hash,
             doc.blob_sha,
             doc.source_url,
@@ -760,7 +914,8 @@ async def query_github_documents(
             ts_rank_cd(
                 to_tsvector(
                     'english',
-                    COALESCE(doc.title, '') || ' ' || COALESCE(doc.content, '')
+                    COALESCE(doc.title, '') || ' '
+                    || COALESCE(doc.content_preview, '')
                 ),
                 websearch_to_tsquery('english', %s)
             ) AS bm25_score
@@ -783,7 +938,7 @@ async def query_github_documents(
                     '\n\n'.join(
                         part for part in (
                             str(row.get('title') or '').strip(),
-                            str(row.get('content') or '').strip()[:1536],
+                            str(row.get('content_preview') or '').strip()[:1536],
                         ) if part
                     )
                     for row in rows
@@ -1002,6 +1157,9 @@ class GitHubRepoSyncWorker:
                 id::text AS id,
                 path,
                 blob_sha,
+                content_hash,
+                content_ref,
+                content_preview,
                 active
             FROM {GITHUB_DOCUMENT_TABLE}
             WHERE repo_id = %s::uuid
@@ -1080,6 +1238,7 @@ class GitHubRepoSyncWorker:
         source_url: str,
         raw_url: str,
         head_sha: str,
+        content_ref: str = '',
     ) -> None:
         await self.execute_fn(
             f"""
@@ -1087,13 +1246,14 @@ class GitHubRepoSyncWorker:
             SET active = TRUE,
                 source_url = %s,
                 raw_url = %s,
+                content_ref = COALESCE(NULLIF(%s, ''), content_ref),
                 commit_sha = %s,
                 synced_at = CURRENT_TIMESTAMP,
                 updated_at = CURRENT_TIMESTAMP
             WHERE repo_id = %s::uuid
               AND path = %s
             """.strip(),
-            (source_url, raw_url, head_sha, source_id, path),
+            (source_url, raw_url, content_ref, head_sha, source_id, path),
             access_mode='primary',
         )
 
@@ -1109,14 +1269,20 @@ class GitHubRepoSyncWorker:
         source_url: str,
         raw_url: str,
         head_sha: str,
+        content_ref: str,
     ) -> None:
+        content_preview = _github_content_summary(
+            content,
+            limit=GITHUB_CONTENT_PREVIEW_CHARS,
+        )
         await self.execute_fn(
             f"""
             INSERT INTO {GITHUB_DOCUMENT_TABLE} (
                 repo_id,
                 path,
                 title,
-                content,
+                content_ref,
+                content_preview,
                 content_hash,
                 blob_sha,
                 source_url,
@@ -1134,11 +1300,13 @@ class GitHubRepoSyncWorker:
                 %s,
                 %s,
                 %s,
+                %s,
                 TRUE
             )
             ON CONFLICT (repo_id, path) DO UPDATE
             SET title = EXCLUDED.title,
-                content = EXCLUDED.content,
+                content_ref = EXCLUDED.content_ref,
+                content_preview = EXCLUDED.content_preview,
                 content_hash = EXCLUDED.content_hash,
                 blob_sha = EXCLUDED.blob_sha,
                 source_url = EXCLUDED.source_url,
@@ -1158,7 +1326,8 @@ class GitHubRepoSyncWorker:
                 source_id,
                 path,
                 title,
-                content,
+                content_ref,
+                content_preview,
                 content_hash,
                 blob_sha,
                 source_url,
@@ -1250,6 +1419,13 @@ class GitHubRepoSyncWorker:
                 head_sha,
                 entry.path,
             )
+            standard_id = build_github_standard_document_id(
+                owner,
+                repo,
+                branch,
+                entry.path,
+            )
+            content_ref = document_markdown_key(standard_id)
 
             if (
                 current is not None
@@ -1263,6 +1439,10 @@ class GitHubRepoSyncWorker:
                         source_url=source_url,
                         raw_url=raw_url,
                         head_sha=head_sha,
+                        content_ref=(
+                            str(current.get('content_ref') or '').strip()
+                            or content_ref
+                        ),
                     )
                 continue
 
@@ -1276,6 +1456,11 @@ class GitHubRepoSyncWorker:
             content_hash = hash_github_document_content(content)
 
             if not GlobalConfig.DRYRUN:
+                cached_ref = await _cache_github_markdown_best_effort(
+                    standard_id,
+                    content,
+                    content_hash=content_hash,
+                )
                 await self.upsert_document(
                     source_id=source_id,
                     path=entry.path,
@@ -1286,6 +1471,7 @@ class GitHubRepoSyncWorker:
                     source_url=source_url,
                     raw_url=raw_url,
                     head_sha=head_sha,
+                    content_ref=cached_ref or content_ref,
                 )
 
             if current is None:
@@ -1442,12 +1628,14 @@ __all__ = [
     'GitHubTreeBlob',
     'build_github_blob_urls',
     'build_github_identifier',
+    'build_github_standard_document_id',
     'delete_github_repo_sources',
     'derive_github_document_title',
     'ensure_github_repo_storage',
     'get_github_document_meta_by_id',
     'get_github_document_row_by_identifier',
     'get_github_markdown_content',
+    'get_github_markdown_from_cache_or_source',
     'hash_github_document_content',
     'list_github_repo_sources',
     'normalize_github_document_path',

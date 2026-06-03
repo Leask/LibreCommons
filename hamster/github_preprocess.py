@@ -5,6 +5,7 @@ from lib.db import execute, query
 from lib.github_repo import (
     GITHUB_DOCUMENT_TABLE,
     ensure_github_repo_storage,
+    get_github_markdown_from_cache_or_source,
 )
 from lib.sql import build_claim_github_document_preprocess_sql
 from lib.worker_claims import (
@@ -38,6 +39,10 @@ class GitHubDocumentPreprocessWorker(PreprocessWorker):
         release_claim_fn: Callable[..., Awaitable[None]] = (
             release_worker_claim_safely
         ),
+        markdown_fn: Callable[
+            [dict[str, Any]],
+            Awaitable[Optional[str]],
+        ] = get_github_markdown_from_cache_or_source,
         worker_id: Optional[str] = None,
         lease_seconds: int = DEFAULT_WORKER_CLAIM_LEASE_SECONDS,
     ) -> None:
@@ -51,6 +56,7 @@ class GitHubDocumentPreprocessWorker(PreprocessWorker):
             lease_seconds=lease_seconds,
         )
         self.ensure_storage_fn = ensure_storage_fn
+        self.markdown_fn = markdown_fn
 
     async def get_next_item(self) -> Optional[dict[str, Any]]:
         await self.ensure_storage_fn()
@@ -83,6 +89,17 @@ class GitHubDocumentPreprocessWorker(PreprocessWorker):
         if not parts:
             return ''
         return trim_tokens('\n'.join(parts), limit=TEI_TOKEN_LIMIT)
+
+    async def process_item(self, item: dict[str, Any]) -> bool:
+        try:
+            markdown = await self.markdown_fn(item)
+        except Exception:
+            markdown = None
+        if not markdown:
+            await self.mark_attempted(item['id'])
+            return False
+
+        return await super().process_item({**item, 'content': markdown})
 
     async def mark_attempted(self, doc_id: str) -> None:
         await self.execute_fn(

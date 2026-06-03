@@ -498,7 +498,7 @@ CREATE INDEX sys_hamster_runs__worker_recorded_at__idx ON commons.sys_hamster_ru
 -- Name: data_github_doc__search__gin_idx; Type: INDEX; Schema: commons; Owner: -
 --
 
-CREATE INDEX data_github_doc__search__gin_idx ON commons.data_github_doc USING gin (to_tsvector('english'::regconfig, ((COALESCE(title, ''::text) || ' '::text) || COALESCE(content, ''::text)))) WHERE (active = true);
+CREATE INDEX data_github_doc__search__gin_idx ON commons.data_github_doc USING gin (to_tsvector('english'::regconfig, ((COALESCE(title, ''::text) || ' '::text) || COALESCE(content_preview, ''::text)))) WHERE (active = true);
 
 
 --
