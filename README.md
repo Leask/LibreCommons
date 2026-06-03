@@ -143,7 +143,7 @@ python3 -m hamster pubmed
 Register a tracked GitHub repo source:
 
 ```bash
-.venv/bin/python scripts/register_github_repo.py owner/repo --branch main
+.venv/bin/python -m scripts.register_github_repo owner/repo --branch main
 ```
 
 GitHub repo management and document access are also exposed through the API:

@@ -1054,21 +1054,6 @@ async def _prepare_document_chunks(
     )
 
 
-async def delete_document_chunks(
-    document_id: str,
-    *,
-    dry_run: bool = False,
-) -> None:
-    if dry_run:
-        logger.info('[DRY RUN] sys_chunks delete document_id=%s', document_id)
-        return
-    await execute_query(
-        f'DELETE FROM {DOCUMENT_CHUNKS_TABLE} WHERE document_id = %s',
-        (document_id,),
-        access_mode='primary',
-    )
-
-
 async def prepare_document_chunks_for_markdown(
     document_id: str,
     markdown: str,
@@ -1228,7 +1213,6 @@ async def query_chunks_in_document(
 
 __all__ = [
     'expand_markdown_placeholders',
-    'delete_document_chunks',
     'fetch_markdown_by_id_for_analysis',
     'fetch_markdown_by_id_for_view',
     'get_chunks_ready',

@@ -39,6 +39,11 @@ async def test_api_lifecycle_prewarms_vectors_before_schema_setup(monkeypatch):
         'ensure_reranker_ready',
         fake_ensure_reranker_ready,
     )
+    monkeypatch.setattr(
+        lifecycle,
+        'reranker_startup_required',
+        lambda: True,
+    )
     monkeypatch.setattr(lifecycle, 'init_db', fake_init_db)
     monkeypatch.setattr(
         lifecycle,

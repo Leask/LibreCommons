@@ -15,6 +15,7 @@ from lib.worker_claims import (
 
 from .preprocess import DatasetConfig, PreprocessWorker
 
+
 class GitHubDocumentPreprocessWorker(PreprocessWorker):
     sleep_seconds = 1
     dataset_name = 'github'

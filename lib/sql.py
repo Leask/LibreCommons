@@ -1677,16 +1677,6 @@ def build_delete_stale_document_chunks_sql(
     """.strip()
 
 
-def build_delete_document_chunks_sql(
-    *,
-    table_name: str,
-) -> str:
-    return f"""
-        DELETE FROM {table_name}
-        WHERE document_id = %s
-    """.strip()
-
-
 def build_hamster_run_storage_statements(
     *,
     table_name: str,
@@ -4415,7 +4405,6 @@ __all__ = [
     'build_cleanup_sys_chunks_sql',
     'build_create_session_sql',
     'build_delete_stale_document_chunks_sql',
-    'build_delete_document_chunks_sql',
     'build_delay_upstream_start_slot_sql',
     'build_fetch_policy_chunks_sql',
     'build_fetch_arxiv_paper_info_sql',

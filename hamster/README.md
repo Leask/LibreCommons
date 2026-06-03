@@ -11,7 +11,8 @@ that still ingest through OAI workflows.
 Supported datasets:
 
 - `arxiv`
-- `github`
+- `github-sync`
+- `github-preprocess`
 - `pubmed`
 
 Current responsibilities:
@@ -61,7 +62,7 @@ python3 -m hamster pubmed
 Register one tracked GitHub repo:
 
 ```bash
-.venv/bin/python scripts/register_github_repo.py owner/repo --branch main
+.venv/bin/python -m scripts.register_github_repo owner/repo --branch main
 ```
 
 Hamster tracks any number of configured GitHub repos. Each sync cycle compares
