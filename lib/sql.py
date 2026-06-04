@@ -903,28 +903,6 @@ def build_upstream_gate_storage_statements(
         ALTER TABLE {table_name}
         ADD COLUMN IF NOT EXISTS last_owner TEXT NULL
         """.strip(),
-        f"""
-        DO $$
-        BEGIN
-            IF NOT EXISTS (
-                SELECT 1
-                FROM pg_constraint
-                WHERE conrelid = '{table_name}'::regclass
-                  AND contype IN ('p', 'u')
-                  AND conkey = ARRAY[
-                      (
-                          SELECT attnum
-                          FROM pg_attribute
-                          WHERE attrelid = '{table_name}'::regclass
-                            AND attname = 'lock_key'
-                      )
-                  ]::smallint[]
-            ) THEN
-                ALTER TABLE {table_name}
-                ADD CONSTRAINT sys_locks_pkey PRIMARY KEY (lock_key);
-            END IF;
-        END $$;
-        """.strip(),
     ]
 
 
@@ -947,28 +925,6 @@ def build_markdown_priority_queue_storage_statements(
         f"""
         CREATE INDEX IF NOT EXISTS sys_md_queue__dataset_priority_requested__idx
         ON {table_name} (dataset, priority, requested_at)
-        """.strip(),
-        f"""
-        DO $$
-        BEGIN
-            IF NOT EXISTS (
-                SELECT 1
-                FROM pg_constraint
-                WHERE conrelid = '{table_name}'::regclass
-                  AND contype IN ('p', 'u')
-                  AND conkey = ARRAY[
-                      (
-                          SELECT attnum
-                          FROM pg_attribute
-                          WHERE attrelid = '{table_name}'::regclass
-                            AND attname = 'unified_id'
-                      )
-                  ]::smallint[]
-            ) THEN
-                ALTER TABLE {table_name}
-                ADD CONSTRAINT sys_md_queue_pkey PRIMARY KEY (unified_id);
-            END IF;
-        END $$;
         """.strip(),
     ]
 
@@ -1037,16 +993,6 @@ def build_github_repo_storage_statements(
         ON {repo_table_name} (enabled, updated_at)
         """.strip(),
         f"""
-        CREATE UNIQUE INDEX IF NOT EXISTS
-            data_github_repo_owner_repo_branch_key
-        ON {repo_table_name} (owner, repo, branch)
-        """.strip(),
-        f"""
-        CREATE UNIQUE INDEX IF NOT EXISTS
-            data_github_doc_repo_id_path_key
-        ON {document_table_name} (repo_id, path)
-        """.strip(),
-        f"""
         CREATE INDEX IF NOT EXISTS data_github_doc__repo_id_active_path__idx
         ON {document_table_name} (repo_id, active, path)
         """.strip(),
@@ -1092,28 +1038,6 @@ def build_worker_claim_storage_statements(
         f"""
         CREATE INDEX IF NOT EXISTS sys_worker_claims__claimed_until__idx
         ON {table_name} (claimed_until)
-        """.strip(),
-        f"""
-        DO $$
-        BEGIN
-            IF NOT EXISTS (
-                SELECT 1
-                FROM pg_constraint
-                WHERE conrelid = '{table_name}'::regclass
-                  AND contype IN ('p', 'u')
-                  AND conkey = ARRAY[
-                      (
-                          SELECT attnum
-                          FROM pg_attribute
-                          WHERE attrelid = '{table_name}'::regclass
-                            AND attname = 'task_key'
-                      )
-                  ]::smallint[]
-            ) THEN
-                ALTER TABLE {table_name}
-                ADD CONSTRAINT sys_worker_claims_pkey PRIMARY KEY (task_key);
-            END IF;
-        END $$;
         """.strip(),
     ]
 
@@ -1891,35 +1815,6 @@ def build_usage_storage_statements(
         ON {usage_table} (period_start)
         """.strip(),
         f"""
-        DO $$
-        BEGIN
-            IF NOT EXISTS (
-                SELECT 1
-                FROM pg_constraint
-                WHERE conrelid = '{usage_table}'::regclass
-                  AND contype IN ('p', 'u')
-                  AND conkey = ARRAY[
-                      (
-                          SELECT attnum
-                          FROM pg_attribute
-                          WHERE attrelid = '{usage_table}'::regclass
-                            AND attname = 'user_sub'
-                      ),
-                      (
-                          SELECT attnum
-                          FROM pg_attribute
-                          WHERE attrelid = '{usage_table}'::regclass
-                            AND attname = 'period_start'
-                      )
-                  ]::smallint[]
-            ) THEN
-                ALTER TABLE {usage_table}
-                ADD CONSTRAINT user_usage_pkey
-                PRIMARY KEY (user_sub, period_start);
-            END IF;
-        END $$;
-        """.strip(),
-        f"""
         CREATE TABLE IF NOT EXISTS {limits_table} (
             user_sub text PRIMARY KEY,
             plan_code text NOT NULL DEFAULT 'free',
@@ -1949,28 +1844,6 @@ def build_usage_storage_statements(
                     OR a2a_token_limit >= 0
                 )
         )
-        """.strip(),
-        f"""
-        DO $$
-        BEGIN
-            IF NOT EXISTS (
-                SELECT 1
-                FROM pg_constraint
-                WHERE conrelid = '{limits_table}'::regclass
-                  AND contype IN ('p', 'u')
-                  AND conkey = ARRAY[
-                      (
-                          SELECT attnum
-                          FROM pg_attribute
-                          WHERE attrelid = '{limits_table}'::regclass
-                            AND attname = 'user_sub'
-                      )
-                  ]::smallint[]
-            ) THEN
-                ALTER TABLE {limits_table}
-                ADD CONSTRAINT user_usage_limits_pkey PRIMARY KEY (user_sub);
-            END IF;
-        END $$;
         """.strip(),
         """
         CREATE OR REPLACE FUNCTION commons.touch_user_usage_updated_at()
@@ -2096,24 +1969,6 @@ def build_api_key_storage_statements(
         """.strip(),
         f"""
         CREATE INDEX IF NOT EXISTS user_keys__key_prefix__idx
-        ON {table_name} (key_prefix)
-        """.strip(),
-        f"""
-        DO $$
-        BEGIN
-            IF NOT EXISTS (
-                SELECT 1
-                FROM pg_constraint
-                WHERE conrelid = '{table_name}'::regclass
-                  AND contype = 'p'
-            ) THEN
-                ALTER TABLE {table_name}
-                ADD CONSTRAINT user_keys_pkey PRIMARY KEY (id);
-            END IF;
-        END $$;
-        """.strip(),
-        f"""
-        CREATE UNIQUE INDEX IF NOT EXISTS user_keys_key_prefix_key
         ON {table_name} (key_prefix)
         """.strip(),
     ]

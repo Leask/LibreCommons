@@ -9,70 +9,64 @@ from lib.sql import (
 )
 
 
-def test_upstream_gate_storage_repairs_existing_table_conflict_key():
+def test_upstream_gate_storage_declares_conflict_key():
     statements = build_upstream_gate_storage_statements(
         table_name='commons.sys_locks',
     )
     joined = '\n'.join(statements)
 
     assert 'ADD COLUMN IF NOT EXISTS last_owner' in joined
-    assert 'ADD CONSTRAINT sys_locks_pkey PRIMARY KEY (lock_key)' in joined
+    assert 'lock_key TEXT PRIMARY KEY' in joined
 
 
-def test_markdown_queue_storage_repairs_existing_table_conflict_key():
+def test_markdown_queue_storage_declares_conflict_key():
     statements = build_markdown_priority_queue_storage_statements(
         table_name='commons.sys_md_queue',
     )
     joined = '\n'.join(statements)
 
-    assert 'ADD CONSTRAINT sys_md_queue_pkey PRIMARY KEY' in joined
-    assert '(unified_id)' in joined
+    assert 'unified_id TEXT PRIMARY KEY' in joined
 
 
-def test_worker_claim_storage_repairs_existing_table_conflict_key():
+def test_worker_claim_storage_declares_conflict_key():
     statements = build_worker_claim_storage_statements(
         table_name='commons.sys_worker_claims',
     )
     joined = '\n'.join(statements)
 
-    assert 'ADD CONSTRAINT sys_worker_claims_pkey PRIMARY KEY' in joined
-    assert '(task_key)' in joined
+    assert 'task_key TEXT PRIMARY KEY' in joined
 
 
-def test_github_storage_repairs_existing_table_upsert_indexes():
+def test_github_storage_declares_final_upsert_constraints():
     statements = build_github_repo_storage_statements(
         repo_table_name='commons.data_github_repo',
         document_table_name='commons.data_github_doc',
     )
     joined = '\n'.join(statements)
 
-    assert 'data_github_repo_owner_repo_branch_key' in joined
-    assert 'ON commons.data_github_repo (owner, repo, branch)' in joined
-    assert 'data_github_doc_repo_id_path_key' in joined
-    assert 'ON commons.data_github_doc (repo_id, path)' in joined
+    assert 'UNIQUE (owner, repo, branch)' in joined
+    assert 'UNIQUE (repo_id, path)' in joined
 
 
-def test_usage_storage_repairs_existing_table_conflict_keys():
+def test_usage_storage_declares_conflict_keys():
     statements = build_usage_storage_statements(
         usage_table='commons.user_usage',
         limits_table='commons.user_usage_limits',
     )
     joined = '\n'.join(statements)
 
-    assert 'ADD CONSTRAINT user_usage_pkey' in joined
     assert 'PRIMARY KEY (user_sub, period_start)' in joined
-    assert 'ADD CONSTRAINT user_usage_limits_pkey' in joined
-    assert 'PRIMARY KEY (user_sub)' in joined
+    assert 'user_sub text PRIMARY KEY' in joined
 
 
-def test_api_key_storage_repairs_existing_table_keys():
+def test_api_key_storage_declares_conflict_keys():
     statements = build_api_key_storage_statements(
         table_name='commons.user_keys',
     )
     joined = '\n'.join(statements)
 
-    assert 'ADD CONSTRAINT user_keys_pkey PRIMARY KEY (id)' in joined
-    assert 'CREATE UNIQUE INDEX IF NOT EXISTS user_keys_key_prefix_key' in joined
+    assert 'id uuid PRIMARY KEY DEFAULT gen_random_uuid()' in joined
+    assert 'CONSTRAINT user_keys_key_prefix_key UNIQUE (key_prefix)' in joined
 
 
 def test_chunk_readiness_stats_casts_nullable_hash_parameter():
