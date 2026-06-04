@@ -621,3 +621,58 @@ def test_serialize_policy_tool_result_uses_template_fields():
             'doc_status': 'current',
         },
     }]
+
+
+def test_serialize_github_tool_result_uses_template_fields():
+    payload = shared_llm._serialize_tool_result(  # type: ignore[attr-defined]
+        [{
+            'id': 'GitHub:ii/docs@main:guide.md',
+            'title': 'Guide',
+            'abstract': 'short preview',
+            'categories': ['github', 'markdown'],
+            'publish_date': '2026-06-03',
+            'journal': 'GitHub',
+            'url': 'https://example.com/doc',
+            'url_source': 'https://github.com/ii/docs/blob/main/guide.md',
+            'url_markdown': (
+                'https://example.com/api/markdown/plain/'
+                'GitHub:ii/docs@main:guide.md'
+            ),
+            'extended': {
+                'owner': 'ii',
+                'repo': 'docs',
+                'branch': 'main',
+                'path': 'guide.md',
+                'content_hash': 'hash-1',
+                'commit_sha': 'commit-1',
+                'matching_chunks': ['chunk a'],
+                'raw_url': 'drop me',
+            },
+        }],
+        tool_name='query_github_tool',
+    )
+    parsed = json.loads(payload)
+
+    assert parsed == [{
+        'id': 'GitHub:ii/docs@main:guide.md',
+        'title': 'Guide',
+        'abstract': 'short preview',
+        'categories': ['github', 'markdown'],
+        'publish_date': '2026-06-03',
+        'journal': 'GitHub',
+        'extended': {
+            'owner': 'ii',
+            'repo': 'docs',
+            'branch': 'main',
+            'path': 'guide.md',
+            'content_hash': 'hash-1',
+            'commit_sha': 'commit-1',
+            'matching_chunks': ['chunk a'],
+        },
+        'url': 'https://example.com/doc',
+        'url_source': 'https://github.com/ii/docs/blob/main/guide.md',
+        'url_markdown': (
+            'https://example.com/api/markdown/plain/'
+            'GitHub:ii/docs@main:guide.md'
+        ),
+    }]

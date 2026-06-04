@@ -53,6 +53,7 @@ from lib.tools import (
     get_meta_by_id,
     query_arxiv_tool,
     query_chunks_in_document,
+    query_github_tool,
     query_policy_tool,
     query_pubmed_tool,
 )
@@ -657,6 +658,7 @@ def iter_text_stream(
 shared_llm.register_tool(query_arxiv_tool)
 shared_llm.register_tool(query_pubmed_tool)
 shared_llm.register_tool(query_policy_tool)
+shared_llm.register_tool(query_github_tool)
 shared_llm.register_tool(query_chunks_in_document)
 shared_llm.register_tool(get_meta_by_id)
 shared_llm.register_tool(fetch_markdown_by_id_for_view)

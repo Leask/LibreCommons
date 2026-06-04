@@ -45,9 +45,8 @@ async def test_get_chunks_ready_streams_chunk_upserts(monkeypatch):
     async def fake_fetch(_document_id):
         return 'ignored markdown'
 
-    def fake_chunk(_markdown, *, size=1024, overlap=1):
-        assert size == tools.DOCUMENT_CHUNK_SIZE
-        assert overlap == tools.DOCUMENT_CHUNK_OVERLAP
+    def fake_chunk(_markdown, **kwargs):
+        assert kwargs == {}
         return ['first chunk', 'second chunk']
 
     async def fake_text_encode(value, query=False):

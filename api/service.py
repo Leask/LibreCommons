@@ -689,7 +689,8 @@ app = FastAPI(
     title="Research query service",
     description=(
         "Restful, MCP, and A2A services for querying research corpora. "
-        "Supports arXiv, PubMed, and policy queries plus metadata retrieval."
+        "Supports arXiv, PubMed, policy, and GitHub repo document queries "
+        "plus metadata retrieval."
     ),
     version="1.1.0",
     docs_url="/docs",
@@ -1581,10 +1582,11 @@ def build_iic_a2a_app(a2a_base_url: str):
         input_modes=["text/plain"],
     )
     public_agent_card = AgentCard(
-        name="II-commons arXiv / PubMed / policy agent",
+        name="II-commons arXiv / PubMed / policy / GitHub agent",
         description=(
-            "This agent can query arXiv papers, PubMed articles, and "
-            "policy documents and answer related questions."
+            "This agent can query arXiv papers, PubMed articles, policy "
+            "documents, and synced GitHub repository documents and answer "
+            "related questions."
         ),
         version="1.0.0",
         default_input_modes=["text/plain"],

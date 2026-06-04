@@ -1,5 +1,4 @@
 import logging
-import time
 from dataclasses import dataclass
 from typing import Any, Awaitable, Callable, Dict, List, Optional, Sequence
 from uuid import uuid4
@@ -128,7 +127,6 @@ class PreprocessWorker:
             await self.mark_attempted(pk_val)
             return False
 
-        vector_started_at = time.perf_counter()
         vector = await self.encode_fn(vector_text)
         if not vector:
             raise RuntimeError(
@@ -136,14 +134,6 @@ class PreprocessWorker:
             )
 
         await self.mark_success(pk_val, vector)
-        logger.info(
-            'Preprocess vector done dataset=%s id=%s vector_text_chars=%s '
-            'elapsed=%.3fs',
-            self.config.name,
-            pk_val,
-            len(vector_text),
-            time.perf_counter() - vector_started_at,
-        )
         return True
 
     async def run_cycle(self) -> Optional[Dict[str, Any]]:

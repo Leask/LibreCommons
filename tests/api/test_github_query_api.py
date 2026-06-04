@@ -1,5 +1,4 @@
 import asyncio
-import hashlib
 import uuid
 from pathlib import Path
 
@@ -16,10 +15,13 @@ from lib.github_repo import (
     GITHUB_REPO_TABLE,
     build_github_identifier,
     ensure_github_repo_storage,
+    hash_github_document_content,
 )
 from lib.tools import ensure_document_chunk_storage
 from tests.api.utils import (
     api_path,
+    extract_message,
+    invoke_mcp_tool,
     llm_api_key,
     meta_path,
     request,
@@ -79,7 +81,7 @@ def github_sample(github_repo_spec) -> dict[str, str]:
         'This repository explains CUDA driver installation, '
         'GPU runtime setup, Linux inference deployment, and model serving.'
     )
-    content_hash = hashlib.sha256(content.encode('utf-8')).hexdigest()
+    content_hash = hash_github_document_content(content)
     asyncio.run(ensure_github_repo_storage())
     source_rows = asyncio.run(
         execute_query(
@@ -288,4 +290,34 @@ def test_github_query_route(api_server, github_sample):
     assert first_doc['id'] == github_sample['identifier']
     assert first_doc['title'] == 'GPU Setup Guide'
     assert first_doc['url_source'].startswith('https://github.com/')
+    assert first_doc['extended']['path'] == github_sample['path']
+
+
+@pytest.mark.anyio
+async def test_mcp_github_query_route(api_server, github_sample):
+    result = await invoke_mcp_tool(
+        api_server,
+        'query_github',
+        {
+            'topic': github_sample['topic'],
+            'max_results': 3,
+            'options': {
+                'refine_query': False,
+                'rerank': False,
+                'repos': [f"{github_sample['owner']}/{github_sample['repo']}"],
+                'branch': github_sample['branch'],
+                'snippet_chars': 160,
+            },
+        },
+    )
+    if result.isError:
+        message = extract_message(result)
+        pytest.fail(f'MCP GitHub query returned error: {message or result.content}')
+
+    structured = result.structuredContent or {}
+    documents = structured.get('documents') or []
+    assert documents, 'MCP GitHub query returned no documents.'
+    first_doc = documents[0]
+    assert first_doc['id'] == github_sample['identifier']
+    assert first_doc['title'] == 'GPU Setup Guide'
     assert first_doc['extended']['path'] == github_sample['path']

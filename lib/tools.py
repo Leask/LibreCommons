@@ -45,21 +45,13 @@ CHUNK_EMBED_CONCURRENCY = max(
     1,
     int(os.getenv('DOCUMENT_CHUNK_EMBED_CONCURRENCY', '16')),
 )
-DOCUMENT_CHUNK_SIZE = max(
-    256,
-    int(os.getenv('DOCUMENT_CHUNK_SIZE', '1024')),
-)
-DOCUMENT_CHUNK_OVERLAP = max(
-    0,
-    int(os.getenv('DOCUMENT_CHUNK_OVERLAP', '1')),
-)
 GITHUB_DOCUMENT_CHUNK_SIZE = max(
     256,
-    int(os.getenv('GITHUB_DOCUMENT_CHUNK_SIZE', str(DOCUMENT_CHUNK_SIZE))),
+    int(os.getenv('GITHUB_DOCUMENT_CHUNK_SIZE', '1024')),
 )
 GITHUB_DOCUMENT_CHUNK_OVERLAP = max(
     0,
-    int(os.getenv('GITHUB_DOCUMENT_CHUNK_OVERLAP', str(DOCUMENT_CHUNK_OVERLAP))),
+    int(os.getenv('GITHUB_DOCUMENT_CHUNK_OVERLAP', '1')),
 )
 
 MARKDOWN_PATTERN = re.compile(r'MARKDOWN:\s*([A-Za-z0-9\.\_\-\:/]+)')
@@ -264,9 +256,11 @@ from lib.arxiv import (  # noqa: E402
 )
 from lib.cutoff import normalize_knowledge_cutoffs  # noqa: E402
 from lib.github_repo import (  # noqa: E402
+    QueryConfigurationGitHub,
     get_github_document_row_by_identifier,
     get_github_document_meta_by_id,
     get_github_markdown_content,
+    query_github_documents,
 )
 from lib.policy import (  # noqa: E402
     PolicyJurisdiction,
@@ -633,6 +627,50 @@ Returns:
         return []
 
 
+async def query_github_tool(
+    topic: list[str],
+    max_results: int,
+    repos: list[str] | None = None,
+    branch: str | None = None,
+):
+    """
+Search synced GitHub repository markdown documents using query topics prepared
+by the agent.
+
+GitHub search is chunk-first: it searches prepared document chunks, aggregates
+matching chunks back to file-level results, and returns unified GitHub document
+metadata with matching chunk snippets.
+
+Args:
+    topic: One or more concise search descriptions, phrases, or keywords.
+    max_results: Maximum number of documents to return.
+    repos: Optional hard repo filters in `owner/repo` form. Use only when the
+        user explicitly names a repo or the repo scope is unambiguous.
+    branch: Optional hard branch filter, such as `main`.
+
+Returns:
+    List of unified GitHub document metadata.
+    """
+    config = QueryConfigurationGitHub(
+        refine_query=False,
+        rerank=True,
+        repos=repos or [],
+        branch=branch,
+    )
+    try:
+        return await query_github_documents(
+            topic_query_text(normalize_topic_items(topic)),
+            max_results=max_results,
+            config=config,
+        )
+    except Exception as exc:
+        import traceback
+        print(f'⚠️  Error querying GitHub: {exc}')
+        print(f'Error type: {type(exc).__name__}')
+        print(f'Traceback: {traceback.format_exc()}')
+        return []
+
+
 async def fetch_markdown_by_id_for_analysis(identifier: str):
     """Fetch markdown for a supported document source.
 
@@ -656,6 +694,8 @@ async def fetch_markdown_by_id_for_analysis(identifier: str):
           `Policy:US-CA:xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`
           `Policy:US-TX:xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`
           `Policy:US-WA:xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`
+        - GitHub document:
+          `GitHub:<owner>/<repo>@<branch>:<path>`
 
     Returns:
         The markdown content for the target document.
@@ -694,6 +734,8 @@ async def fetch_markdown_by_id_for_view(identifier: str):
           `Policy:US-CA:xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`
           `Policy:US-TX:xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`
           `Policy:US-WA:xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`
+        - GitHub document:
+          `GitHub:<owner>/<repo>@<branch>:<path>`
 
     Returns:
         The markdown content placeholder for the target document.
@@ -761,6 +803,8 @@ async def get_meta_by_id(identifier: str) -> dict:
           `Policy:US-CA:xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`
           `Policy:US-TX:xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`
           `Policy:US-WA:xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`
+        - GitHub document:
+          `GitHub:<owner>/<repo>@<branch>:<path>`
 
     Returns:
         The structured metadata for the target document.
@@ -1085,13 +1129,20 @@ async def prepare_document_chunks_for_markdown(
     markdown: str,
     *,
     content_hash: str = '',
-    chunk_size: int = DOCUMENT_CHUNK_SIZE,
-    chunk_overlap: int = DOCUMENT_CHUNK_OVERLAP,
+    chunk_size: int | None = None,
+    chunk_overlap: int | None = None,
     dry_run: bool = False,
 ) -> bool:
     await ensure_document_chunk_storage()
     chunk_started_at = time.perf_counter()
-    chunks = chunk(markdown, size=chunk_size, overlap=chunk_overlap)
+    if chunk_size is None and chunk_overlap is None:
+        chunks = chunk(markdown)
+    else:
+        chunks = chunk(
+            markdown,
+            size=1024 if chunk_size is None else chunk_size,
+            overlap=1 if chunk_overlap is None else chunk_overlap,
+        )
     chunk_elapsed = time.perf_counter() - chunk_started_at
     if not chunks:
         raise Exception('Document chunking failed: No chunks produced')
@@ -1130,8 +1181,8 @@ async def get_chunks_ready(
             f'Chunk preparation is not supported for source: {source}'
         )
     content_hash: str | None = None
-    chunk_size = DOCUMENT_CHUNK_SIZE
-    chunk_overlap = DOCUMENT_CHUNK_OVERLAP
+    chunk_size: int | None = None
+    chunk_overlap: int | None = None
     if source == 'github':
         row = await get_github_document_row_by_identifier(document_id)
         if row is None:
@@ -1211,6 +1262,8 @@ async def query_chunks_in_document(
           `Policy:US-CA:xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`
           `Policy:US-TX:xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`
           `Policy:US-WA:xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`
+        - GitHub document:
+          `GitHub:<owner>/<repo>@<branch>:<path>`
 
     Returns:
         List of chunk contents.
@@ -1287,6 +1340,7 @@ __all__ = [
     'prepare_document_chunks_for_markdown',
     'query_arxiv_tool',
     'query_chunks_in_document',
+    'query_github_tool',
     'query_policy_tool',
     'query_pubmed_tool',
 ]

@@ -3,7 +3,7 @@ import asyncio
 from hamster.cleanup import CleanupWorker, SYS_CACHE_TABLE, SYS_CHUNKS_TABLE
 
 
-def test_cleanup_worker_deletes_old_documents_by_document_group():
+def test_cleanup_worker_deletes_old_documents_by_document_group(monkeypatch):
     query_calls = []
     ensure_calls = []
     claim_calls = []
@@ -22,16 +22,14 @@ def test_cleanup_worker_deletes_old_documents_by_document_group():
                 'total_entries': 100010,
                 'deleted_entries': 10,
             }]
-        return [{
-            'total_entries': 200,
-            'deleted_entries': 7,
-        }]
-
-    async def fake_ensure_run_storage():
-        ensure_calls.append(True)
 
     async def fake_ensure_storage():
         ensure_calls.append(True)
+
+    monkeypatch.setattr(
+        'hamster.cleanup.ensure_query_cache_storage',
+        fake_ensure_storage,
+    )
 
     async def fake_claim(**kwargs):
         claim_calls.append(kwargs)
@@ -43,8 +41,6 @@ def test_cleanup_worker_deletes_old_documents_by_document_group():
     worker = CleanupWorker(
         query_fn=fake_query,
         ensure_chunk_storage_fn=fake_ensure_storage,
-        ensure_cache_storage_fn=fake_ensure_storage,
-        ensure_hamster_run_storage_fn=fake_ensure_run_storage,
         claim_fn=fake_claim,
         release_claim_fn=fake_release,
         worker_id='00000000-0000-0000-0000-000000000006',
@@ -55,18 +51,17 @@ def test_cleanup_worker_deletes_old_documents_by_document_group():
     assert result == {
         'dataset': 'cleanup',
         'stats': {
-            'checked': 3,
+            'checked': 2,
             'deleted_documents': 5,
             'deleted_chunks': 17,
             'deleted_cache_entries': 10,
-            'deleted_run_entries': 7,
             'errors': 0,
         },
         'operations': [],
         'active': True,
     }
-    assert ensure_calls == [True, True, True]
-    assert len(query_calls) == 3
+    assert ensure_calls == [True, True]
+    assert len(query_calls) == 2
     sql, params, kwargs = query_calls[0]
     assert f'FROM {SYS_CHUNKS_TABLE}' in sql
     assert 'GROUP BY document_id' in sql
@@ -80,10 +75,6 @@ def test_cleanup_worker_deletes_old_documents_by_document_group():
     assert f'DELETE FROM {SYS_CACHE_TABLE} AS cache' in sql
     assert params == (100000,)
     assert kwargs == {'access_mode': 'primary'}
-    sql, params, kwargs = query_calls[2]
-    assert 'DELETE FROM commons.sys_hamster_runs' in sql
-    assert params == (30,)
-    assert kwargs == {'access_mode': 'primary'}
     assert claim_calls == [{
         'task_key': 'maintenance:cleanup',
         'task_type': 'cleanup',
@@ -94,22 +85,17 @@ def test_cleanup_worker_deletes_old_documents_by_document_group():
         'task_key': 'maintenance:cleanup',
         'worker_id': '00000000-0000-0000-0000-000000000006',
     }]
-def test_cleanup_worker_runs_every_cycle():
+def test_cleanup_worker_runs_every_cycle(monkeypatch):
     query_calls = []
 
     async def fake_query(sql, params=None, **kwargs):
         del sql, params, kwargs
         query_calls.append(True)
-        if len(query_calls) % 3 == 1:
+        if len(query_calls) % 2 == 1:
             return [{
                 'total_documents': 1000,
                 'deleted_documents': 0,
                 'deleted_chunks': 0,
-            }]
-        if len(query_calls) % 3 == 2:
-            return [{
-                'total_entries': 100000,
-                'deleted_entries': 0,
             }]
         return [{
             'total_entries': 100000,
@@ -118,6 +104,11 @@ def test_cleanup_worker_runs_every_cycle():
 
     async def fake_ensure_storage():
         return None
+
+    monkeypatch.setattr(
+        'hamster.cleanup.ensure_query_cache_storage',
+        fake_ensure_storage,
+    )
 
     async def fake_claim(**kwargs):
         del kwargs
@@ -129,8 +120,6 @@ def test_cleanup_worker_runs_every_cycle():
     worker = CleanupWorker(
         query_fn=fake_query,
         ensure_chunk_storage_fn=fake_ensure_storage,
-        ensure_cache_storage_fn=fake_ensure_storage,
-        ensure_hamster_run_storage_fn=fake_ensure_storage,
         claim_fn=fake_claim,
         release_claim_fn=fake_release,
     )
@@ -142,10 +131,10 @@ def test_cleanup_worker_runs_every_cycle():
     assert first is not None
     assert second is not None
     assert third is not None
-    assert len(query_calls) == 9
+    assert len(query_calls) == 6
 
 
-def test_cleanup_worker_reports_errors_and_runs_again_next_cycle():
+def test_cleanup_worker_reports_errors_and_runs_again_next_cycle(monkeypatch):
     ensure_calls = []
 
     async def fake_query(sql, params=None, **kwargs):
@@ -154,6 +143,11 @@ def test_cleanup_worker_reports_errors_and_runs_again_next_cycle():
 
     async def fake_ensure_storage():
         ensure_calls.append(True)
+
+    monkeypatch.setattr(
+        'hamster.cleanup.ensure_query_cache_storage',
+        fake_ensure_storage,
+    )
 
     async def fake_claim(**kwargs):
         del kwargs
@@ -165,8 +159,6 @@ def test_cleanup_worker_reports_errors_and_runs_again_next_cycle():
     worker = CleanupWorker(
         query_fn=fake_query,
         ensure_chunk_storage_fn=fake_ensure_storage,
-        ensure_cache_storage_fn=fake_ensure_storage,
-        ensure_hamster_run_storage_fn=fake_ensure_storage,
         claim_fn=fake_claim,
         release_claim_fn=fake_release,
     )
@@ -177,11 +169,10 @@ def test_cleanup_worker_reports_errors_and_runs_again_next_cycle():
     assert first == {
         'dataset': 'cleanup',
         'stats': {
-            'checked': 3,
+            'checked': 2,
             'deleted_documents': 0,
             'deleted_chunks': 0,
             'deleted_cache_entries': 0,
-            'deleted_run_entries': 0,
             'errors': 1,
         },
         'operations': [],

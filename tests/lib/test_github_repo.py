@@ -2,6 +2,7 @@ import asyncio
 
 from lib.document import document_markdown_key
 from lib import github_repo
+from lib.sql import build_github_repo_storage_statements
 
 
 def test_should_track_github_path_respects_include_and_exclude():
@@ -94,6 +95,22 @@ def test_register_github_repo_sources_supports_batch(monkeypatch):
     assert calls[1][1]['enabled'] is False
 
 
+def test_github_repo_storage_statements_are_final_schema_only():
+    statements = build_github_repo_storage_statements(
+        repo_table_name='commons.data_github_repo',
+        document_table_name='commons.data_github_doc',
+    )
+    joined = '\n'.join(statements)
+
+    assert 'CREATE TABLE IF NOT EXISTS commons.data_github_repo' in joined
+    assert 'CREATE TABLE IF NOT EXISTS commons.data_github_doc' in joined
+    assert 'DROP COLUMN' not in joined
+    assert 'DROP INDEX' not in joined
+    assert 'ADD COLUMN IF NOT EXISTS content_preview' not in joined
+    assert 'data_github_doc__vector' not in joined
+    assert 'CREATE EXTENSION IF NOT EXISTS vchord' not in joined
+
+
 def test_build_github_identifier_normalizes_path():
     assert github_repo.build_github_identifier(
         'Intelligent-Internet',
@@ -116,6 +133,12 @@ def test_build_github_standard_document_id_uses_document_cache_layout():
     assert cache_key.startswith('github/')
     assert cache_key.endswith('/index.md')
     assert '/ii/docs%40main%3AREADME.md/' in cache_key
+
+
+def test_hash_github_document_content_matches_git_blob_hash():
+    assert github_repo.hash_github_document_content('hello\n') == (
+        'ce013625030ba8dba906f756967f9e9ca394464a'
+    )
 
 
 def test_github_repo_client_waits_for_rate_slots(monkeypatch):
@@ -708,6 +731,10 @@ def test_github_sync_worker_skips_unchanged_fetch_and_deactivates_removed(
     query_calls = []
     execute_calls = []
     document_fetches = []
+    changed_content = '# Changed\nnew content'
+    new_content = '# New\nnew doc'
+    changed_blob_sha = github_repo.hash_github_document_content(changed_content)
+    new_blob_sha = github_repo.hash_github_document_content(new_content)
 
     class FakeClient:
         async def fetch_branch_head(self, owner, repo, branch):
@@ -718,16 +745,16 @@ def test_github_sync_worker_skips_unchanged_fetch_and_deactivates_removed(
             assert (owner, repo, head_sha) == ('ii', 'docs', 'head-2')
             return [
                 github_repo.GitHubTreeBlob('same.md', 'blob-same'),
-                github_repo.GitHubTreeBlob('changed.md', 'blob-changed-new'),
-                github_repo.GitHubTreeBlob('new.md', 'blob-new'),
+                github_repo.GitHubTreeBlob('changed.md', changed_blob_sha),
+                github_repo.GitHubTreeBlob('new.md', new_blob_sha),
                 github_repo.GitHubTreeBlob('notes.txt', 'blob-ignore'),
             ]
 
         async def fetch_raw_text(self, owner, repo, ref, path):
             document_fetches.append((owner, repo, ref, path))
             return {
-                'changed.md': '# Changed\nnew content',
-                'new.md': '# New\nnew doc',
+                'changed.md': changed_content,
+                'new.md': new_content,
             }[path]
 
     async def fake_query(sql, params=None, **kwargs):
@@ -838,12 +865,16 @@ def test_github_sync_worker_skips_unchanged_fetch_and_deactivates_removed(
     new_params = upserts[1][1]
     assert changed_params[1] == 'changed.md'
     assert changed_params[3] == '# Changed new content'
+    assert changed_params[4] == changed_blob_sha
+    assert changed_params[5] == changed_blob_sha
     assert changed_params[6] == 'https://github.com/ii/docs/blob/head-2/changed.md'
     assert changed_params[7] == (
         'https://raw.githubusercontent.com/ii/docs/head-2/changed.md'
     )
     assert new_params[1] == 'new.md'
     assert new_params[3] == '# New new doc'
+    assert new_params[4] == new_blob_sha
+    assert new_params[5] == new_blob_sha
     assert any(
         sql.startswith(f'UPDATE {github_repo.GITHUB_REPO_TABLE}')
         and 'last_synced_head_sha = %s' in sql

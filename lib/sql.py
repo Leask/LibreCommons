@@ -6,7 +6,6 @@ from lib.db import (
     build_phrase_query,
     execute_query,
     normalize_keywords,
-    table_name,
 )
 
 
@@ -937,7 +936,6 @@ def build_github_repo_storage_statements(
 ) -> list[str]:
     return [
         'CREATE EXTENSION IF NOT EXISTS pgcrypto',
-        'CREATE EXTENSION IF NOT EXISTS vchord CASCADE',
         f"""
         CREATE TABLE IF NOT EXISTS {repo_table_name} (
             id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -991,25 +989,6 @@ def build_github_repo_storage_statements(
         )
         """.strip(),
         f"""
-        ALTER TABLE {document_table_name}
-        ADD COLUMN IF NOT EXISTS content_preview TEXT NOT NULL DEFAULT ''
-        """.strip(),
-        f"""
-        ALTER TABLE {document_table_name}
-        DROP COLUMN IF EXISTS content_ref
-        """.strip(),
-        f"""
-        ALTER TABLE {document_table_name}
-        DROP COLUMN IF EXISTS content
-        """.strip(),
-        f"""
-        DROP INDEX IF EXISTS {table_name('data_github_doc__vector__vchord_idx')}
-        """.strip(),
-        f"""
-        ALTER TABLE {document_table_name}
-        DROP COLUMN IF EXISTS vector
-        """.strip(),
-        f"""
         CREATE INDEX IF NOT EXISTS data_github_repo__enabled_updated_at__idx
         ON {repo_table_name} (enabled, updated_at)
         """.strip(),
@@ -1031,9 +1010,6 @@ def build_github_repo_storage_statements(
             )
         )
         WHERE (active = TRUE)
-        """.strip(),
-        f"""
-        DROP INDEX IF EXISTS {table_name('data_github_doc__search_preview__gin_idx')}
         """.strip(),
     ]
 
@@ -1628,67 +1604,6 @@ def build_delete_stale_document_chunks_sql(
         DELETE FROM {table_name}
         WHERE document_id = %s
           AND chunk_id >= %s
-    """.strip()
-
-
-def build_hamster_run_storage_statements(
-    *,
-    table_name: str,
-) -> list[str]:
-    return [
-        f"""
-        CREATE TABLE IF NOT EXISTS {table_name} (
-            id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-            worker TEXT NOT NULL,
-            dataset TEXT NOT NULL,
-            active BOOLEAN NOT NULL DEFAULT TRUE,
-            stats jsonb NULL,
-            operations jsonb NULL,
-            recorded_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
-            CHECK (btrim(worker) <> ''),
-            CHECK (btrim(dataset) <> '')
-        )
-        """.strip(),
-        f"""
-        CREATE INDEX IF NOT EXISTS sys_hamster_runs__dataset_recorded_at__idx
-        ON {table_name} (dataset, recorded_at DESC)
-        """.strip(),
-        f"""
-        CREATE INDEX IF NOT EXISTS sys_hamster_runs__worker_recorded_at__idx
-        ON {table_name} (worker, recorded_at DESC)
-        """.strip(),
-    ]
-
-
-def build_insert_hamster_run_sql(
-    *,
-    table_name: str,
-) -> str:
-    return f"""
-        INSERT INTO {table_name} (
-            worker,
-            dataset,
-            active,
-            stats,
-            operations
-        )
-        VALUES (%s, %s, %s, %s::jsonb, %s::jsonb)
-    """.strip()
-
-
-def build_cleanup_hamster_runs_sql(
-    *,
-    table_name: str,
-) -> str:
-    return f"""
-        WITH deleted AS (
-            DELETE FROM {table_name}
-            WHERE recorded_at < CURRENT_TIMESTAMP - (%s * interval '1 day')
-            RETURNING 1
-        )
-        SELECT
-            COALESCE((SELECT COUNT(*) FROM {table_name}), 0)::int AS total_entries,
-            COALESCE((SELECT COUNT(*) FROM deleted), 0)::int AS deleted_entries
     """.strip()
 
 
@@ -4355,7 +4270,6 @@ __all__ = [
     'build_api_key_storage_statements',
     'build_arxiv_filter_sql',
     'build_cleanup_sys_cache_sql',
-    'build_cleanup_hamster_runs_sql',
     'build_cleanup_sys_chunks_sql',
     'build_create_session_sql',
     'build_delete_stale_document_chunks_sql',
@@ -4377,11 +4291,9 @@ __all__ = [
     'build_hybrid_search_arxiv_sql',
     'build_hybrid_search_policy_sql',
     'build_hybrid_search_pubmed_sql',
-    'build_hamster_run_storage_statements',
     'build_increment_usage_sql',
     'build_github_repo_storage_statements',
     'build_insert_api_key_sql',
-    'build_insert_hamster_run_sql',
     'build_insert_arxiv_metadata_sql',
     'build_list_api_keys_sql',
     'build_load_oai_task_sql',

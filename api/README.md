@@ -14,6 +14,7 @@ proxy retrieval through a separate search microservice.
 ## Supported corpora
 
 - arXiv
+- GitHub repository markdown sources
 - PubMed / PMC
 - US state policy documents for California, Texas, and Washington
 
@@ -26,6 +27,7 @@ Unified public identifiers:
 - `Policy:US-CA:<uuid>`
 - `Policy:US-TX:<uuid>`
 - `Policy:US-WA:<uuid>`
+- `GitHub:<owner>/<repo>@<branch>:<path>`
 
 ## Architecture
 
@@ -39,6 +41,8 @@ Unified public identifiers:
   - PubMed retrieval and markdown support
 - `lib/policy.py`
   - policy retrieval and metadata/markdown support
+- `lib/github_repo.py`
+  - GitHub repo sync, chunk-first retrieval, and metadata/markdown support
 - `lib/llm.py`
   - OpenAI Responses API agent loop, tool execution, and provider calls
 - `lib/prompts.py`
@@ -70,8 +74,6 @@ Optional:
 
 The API validates reranker credentials during startup and exits immediately if
 they are missing or invalid.
-For local or test runs that do not exercise reranking, set
-`GOOGLE_RERANK_REQUIRED=false` to skip that startup validation.
 
 Configure `AZURE_OPENAI_DEPLOYMENT` for the main agent model and
 `AZURE_OPENAI_DEPLOYMENT_FAST` for lower-cost refine work such as REST and MCP
@@ -122,7 +124,8 @@ It also relies on lazy shared operational tables:
 - `commons.sys_chunks`
   - created on demand when arXiv, PubMed, or GitHub document analysis needs
     chunk prep
-  - GitHub chunk rows are tied to the source file `content_hash`
+  - GitHub chunk rows are tied to the source file Git blob id stored in
+    `content_hash`
 - `commons.sys_locks`
   - created lazily by upstream gating helpers
 
@@ -145,6 +148,9 @@ For the full schema summary, see
   agent surface rather than a structured RPC surface.
 - arXiv and PubMed document analysis may trigger on-the-fly markdown and chunk
   preparation.
+- GitHub query is chunk-first: it searches `commons.sys_chunks`, validates
+  chunk rows against the source file Git blob id in `content_hash`, and
+  aggregates matching chunks back to file-level results.
 - PubMed XML markdown cache misses are concurrency-limited by
   `PUBMED_XML_FETCH_CONCURRENCY` (default `4`) so a page of uncached PMCID
   cards cannot exhaust the API database pool while each request checks rate

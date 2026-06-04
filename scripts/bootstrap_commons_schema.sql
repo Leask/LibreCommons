@@ -838,23 +838,6 @@ CREATE TABLE commons.data_github_doc (
 
 
 --
--- Name: sys_hamster_runs; Type: TABLE; Schema: commons; Owner: -
---
-
-CREATE TABLE commons.sys_hamster_runs (
-    id bigint GENERATED ALWAYS AS IDENTITY NOT NULL,
-    worker text NOT NULL,
-    dataset text NOT NULL,
-    active boolean DEFAULT true NOT NULL,
-    stats jsonb,
-    operations jsonb,
-    recorded_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
-    CONSTRAINT sys_hamster_runs_dataset_nonempty CHECK ((btrim(dataset) <> ''::text)),
-    CONSTRAINT sys_hamster_runs_worker_nonempty CHECK ((btrim(worker) <> ''::text))
-);
-
-
---
 -- Name: data_pubmed; Type: TABLE; Schema: commons; Owner: -
 --
 

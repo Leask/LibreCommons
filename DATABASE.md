@@ -87,8 +87,11 @@ There are three kinds of tables:
 - `commons.data_github_doc`
   - synced Markdown documents for tracked GitHub repos
   - unique per `(repo_id, path)`
-  - stores source URLs, raw URL references, blob SHA, content SHA-256,
-    short `content_preview`, and active state
+  - stores source URLs, raw URL references, Git blob SHA, short
+    `content_preview`, and active state
+  - `content_hash` mirrors the Git blob object id from the repo tree and is
+    used as the cache/chunk version marker; Commons does not compute a
+    separate SHA-256 over file contents for GitHub documents
   - full Markdown is stored in the document cache and read back by
     `content_hash`-checked cache lookup; cache misses fetch GitHub raw content
     by indexed `commit_sha` and write it back to the cache
@@ -114,8 +117,6 @@ There are three kinds of tables:
 - `commons.sys_cache`
   - query result cache
   - `query` is `citext`
-- `commons.sys_hamster_runs`
-  - persisted hamster worker cycle audit records
 
 ### Created by hamster / OAI workers
 
@@ -129,8 +130,8 @@ There are three kinds of tables:
 - `commons.sys_chunks`
   - used for arXiv, PubMed, and GitHub on-the-fly analysis preparation
   - chunk rows are ephemeral operational state
-  - GitHub rows carry the source file `content_hash` so stale chunks can be
-    detected and rebuilt after file updates
+  - GitHub rows carry the source file Git blob id in `content_hash` so stale
+    chunks can be detected and rebuilt after file updates
   - invariant: `vector rabitq8(256) NOT NULL`
 
 ### Upstream rate-limiting / gate state

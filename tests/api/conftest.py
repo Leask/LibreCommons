@@ -150,7 +150,6 @@ def _build_env() -> Dict[str, str]:
     env.setdefault('USAGE_DEFAULT_SEARCH_TOKEN_LIMIT', '0')
     env.setdefault('USAGE_DEFAULT_A2A_MESSAGE_LIMIT', '1000000')
     env.setdefault('USAGE_DEFAULT_A2A_TOKEN_LIMIT', '0')
-    env.setdefault('GOOGLE_RERANK_REQUIRED', 'false')
     return env
 
 

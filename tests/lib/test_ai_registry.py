@@ -10,6 +10,7 @@ from lib.tools import (
     get_current_time,
     get_knowledge_cutoff_date,
     query_arxiv_tool,
+    query_github_tool,
     query_policy_tool,
 )
 
@@ -175,6 +176,40 @@ def test_query_policy_tool_schema_exposes_jurisdiction_filter():
         assert 'US-CA' in jurisdiction_description
         assert 'US-TX' in jurisdiction_description
         assert 'US-WA' in jurisdiction_description
+    finally:
+        tools[:] = original_tools
+
+
+def test_query_github_tool_schema_exposes_repo_filters():
+    original_tools = list(tools)
+
+    try:
+        tools[:] = []
+        register_tool(query_github_tool)
+
+        configured_tools, _ = _build_responses_tool_specs()
+        function_tool = next(
+            tool
+            for tool in configured_tools
+            if tool.get('type') == 'function'
+            and tool.get('name') == 'query_github_tool'
+        )
+        parameters = function_tool['parameters']
+
+        assert list(parameters['properties'].keys()) == [
+            'topic',
+            'max_results',
+            'repos',
+            'branch',
+        ]
+        assert parameters['required'] == ['topic', 'max_results']
+        assert parameters['properties']['topic']['type'] == 'array'
+        assert parameters['properties']['repos']['default'] is None
+        assert parameters['properties']['branch']['default'] is None
+        assert 'chunk-first' in function_tool['description']
+        assert 'owner/repo' in parameters['properties']['repos'][
+            'description'
+        ]
     finally:
         tools[:] = original_tools
 

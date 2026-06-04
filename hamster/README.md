@@ -19,7 +19,7 @@ Current responsibilities:
 - OAI metadata harvesting
 - GitHub repo polling and sync
 - OAI progress tracking
-- vector backfill for rows missing embeddings
+- vector backfill for arXiv/PubMed rows missing embeddings
 - markdown cache backfill
 - lightweight operational cleanup
 
@@ -35,7 +35,7 @@ entrypoint is `python3 -m hamster`.
 - `reporting.py`
   - dataset selection and dry-run reporting helpers
 - `preprocess.py`
-  - vector-only preprocessing workers
+  - arXiv/PubMed vector-only preprocessing workers
 - `cache.py`
   - markdown cache workers
 - `cleanup.py`
@@ -65,8 +65,8 @@ Register one tracked GitHub repo:
 
 Hamster tracks any number of configured GitHub repos. Each sync cycle compares
 the configured branch HEAD with the last synced HEAD, then refreshes the repo's
-Markdown documents. Unchanged files are skipped by blob/content hash, while
-deleted files are marked inactive.
+Markdown documents. Unchanged files are skipped by the Git blob SHA exposed in
+the repo tree, while deleted files are marked inactive.
 
 Reset OAI cursor progress before a full re-harvest:
 
@@ -92,8 +92,6 @@ It writes or maintains:
   - synced Markdown documents for tracked repos
 - `commons.sys_oai`
   - OAI cursor / completion state
-- `commons.sys_hamster_runs`
-  - persisted per-cycle worker audit records
 
 It also exercises shared operational paths that may lazily ensure:
 
@@ -106,7 +104,8 @@ It also exercises shared operational paths that may lazily ensure:
 - arXiv harvesting is metadata-first. Full markdown and chunk prep are handled
   by later worker paths or on-the-fly analysis paths.
 - GitHub repo ingestion polls configured repos, compares tracked branch HEAD
-  values, and uses per-file content hashes to skip redundant re-embedding.
+  values, and uses per-file Git blob ids to skip redundant raw fetches, cache
+  writes, and chunk rebuilds.
 - PubMed harvesting includes the active PMC OAI routes used by the current
   runtime.
 - Cleanup is operational, not a historical stage-based migration tool.
@@ -115,7 +114,8 @@ It also exercises shared operational paths that may lazily ensure:
   startup through `https://ifconfig.me/ip`; startup fails if it cannot be
   resolved. Use `UPSTREAM_EGRESS_ID` only when the deployment has a known
   stable NAT or egress gateway identity.
-- Vector and markdown cache workers run once per dataset per hamster process.
+- Vector and markdown cache workers run once per applicable dataset per
+  hamster process.
   Upstream gates and shared DB claims coordinate throughput across deployments.
   OAI harvesters remain single-worker per dataset because their cursor and
   resumption-token chains are sequential.

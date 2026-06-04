@@ -79,6 +79,41 @@ async def test_query_policy_tool_searches_all_policy_states_by_default(
 
 
 @pytest.mark.anyio
+async def test_query_github_tool_uses_chunk_query_config(monkeypatch):
+    captured: dict = {}
+
+    async def fake_query_github_documents(
+        topic,
+        max_results=0,
+        config=None,
+    ):
+        captured['topic'] = topic
+        captured['max_results'] = max_results
+        captured['config'] = config
+        return []
+
+    monkeypatch.setattr(
+        tools,
+        'query_github_documents',
+        fake_query_github_documents,
+    )
+
+    await tools.query_github_tool(
+        ['runtime setup', 'gpu'],
+        4,
+        repos=['intelligent-internet/ii-commons-dev'],
+        branch='main',
+    )
+
+    assert captured['topic'] == 'runtime setup, gpu'
+    assert captured['max_results'] == 4
+    assert captured['config'].refine_query is False
+    assert captured['config'].rerank is True
+    assert captured['config'].repos == ['intelligent-internet/ii-commons-dev']
+    assert captured['config'].branch == 'main'
+
+
+@pytest.mark.anyio
 async def test_query_arxiv_tool_normalizes_filter_start_date(monkeypatch):
     captured: dict = {}
 

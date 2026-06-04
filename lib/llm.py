@@ -136,6 +136,7 @@ SEARCH_TOOL_NAMES = {
     'query_arxiv_tool',
     'query_pubmed_tool',
     'query_policy_tool',
+    'query_github_tool',
 }
 ARXIV_TOOL_RESULT_KEYS = (
     'id',
@@ -172,6 +173,18 @@ POLICY_TOOL_RESULT_KEYS = (
     'journal',
     'extended',
     'url',
+)
+GITHUB_TOOL_RESULT_KEYS = (
+    'id',
+    'title',
+    'abstract',
+    'categories',
+    'publish_date',
+    'journal',
+    'extended',
+    'url',
+    'url_source',
+    'url_markdown',
 )
 
 tools: list[Callable[..., Any]] = []
@@ -626,6 +639,16 @@ def _compact_extended_field(value: Any, tool_name: str) -> dict[str, Any]:
             'impact_score',
             'pmid',
         }
+    elif tool_name == 'query_github_tool':
+        keep_keys = {
+            'owner',
+            'repo',
+            'branch',
+            'path',
+            'content_hash',
+            'commit_sha',
+            'matching_chunks',
+        }
     else:
         keep_keys = set()
     compact = {
@@ -656,6 +679,8 @@ def _compact_search_result_entry(
         template_keys = PUBMED_TOOL_RESULT_KEYS
     elif tool_name == 'query_policy_tool':
         template_keys = POLICY_TOOL_RESULT_KEYS
+    elif tool_name == 'query_github_tool':
+        template_keys = GITHUB_TOOL_RESULT_KEYS
     else:
         template_keys = ARXIV_TOOL_RESULT_KEYS
 
@@ -773,6 +798,8 @@ def _describe_tool_progress(
         return f'{verb} PubMed search via {function_name}.{suffix}'
     if function_name == 'query_policy_tool':
         return f'{verb} policy search via {function_name}.{suffix}'
+    if function_name == 'query_github_tool':
+        return f'{verb} GitHub repo search via {function_name}.{suffix}'
     if function_name == 'query_chunks_in_document':
         document_id = function_args.get('document_id') or function_args.get('id')
         if isinstance(document_id, str) and document_id.strip():

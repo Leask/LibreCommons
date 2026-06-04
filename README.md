@@ -59,6 +59,7 @@ Unified document IDs are part of the public contract:
 - `Policy:US-CA:<uuid>`
 - `Policy:US-TX:<uuid>`
 - `Policy:US-WA:<uuid>`
+- `GitHub:<owner>/<repo>@<branch>:<path>`
 
 Policy documents are exposed only at the document level. Chunk IDs are
 internal and are not public entrypoints.
@@ -94,8 +95,6 @@ Edit `.env` before starting services.
 
 The API and hamster processes validate reranker credentials during startup and
 exit immediately if they are missing or invalid.
-For local or test runs that do not exercise reranking, set
-`GOOGLE_RERANK_REQUIRED=false` to skip that startup validation.
 
 `AZURE_OPENAI_DEPLOYMENT` should point at the main agent model. Set
 `AZURE_OPENAI_DEPLOYMENT_FAST` to a cheaper, lower-latency deployment such as
@@ -188,7 +187,6 @@ Runtime-managed operational tables:
   - `commons.sys_cache`
 - hamster / source workers
   - `commons.sys_oai`
-  - `commons.sys_hamster_runs`
   - `commons.data_github_repo`
   - `commons.data_github_doc`
 - lazy shared infrastructure
@@ -312,7 +310,7 @@ Convenience scripts:
 ## Current design rules
 
 - Retrieval logic stays in `lib/arxiv.py`, `lib/pubmed.py`, and
-  `lib/policy.py`.
+  `lib/policy.py`, with GitHub repo source logic in `lib/github_repo.py`.
 - API dispatch stays inside the local process. No external HTTP bridge is used
   between the API layer and source modules.
 - REST and MCP must stay behaviorally aligned.
@@ -320,8 +318,8 @@ Convenience scripts:
   conversational agent surface rather than a deterministic RPC layer.
 - arXiv, PubMed, and GitHub support on-the-fly markdown and chunk preparation
   through `commons.sys_chunks`.
-- GitHub chunk rows are versioned by the source file `content_hash` and are
-  rebuilt when the tracked file content changes.
+- GitHub chunk rows are versioned by the source file Git blob id stored in
+  `content_hash` and are rebuilt when the tracked file content changes.
 - Policy chunks are precomputed in the per-jurisdiction
   `commons.data_policy_*_chunks` tables.
 - Legacy schema migrations are no longer part of the supported runtime.

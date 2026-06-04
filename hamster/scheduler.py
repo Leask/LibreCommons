@@ -5,7 +5,6 @@ from typing import Any, Iterable, List
 from lib.env import GlobalConfig
 from lib.oai import ensure_oai_progress_storage
 
-from .audit import ensure_hamster_run_storage, record_hamster_cycle_result
 from .reporting import emit_dryrun_payload
 
 
@@ -26,8 +25,6 @@ class HamsterScheduler:
     async def prepare(self) -> None:
         if self._prepared:
             return
-        if not GlobalConfig.DRYRUN:
-            await ensure_hamster_run_storage()
         if any(
             getattr(task, 'requires_oai_progress_storage', False)
             for task in self.tasks
@@ -70,7 +67,6 @@ class HamsterScheduler:
                     result.get('stats'),
                     len(result.get('operations') or []),
                 )
-                await record_hamster_cycle_result(task, result)
 
         return cycle_results
 

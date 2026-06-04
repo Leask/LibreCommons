@@ -12,7 +12,6 @@ SUPPORTED_DATASETS = {
 }
 DEFAULT_DATASETS = {
     'arxiv',
-    'github-sync',
     'pubmed',
 }
 

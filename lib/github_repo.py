@@ -201,8 +201,30 @@ def derive_github_document_title(path: str, content: str) -> str:
     return stem.strip() or 'Untitled'
 
 
-def hash_github_document_content(content: str) -> str:
-    return hashlib.sha256(str(content or '').encode('utf-8')).hexdigest()
+def hash_github_document_content(content: str, *, algorithm: str = 'sha1') -> str:
+    """Return the Git object hash for markdown content.
+
+    GitHub tree entries already expose this blob object id, so sync uses the
+    upstream `blob_sha` directly. This helper is only for validating cached or
+    refetched raw content against that version id.
+    """
+    data = str(content or '').encode('utf-8')
+    header = f'blob {len(data)}\0'.encode('utf-8')
+    return hashlib.new(algorithm, header + data).hexdigest()
+
+
+def _github_content_matches_hash(content: str, expected_hash: str) -> bool:
+    expected = str(expected_hash or '').strip().lower()
+    if not expected:
+        return True
+    if len(expected) == 40:
+        return hash_github_document_content(content, algorithm='sha1') == expected
+    if len(expected) == 64:
+        return hash_github_document_content(
+            content,
+            algorithm='sha256',
+        ) == expected
+    return False
 
 
 def normalize_github_document_path(path: str) -> str:
@@ -644,7 +666,7 @@ async def get_github_markdown_from_cache_or_source(
     if cached_content is not None:
         if (
             content_hash
-            and hash_github_document_content(cached_content) != content_hash
+            and not _github_content_matches_hash(cached_content, content_hash)
         ):
             logger.warning(
                 'Ignoring stale GitHub markdown cache for %s; '
@@ -681,7 +703,10 @@ async def get_github_markdown_from_cache_or_source(
 
     if upstream_content is None:
         return None
-    if content_hash and hash_github_document_content(upstream_content) != content_hash:
+    if content_hash and not _github_content_matches_hash(
+        upstream_content,
+        content_hash,
+    ):
         logger.warning(
             'Ignoring GitHub source markdown for %s; content_hash mismatch',
             standard_id,
@@ -702,7 +727,7 @@ async def _cache_github_markdown_best_effort(
     *,
     content_hash: str,
 ) -> str | None:
-    if content_hash and hash_github_document_content(markdown) != content_hash:
+    if content_hash and not _github_content_matches_hash(markdown, content_hash):
         raise ValueError(
             f'GitHub markdown content_hash mismatch for {standard_id}'
         )
@@ -1263,6 +1288,7 @@ class GitHubRepoSyncWorker:
         *,
         source_id: str,
         path: str,
+        blob_sha: str,
         source_url: str,
         raw_url: str,
         head_sha: str,
@@ -1271,6 +1297,8 @@ class GitHubRepoSyncWorker:
             f"""
             UPDATE {GITHUB_DOCUMENT_TABLE}
             SET active = TRUE,
+                blob_sha = %s,
+                content_hash = %s,
                 source_url = %s,
                 raw_url = %s,
                 commit_sha = %s,
@@ -1279,7 +1307,7 @@ class GitHubRepoSyncWorker:
             WHERE repo_id = %s::uuid
               AND path = %s
             """.strip(),
-            (source_url, raw_url, head_sha, source_id, path),
+            (blob_sha, blob_sha, source_url, raw_url, head_sha, source_id, path),
             access_mode='primary',
         )
 
@@ -1450,6 +1478,7 @@ class GitHubRepoSyncWorker:
                     await self.update_document_presence(
                         source_id=source_id,
                         path=entry.path,
+                        blob_sha=entry.blob_sha,
                         source_url=source_url,
                         raw_url=raw_url,
                         head_sha=head_sha,
@@ -1463,7 +1492,7 @@ class GitHubRepoSyncWorker:
                 entry.path,
             )
             title = derive_github_document_title(entry.path, content)
-            content_hash = hash_github_document_content(content)
+            content_hash = entry.blob_sha
 
             if not GlobalConfig.DRYRUN:
                 if (
