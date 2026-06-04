@@ -26,7 +26,6 @@ class _FailingCycleWorker:
 def test_select_datasets_matches_supported_runtime_datasets():
     expected_default = [
         'arxiv',
-        'github-preprocess',
         'github-sync',
         'pubmed',
     ]
@@ -35,9 +34,10 @@ def test_select_datasets_matches_supported_runtime_datasets():
     assert select_datasets('hamster') == expected_default
     assert select_datasets('arxiv') == ['arxiv']
     assert select_datasets('github-sync') == ['github-sync']
-    assert select_datasets('github-preprocess') == ['github-preprocess']
     with pytest.raises(ValueError):
         select_datasets('github')
+    with pytest.raises(ValueError):
+        select_datasets('github-preprocess')
 
 
 def test_service_collects_non_empty_cycle_results(monkeypatch):
@@ -174,9 +174,6 @@ def test_build_pipeline_adds_arxiv_vector_worker(monkeypatch):
     class FakeGitHubRepoSyncWorker:
         pass
 
-    class FakeGitHubDocumentPreprocessWorker:
-        pass
-
     class FakeCleanupWorker:
         pass
 
@@ -231,12 +228,6 @@ def test_build_pipeline_adds_arxiv_vector_worker(monkeypatch):
         'PubMedImpactMaintenanceWorker',
         FakePubMedImpactMaintenanceWorker,
     )
-    monkeypatch.setattr(
-        hamster_service,
-        'GitHubDocumentPreprocessWorker',
-        FakeGitHubDocumentPreprocessWorker,
-    )
-
     workers = hamster_service.build_pipeline('all')
 
     assert [worker.__class__.__name__ for worker in workers] == [
@@ -244,7 +235,6 @@ def test_build_pipeline_adds_arxiv_vector_worker(monkeypatch):
         'FakeArxivHarvester',
         'FakeArxivVectorWorker',
         'FakeArxivMarkdownWorker',
-        'FakeGitHubDocumentPreprocessWorker',
         'FakeGitHubRepoSyncWorker',
         'FakePubMedPMCHarvester',
         'FakePubMedPMCFMHarvester',
@@ -255,11 +245,8 @@ def test_build_pipeline_adds_arxiv_vector_worker(monkeypatch):
     ]
 
 
-def test_build_pipeline_can_split_github_workers(monkeypatch):
+def test_build_pipeline_can_run_github_sync(monkeypatch):
     class FakeGitHubRepoSyncWorker:
-        pass
-
-    class FakeGitHubDocumentPreprocessWorker:
         pass
 
     class FakeCleanupWorker:
@@ -272,24 +259,14 @@ def test_build_pipeline_can_split_github_workers(monkeypatch):
     )
     monkeypatch.setattr(
         hamster_service,
-        'GitHubDocumentPreprocessWorker',
-        FakeGitHubDocumentPreprocessWorker,
-    )
-    monkeypatch.setattr(
-        hamster_service,
         'CleanupWorker',
         FakeCleanupWorker,
     )
 
     sync_workers = hamster_service.build_pipeline('github-sync')
-    preprocess_workers = hamster_service.build_pipeline('github-preprocess')
 
     assert [worker.__class__.__name__ for worker in sync_workers] == [
         'FakeGitHubRepoSyncWorker',
-        'FakeCleanupWorker',
-    ]
-    assert [worker.__class__.__name__ for worker in preprocess_workers] == [
-        'FakeGitHubDocumentPreprocessWorker',
         'FakeCleanupWorker',
     ]
 

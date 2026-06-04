@@ -88,10 +88,12 @@ There are three kinds of tables:
   - synced Markdown documents for tracked GitHub repos
   - unique per `(repo_id, path)`
   - stores source URLs, raw URL references, blob SHA, content SHA-256,
-    short `content_preview`, active state, and vector
+    short `content_preview`, and active state
   - full Markdown is stored in the document cache and read back by
     `content_hash`-checked cache lookup; cache misses fetch GitHub raw content
     by indexed `commit_sha` and write it back to the cache
+  - GitHub retrieval uses chunk rows in `commons.sys_chunks`; file-level
+    vectors are intentionally not stored for GitHub documents
   - supports API lookup by canonical identifier:
     `GitHub:<owner>/<repo>@<branch>:<path>`
 
@@ -125,8 +127,10 @@ There are three kinds of tables:
 ### On-the-fly document chunk state
 
 - `commons.sys_chunks`
-  - used for arXiv and PubMed on-the-fly analysis preparation
+  - used for arXiv, PubMed, and GitHub on-the-fly analysis preparation
   - chunk rows are ephemeral operational state
+  - GitHub rows carry the source file `content_hash` so stale chunks can be
+    detected and rebuilt after file updates
   - invariant: `vector rabitq8(256) NOT NULL`
 
 ### Upstream rate-limiting / gate state
@@ -161,7 +165,6 @@ Current Commons VectorChord `probes` policy, applied on AWS and elm as of
 | Index | Lists | Probes |
 | --- | ---: | ---: |
 | `commons.data_arxiv__vector__vchord_idx` | 8000 | 256 |
-| `commons.data_github_doc__vector__vchord_idx` | 512 | 128 |
 | `commons.data_pubmed__vector__vchord_idx` | 15000 | 128 |
 | `commons.data_policy_ca_chunks__vector__vchord_idx` | 9000 | 128 |
 | `commons.data_policy_wa_chunks__vector__vchord_idx` | 6000 | 128 |

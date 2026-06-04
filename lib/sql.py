@@ -981,7 +981,6 @@ def build_github_repo_storage_statements(
             active BOOLEAN NOT NULL DEFAULT TRUE,
             synced_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
             updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
-            vector rabitq8(256) NULL,
             UNIQUE (repo_id, path),
             CHECK (btrim(path) <> ''),
             CHECK (btrim(content_hash) <> ''),
@@ -1002,6 +1001,13 @@ def build_github_repo_storage_statements(
         f"""
         ALTER TABLE {document_table_name}
         DROP COLUMN IF EXISTS content
+        """.strip(),
+        f"""
+        DROP INDEX IF EXISTS {table_name('data_github_doc__vector__vchord_idx')}
+        """.strip(),
+        f"""
+        ALTER TABLE {document_table_name}
+        DROP COLUMN IF EXISTS vector
         """.strip(),
         f"""
         CREATE INDEX IF NOT EXISTS data_github_repo__enabled_updated_at__idx
@@ -1028,18 +1034,6 @@ def build_github_repo_storage_statements(
         """.strip(),
         f"""
         DROP INDEX IF EXISTS {table_name('data_github_doc__search_preview__gin_idx')}
-        """.strip(),
-        f"""
-        CREATE INDEX IF NOT EXISTS data_github_doc__vector__vchord_idx
-        ON {document_table_name}
-        USING vchordrq (vector public.rabitq8_l2_ops)
-        WITH (options='
-            [build.internal]
-            lists = [512]
-            build_threads = 4
-            spherical_centroids = false
-        ', probes='128')
-        WHERE (vector IS NOT NULL)
         """.strip(),
     ]
 
@@ -1164,80 +1158,6 @@ def build_claim_preprocess_item_sql(
             candidate.title,
             candidate.abstract,
             candidate.introduction,
-            candidate.claim_key
-        FROM candidate
-        JOIN claimed ON claimed.task_key = candidate.claim_key
-    """.strip()
-
-
-def build_claim_github_document_preprocess_sql(
-    *,
-    item_table_name: str,
-    claim_table_name: str,
-) -> str:
-    task_key_expr = "(%s || ':' || item.id::text)"
-    repo_table_name = table_name('data_github_repo')
-    return f"""
-        WITH candidate AS MATERIALIZED (
-            SELECT
-                item.id::text AS id,
-                item.path,
-                repo.owner,
-                repo.repo,
-                repo.branch,
-                item.title,
-                item.content_preview,
-                item.content_hash,
-                item.commit_sha,
-                item.vector IS NULL AS needs_vector,
-                {task_key_expr} AS claim_key
-            FROM {item_table_name} AS item
-            INNER JOIN {repo_table_name} AS repo
-              ON repo.id = item.repo_id
-            WHERE item.active = TRUE
-              AND item.vector IS NULL
-              AND NOT EXISTS (
-                  SELECT 1
-                  FROM {claim_table_name} AS active_claim
-                  WHERE active_claim.task_key = {task_key_expr}
-                    AND active_claim.claimed_until > CURRENT_TIMESTAMP
-              )
-            ORDER BY item.updated_at ASC, item.path ASC, item.id ASC
-            LIMIT 1
-        ),
-        claimed AS (
-            INSERT INTO {claim_table_name} AS claims (
-                task_key,
-                task_type,
-                worker_id,
-                claimed_until
-            )
-            SELECT
-                candidate.claim_key,
-                %s,
-                %s::uuid,
-                CURRENT_TIMESTAMP + (%s * interval '1 second')
-            FROM candidate
-            ON CONFLICT (task_key) DO UPDATE
-            SET task_type = EXCLUDED.task_type,
-                worker_id = EXCLUDED.worker_id,
-                claimed_until = EXCLUDED.claimed_until,
-                updated_at = CURRENT_TIMESTAMP
-            WHERE claims.claimed_until <= CURRENT_TIMESTAMP
-               OR claims.worker_id = EXCLUDED.worker_id
-            RETURNING task_key
-        )
-        SELECT
-            candidate.id,
-            candidate.path,
-            candidate.owner,
-            candidate.repo,
-            candidate.branch,
-            candidate.title,
-            candidate.content_preview,
-            candidate.content_hash,
-            candidate.commit_sha,
-            candidate.needs_vector,
             candidate.claim_key
         FROM candidate
         JOIN claimed ON claimed.task_key = candidate.claim_key
@@ -1618,9 +1538,14 @@ def build_sys_chunks_storage_statements(
             id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
             document_id TEXT NOT NULL,
             chunk_id INTEGER NOT NULL,
+            content_hash TEXT NOT NULL DEFAULT '',
             content TEXT NOT NULL,
             updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
         )
+        """.strip(),
+        f"""
+        ALTER TABLE {table_name}
+        ADD COLUMN IF NOT EXISTS content_hash TEXT NOT NULL DEFAULT ''
         """.strip(),
         f"""
         ALTER TABLE {table_name}
@@ -1644,6 +1569,10 @@ def build_sys_chunks_storage_statements(
         ON {table_name} (document_id)
         """.strip(),
         f"""
+        CREATE INDEX IF NOT EXISTS sys_chunks__document_id_content_hash__idx
+        ON {table_name} (document_id, content_hash)
+        """.strip(),
+        f"""
         CREATE INDEX IF NOT EXISTS sys_chunks__chunk_id__idx
         ON {table_name} (chunk_id)
         """.strip(),
@@ -1659,7 +1588,11 @@ def build_get_chunk_readiness_stats_sql(
     table_name: str,
 ) -> str:
     return f"""
-        SELECT COUNT(*)::int AS total_count
+        SELECT
+            COUNT(*)::int AS total_count,
+            COUNT(*) FILTER (
+                WHERE (%s IS NULL OR content_hash = %s)
+            )::int AS matching_count
         FROM {table_name}
         WHERE document_id = %s
     """.strip()
@@ -1673,12 +1606,14 @@ def build_upsert_document_chunk_sql(
         INSERT INTO {table_name} (
             document_id,
             chunk_id,
+            content_hash,
             content,
             vector
         )
-        VALUES (%s, %s, %s, quantize_to_rabitq8(%s::vector))
+        VALUES (%s, %s, %s, %s, quantize_to_rabitq8(%s::vector))
         ON CONFLICT (document_id, chunk_id)
         DO UPDATE SET
+            content_hash = EXCLUDED.content_hash,
             content = EXCLUDED.content,
             vector = EXCLUDED.vector,
             updated_at = NOW()
@@ -4452,7 +4387,6 @@ __all__ = [
     'build_load_oai_task_sql',
     'build_mark_oai_completed_sql',
     'build_markdown_priority_queue_storage_statements',
-    'build_claim_github_document_preprocess_sql',
     'build_claim_markdown_backfill_item_sql',
     'build_claim_markdown_priority_queue_item_sql',
     'build_claim_preprocess_item_sql',

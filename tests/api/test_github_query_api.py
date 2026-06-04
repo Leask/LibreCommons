@@ -17,6 +17,7 @@ from lib.github_repo import (
     build_github_identifier,
     ensure_github_repo_storage,
 )
+from lib.tools import ensure_document_chunk_storage
 from tests.api.utils import (
     api_path,
     llm_api_key,
@@ -115,8 +116,7 @@ def github_sample(github_repo_spec) -> dict[str, str]:
                 source_url,
                 raw_url,
                 commit_sha,
-                active,
-                vector
+                active
             )
             VALUES (
                 %s::uuid,
@@ -128,8 +128,7 @@ def github_sample(github_repo_spec) -> dict[str, str]:
                 %s,
                 %s,
                 %s,
-                TRUE,
-                quantize_to_rabitq8(%s::vector)
+                TRUE
             )
             ON CONFLICT (repo_id, path) DO UPDATE
             SET title = EXCLUDED.title,
@@ -140,7 +139,6 @@ def github_sample(github_repo_spec) -> dict[str, str]:
                 raw_url = EXCLUDED.raw_url,
                 commit_sha = EXCLUDED.commit_sha,
                 active = TRUE,
-                vector = EXCLUDED.vector,
                 updated_at = CURRENT_TIMESTAMP
             """.strip(),
             (
@@ -153,6 +151,32 @@ def github_sample(github_repo_spec) -> dict[str, str]:
                 f'https://github.com/{owner}/{repo}/blob/{branch}/{path}',
                 f'https://raw.githubusercontent.com/{owner}/{repo}/{branch}/{path}',
                 f'commit-{repo}',
+            ),
+            access_mode='primary',
+        )
+    )
+    asyncio.run(ensure_document_chunk_storage())
+    asyncio.run(
+        execute_query(
+            f"""
+            INSERT INTO {SYS_CHUNKS_TABLE} (
+                document_id,
+                chunk_id,
+                content_hash,
+                content,
+                vector
+            )
+            VALUES (%s, 0, %s, %s, quantize_to_rabitq8(%s::vector))
+            ON CONFLICT (document_id, chunk_id) DO UPDATE
+            SET content_hash = EXCLUDED.content_hash,
+                content = EXCLUDED.content,
+                vector = EXCLUDED.vector,
+                updated_at = CURRENT_TIMESTAMP
+            """.strip(),
+            (
+                identifier,
+                content_hash,
+                content,
                 [0.01] * 256,
             ),
             access_mode='primary',

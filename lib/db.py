@@ -97,7 +97,6 @@ DEFAULT_BM25_CANDIDATE_MULTIPLIER = int(
 SCHEMA = 'commons'
 DEFAULT_VECTOR_PREWARM_INDEXES = (
     f'{SCHEMA}.data_pubmed__vector__vchord_idx',
-    f'{SCHEMA}.data_github_doc__vector__vchord_idx',
     f'{SCHEMA}.data_policy_ca_chunks__vector__vchord_idx',
     f'{SCHEMA}.data_arxiv__vector__vchord_idx',
     f'{SCHEMA}.data_policy_wa_chunks__vector__vchord_idx',

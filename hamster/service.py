@@ -15,7 +15,6 @@ from lib.worker_claims import ensure_worker_claim_storage
 
 from .cache import MarkdownCacheWorker, build_default_markdown_cache_workers
 from .cleanup import CleanupWorker
-from .github_preprocess import GitHubDocumentPreprocessWorker
 from .preprocess import DATASETS, PreprocessWorker, build_default_preprocessors
 from .pubmed_citations import PubMedImpactMaintenanceWorker
 from .reporting import select_datasets
@@ -101,8 +100,6 @@ def build_pipeline(name: Optional[str]) -> List[object]:
             tasks.extend(build_default_markdown_cache_workers([dataset]))
         elif dataset == 'github-sync':
             tasks.append(GitHubRepoSyncWorker())
-        elif dataset == 'github-preprocess':
-            tasks.append(GitHubDocumentPreprocessWorker())
         elif dataset == 'pubmed':
             # PubMed metadata comes from two independent PMC OAI routes.
             # Downstream parsing/indexing is intentionally not part of this
@@ -232,7 +229,6 @@ __all__ = [
     'CleanupWorker',
     'DATASETS',
     'ArxivRSSWorker',
-    'GitHubDocumentPreprocessWorker',
     'GitHubRepoSyncWorker',
     'MarkdownCacheWorker',
     'PreprocessWorker',

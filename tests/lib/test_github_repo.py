@@ -454,14 +454,39 @@ def test_list_github_repo_sources_groups_all_selected_repo_columns(monkeypatch):
     assert captured['kwargs'] == {'access_mode': 'primary'}
 
 
-def test_query_github_documents_uses_full_embedding_vector(monkeypatch):
+def test_query_github_documents_searches_chunks_not_file_vectors(monkeypatch):
     captured = {}
 
     async def fake_query(sql, params=None, **kwargs):
         captured['sql'] = sql
         captured['params'] = params
         captured['kwargs'] = kwargs
-        return []
+        assert f'FROM {github_repo.GITHUB_DOCUMENT_TABLE} AS doc' in sql
+        assert f'INNER JOIN {github_repo.SYS_CHUNKS_TABLE} AS chunk' in sql
+        assert 'doc.vector' not in sql
+        return [{
+            'id': 'doc-1',
+            'repo_id': 'repo-1',
+            'owner': 'ii',
+            'repo': 'docs',
+            'branch': 'main',
+            'path': 'guide.md',
+            'title': 'Guide',
+            'content_preview': 'Guide preview',
+            'content_hash': 'hash-1',
+            'blob_sha': 'blob-1',
+            'source_url': 'https://github.com/ii/docs/blob/main/guide.md',
+            'raw_url': 'https://raw.githubusercontent.com/ii/docs/main/guide.md',
+            'commit_sha': 'commit-1',
+            'active': True,
+            'synced_at': None,
+            'updated_at': None,
+            'chunk_id': 0,
+            'chunk_content': 'runtime chunk',
+            'vector_distance': 0.1,
+            'bm25_score': 1.0,
+            'hybrid_score': 1.0,
+        }]
 
     async def fake_text_encode(_value, query=False):
         assert query is True
@@ -477,16 +502,96 @@ def test_query_github_documents_uses_full_embedding_vector(monkeypatch):
     rows = asyncio.run(
         github_repo.query_github_documents(
             'gpu runtime setup',
+            config=github_repo.QueryConfigurationGitHub(
+                chunk_prepare_documents=0,
+            ),
             query_fn=fake_query,
         )
     )
 
-    assert rows == []
+    assert rows[0]['extended']['matching_chunks'] == ['runtime chunk']
     params = captured['params']
     assert params is not None
-    vector_params = params[1:9]
-    assert vector_params
-    assert all(value == [0.1, 0.2, 0.3] for value in vector_params)
+    assert params[0] == 'gpu runtime setup'
+    assert params[1] == [0.1, 0.2, 0.3]
+
+
+def test_query_github_documents_adds_matching_chunks(monkeypatch):
+    prepared = []
+
+    async def fake_query(sql, params=None, **kwargs):
+        assert kwargs == {'access_mode': 'read'}
+        if 'ORDER BY doc.updated_at DESC' in sql:
+            return [{
+                'id': 'doc-1',
+                'repo_id': 'repo-1',
+                'owner': 'ii',
+                'repo': 'docs',
+                'branch': 'main',
+                'path': 'guide.md',
+                'title': 'Guide',
+                'content_preview': 'Guide preview',
+                'content_hash': 'hash-1',
+                'blob_sha': 'blob-1',
+                'source_url': 'https://github.com/ii/docs/blob/main/guide.md',
+                'raw_url': 'https://raw.githubusercontent.com/ii/docs/main/guide.md',
+                'commit_sha': 'commit-1',
+                'active': True,
+                'synced_at': None,
+                'updated_at': None,
+            }]
+        return [{
+            'id': 'doc-1',
+            'repo_id': 'repo-1',
+            'owner': 'ii',
+            'repo': 'docs',
+            'branch': 'main',
+            'path': 'guide.md',
+            'title': 'Guide',
+            'content_preview': 'Guide preview',
+            'content_hash': 'hash-1',
+            'blob_sha': 'blob-1',
+            'source_url': 'https://github.com/ii/docs/blob/main/guide.md',
+            'raw_url': 'https://raw.githubusercontent.com/ii/docs/main/guide.md',
+            'commit_sha': 'commit-1',
+            'active': True,
+            'synced_at': None,
+            'updated_at': None,
+            'chunk_id': 0,
+            'chunk_content': 'runtime chunk',
+            'vector_distance': None,
+            'bm25_score': 1.0,
+            'hybrid_score': 1.0,
+        }]
+
+    async def fake_text_encode(_value, query=False):
+        assert query is True
+        return None
+
+    async def fake_get_chunks_ready(document_id, dry_run=False):
+        assert document_id == 'GitHub:ii/docs@main:guide.md'
+        assert dry_run is False
+        prepared.append(document_id)
+        return True
+
+    monkeypatch.setattr(
+        github_repo,
+        'ensure_github_repo_storage',
+        lambda: asyncio.sleep(0),
+    )
+    monkeypatch.setattr(github_repo, 'text_encode', fake_text_encode)
+    monkeypatch.setattr('lib.tools.get_chunks_ready', fake_get_chunks_ready)
+
+    rows = asyncio.run(
+        github_repo.query_github_documents(
+            'runtime setup',
+            max_results=3,
+            query_fn=fake_query,
+        )
+    )
+
+    assert prepared == ['GitHub:ii/docs@main:guide.md']
+    assert rows[0]['extended']['matching_chunks'] == ['runtime chunk']
 
 
 def test_github_sync_worker_noops_when_head_unchanged(monkeypatch):
@@ -645,18 +750,21 @@ def test_github_sync_worker_skips_unchanged_fetch_and_deactivates_removed(
                     'id': 'doc-1',
                     'path': 'same.md',
                     'blob_sha': 'blob-same',
+                    'content_hash': 'hash-same',
                     'active': True,
                 },
                 {
                     'id': 'doc-2',
                     'path': 'changed.md',
                     'blob_sha': 'blob-changed-old',
+                    'content_hash': 'hash-old',
                     'active': True,
                 },
                 {
                     'id': 'doc-3',
                     'path': 'removed.md',
                     'blob_sha': 'blob-removed',
+                    'content_hash': 'hash-removed',
                     'active': True,
                 },
             ]
@@ -709,6 +817,16 @@ def test_github_sync_worker_skips_unchanged_fetch_and_deactivates_removed(
         sql.startswith(f'UPDATE {github_repo.GITHUB_DOCUMENT_TABLE}')
         and 'SET active = TRUE' in sql
         for sql, _, _ in execute_calls
+    )
+    chunk_deletes = [
+        (sql, params, kwargs)
+        for sql, params, kwargs in execute_calls
+        if sql.startswith(f'DELETE FROM {github_repo.SYS_CHUNKS_TABLE}')
+    ]
+    assert chunk_deletes[0] == (
+        f'DELETE FROM {github_repo.SYS_CHUNKS_TABLE} WHERE document_id = %s',
+        ('GitHub:ii/docs@main:changed.md',),
+        {'access_mode': 'primary'},
     )
     upserts = [
         (sql, params, kwargs)

@@ -103,6 +103,8 @@ class QueryConfigurationGitHub(BaseModel):
     repos: list[str] = Field(default_factory=list)
     branch: str | None = None
     snippet_chars: int = GITHUB_DEFAULT_SNIPPET_CHARS
+    chunk_prepare_documents: int = 64
+    chunks_per_document: int = 3
 
     model_config = ConfigDict(extra='forbid')
 
@@ -308,6 +310,9 @@ def pack_github_document_meta(
         'synced_at': str(row.get('synced_at') or ''),
         'updated_at': str(row.get('updated_at') or ''),
     }
+    matching_chunks = row.get('matching_chunks')
+    if matching_chunks:
+        extended['matching_chunks'] = matching_chunks
     return pack_document_meta({
         'id': identifier,
         'doi': '',
@@ -758,25 +763,9 @@ async def query_github_documents(
         repo_filter_sql += ' AND repo.branch = %s'
         repo_filter_params.append(branch_filter)
 
-    if query_vector_value:
-        sql = f"""
-        WITH bm25 AS (
-            SELECT
-                doc.id,
-                ts_rank_cd(
-                    to_tsvector(
-                        'english',
-                        COALESCE(doc.title, '') || ' '
-                        || COALESCE(doc.content_preview, '')
-                    ),
-                    websearch_to_tsquery('english', %s)
-                ) AS bm25_score
-            FROM {GITHUB_DOCUMENT_TABLE} AS doc
-            INNER JOIN {GITHUB_REPO_TABLE} AS repo
-              ON repo.id = doc.repo_id
-            WHERE doc.active = TRUE
-              {repo_filter_sql}
-        )
+    prepare_document_limit = max(0, int(cfg.chunk_prepare_documents))
+    if prepare_document_limit:
+        prepare_sql = f"""
         SELECT
             doc.id::text AS id,
             doc.repo_id::text AS repo_id,
@@ -793,78 +782,98 @@ async def query_github_documents(
             doc.commit_sha,
             doc.active,
             doc.synced_at,
-            doc.updated_at,
-            (doc.vector <-> quantize_to_rabitq8(%s::vector)) AS vector_distance,
-            GREATEST(
-                0.0::double precision,
-                1.0::double precision
-                    - (
-                        (
-                            (doc.vector <-> quantize_to_rabitq8(%s::vector))
-                            * (doc.vector <-> quantize_to_rabitq8(%s::vector))
-                        ) / 2.0::double precision
-                    )
-            ) AS vector_similarity,
-            COALESCE(bm25.bm25_score, 0.0)::double precision AS bm25_score,
-            (
-                (
-                    CASE
-                        WHEN (doc.vector <-> quantize_to_rabitq8(%s::vector))
-                             <= {HYBRID_VECTOR_CONF_FULL_DISTANCE}
-                        THEN 1.0::double precision
-                        WHEN (doc.vector <-> quantize_to_rabitq8(%s::vector))
-                             >= {HYBRID_VECTOR_CONF_ZERO_DISTANCE}
-                        THEN 0.0::double precision
-                        ELSE (
-                            {HYBRID_VECTOR_CONF_ZERO_DISTANCE}
-                            - (doc.vector <-> quantize_to_rabitq8(%s::vector))
-                        ) / (
-                            {HYBRID_VECTOR_CONF_ZERO_DISTANCE}
-                            - {HYBRID_VECTOR_CONF_FULL_DISTANCE}
-                        )
-                    END
-                )
-                * sqrt(
-                    GREATEST(
-                        0.0::double precision,
-                        1.0::double precision
-                            - (
-                                (
-                                    (doc.vector <-> quantize_to_rabitq8(%s::vector))
-                                    * (doc.vector <-> quantize_to_rabitq8(%s::vector))
-                                ) / 2.0::double precision
-                            )
-                    )
-                )
-            ) + (COALESCE(bm25.bm25_score, 0.0)::double precision * {HYBRID_BM25_WEIGHT})
-            AS hybrid_score
+            doc.updated_at
         FROM {GITHUB_DOCUMENT_TABLE} AS doc
         INNER JOIN {GITHUB_REPO_TABLE} AS repo
           ON repo.id = doc.repo_id
-        LEFT JOIN bm25
-          ON bm25.id = doc.id
         WHERE doc.active = TRUE
-          AND doc.vector IS NOT NULL
           {repo_filter_sql}
-        ORDER BY hybrid_score DESC, doc.updated_at DESC
+        ORDER BY doc.updated_at DESC, doc.path ASC
         LIMIT %s
         """.strip()
-        params: list[Any] = [query_text]
-        params.extend(repo_filter_params)
-        params.extend([
-            query_vector_value,
-            query_vector_value,
-            query_vector_value,
-            query_vector_value,
-            query_vector_value,
-            query_vector_value,
-            query_vector_value,
-            query_vector_value,
-        ])
-        params.extend(repo_filter_params)
-        params.append(limit if not cfg.rerank else get_rerank_input_limit(limit))
-    else:
-        sql = f"""
+        prepare_rows = await query_fn(
+            prepare_sql,
+            tuple([*repo_filter_params, prepare_document_limit]),
+            access_mode='read',
+        )
+        if prepare_rows:
+            from lib.tools import get_chunks_ready  # noqa: PLC0415
+
+            prepare_concurrency = max(
+                1,
+                int(os.getenv('GITHUB_QUERY_CHUNK_PREPARE_CONCURRENCY', '4')),
+            )
+            semaphore = asyncio.Semaphore(prepare_concurrency)
+
+            async def prepare_row(row: dict[str, Any]) -> None:
+                identifier = build_github_identifier(
+                    str(row.get('owner') or ''),
+                    str(row.get('repo') or ''),
+                    str(row.get('branch') or ''),
+                    str(row.get('path') or ''),
+                )
+                try:
+                    async with semaphore:
+                        await get_chunks_ready(identifier)
+                except Exception as exc:
+                    logger.debug(
+                        'GitHub chunk preparation skipped for %s: %s',
+                        identifier,
+                        exc,
+                    )
+
+            await asyncio.gather(
+                *(prepare_row(row) for row in prepare_rows),
+            )
+
+    chunks_per_document = max(1, int(cfg.chunks_per_document))
+    chunk_limit = max(
+        limit * chunks_per_document,
+        limit if not cfg.rerank else get_rerank_input_limit(limit),
+    )
+    vector_select = 'NULL::real AS vector_distance'
+    vector_join = ''
+    vector_where = ''
+    vector_order = '1.0e9::real'
+    vector_component = '0.0::double precision'
+    if query_vector_value:
+        vector_join = (
+            'CROSS JOIN (SELECT quantize_to_rabitq8(%s::vector) AS qv) AS q'
+        )
+        vector_select = '(chunk.vector <-> q.qv)::real AS vector_distance'
+        vector_where = 'OR chunk.vector IS NOT NULL'
+        vector_order = 'vector_distance'
+        vector_component = f"""
+            (
+                CASE
+                    WHEN vector_distance <= {HYBRID_VECTOR_CONF_FULL_DISTANCE}
+                    THEN 1.0::double precision
+                    WHEN vector_distance >= {HYBRID_VECTOR_CONF_ZERO_DISTANCE}
+                    THEN 0.0::double precision
+                    ELSE (
+                        {HYBRID_VECTOR_CONF_ZERO_DISTANCE} - vector_distance
+                    ) / (
+                        {HYBRID_VECTOR_CONF_ZERO_DISTANCE}
+                        - {HYBRID_VECTOR_CONF_FULL_DISTANCE}
+                    )
+                END
+            )
+            * sqrt(
+                GREATEST(
+                    0.0::double precision,
+                    1.0::double precision
+                        - (
+                            (
+                                vector_distance::double precision
+                                * vector_distance::double precision
+                            ) / 2.0::double precision
+                        )
+                )
+            )
+        """.strip()
+
+    sql = f"""
+    WITH chunk_matches AS (
         SELECT
             doc.id::text AS id,
             doc.repo_id::text AS repo_id,
@@ -882,25 +891,74 @@ async def query_github_documents(
             doc.active,
             doc.synced_at,
             doc.updated_at,
+            chunk.chunk_id,
+            chunk.content AS chunk_content,
+            {vector_select},
             ts_rank_cd(
-                to_tsvector(
-                    'english',
-                    COALESCE(doc.title, '') || ' '
-                    || COALESCE(doc.content_preview, '')
-                ),
+                to_tsvector('english', chunk.content),
                 websearch_to_tsquery('english', %s)
             ) AS bm25_score
         FROM {GITHUB_DOCUMENT_TABLE} AS doc
         INNER JOIN {GITHUB_REPO_TABLE} AS repo
           ON repo.id = doc.repo_id
+        INNER JOIN {SYS_CHUNKS_TABLE} AS chunk
+          ON chunk.document_id = (
+              'GitHub:' || repo.owner || '/' || repo.repo
+              || '@' || repo.branch || ':' || doc.path
+          )
+         AND chunk.content_hash = doc.content_hash
+        {vector_join}
         WHERE doc.active = TRUE
           {repo_filter_sql}
-        ORDER BY bm25_score DESC, doc.updated_at DESC
-        LIMIT %s
-        """.strip()
-        params = [query_text, *repo_filter_params, limit if not cfg.rerank else get_rerank_input_limit(limit)]
+          AND (
+              to_tsvector('english', chunk.content)
+                  @@ websearch_to_tsquery('english', %s)
+              {vector_where}
+          )
+    ),
+    scored AS (
+        SELECT
+            *,
+            (
+                {vector_component}
+                + (
+                    COALESCE(bm25_score, 0.0)::double precision
+                    * {HYBRID_BM25_WEIGHT}
+                )
+            ) AS hybrid_score
+        FROM chunk_matches
+    )
+    SELECT *
+    FROM scored
+    ORDER BY hybrid_score DESC,
+        COALESCE({vector_order}, 1.0e9::real) ASC,
+        updated_at DESC,
+        chunk_id ASC
+    LIMIT %s
+    """.strip()
+    values: list[Any] = [query_text]
+    if query_vector_value:
+        values.append(query_vector_value)
+    values.extend([*repo_filter_params, query_text, chunk_limit])
+    chunk_rows = await query_fn(sql, tuple(values), access_mode='read')
 
-    rows = await query_fn(sql, tuple(params), access_mode='read')
+    aggregated: dict[str, dict[str, Any]] = {}
+    for chunk_row in chunk_rows:
+        identifier = build_github_identifier(
+            str(chunk_row.get('owner') or ''),
+            str(chunk_row.get('repo') or ''),
+            str(chunk_row.get('branch') or ''),
+            str(chunk_row.get('path') or ''),
+        )
+        row = aggregated.get(identifier)
+        if row is None:
+            row = dict(chunk_row)
+            row['matching_chunks'] = []
+            aggregated[identifier] = row
+        if len(row['matching_chunks']) < chunks_per_document:
+            row['matching_chunks'].append(chunk_row.get('chunk_content') or '')
+    rows = list(aggregated.values())
+
     if cfg.rerank and len(rows) > 1:
         try:
             scores = await rerank(
@@ -909,7 +967,7 @@ async def query_github_documents(
                     '\n\n'.join(
                         part for part in (
                             str(row.get('title') or '').strip(),
-                            str(row.get('content_preview') or '').strip()[:1536],
+                            '\n\n'.join(row.get('matching_chunks') or []),
                         ) if part
                     )
                     for row in rows
@@ -1278,13 +1336,7 @@ class GitHubRepoSyncWorker:
                 commit_sha = EXCLUDED.commit_sha,
                 active = TRUE,
                 synced_at = CURRENT_TIMESTAMP,
-                updated_at = CURRENT_TIMESTAMP,
-                vector = CASE
-                    WHEN {GITHUB_DOCUMENT_TABLE}.content_hash
-                         IS DISTINCT FROM EXCLUDED.content_hash
-                    THEN NULL
-                    ELSE {GITHUB_DOCUMENT_TABLE}.vector
-                END
+                updated_at = CURRENT_TIMESTAMP
             """.strip(),
             (
                 source_id,
@@ -1414,6 +1466,23 @@ class GitHubRepoSyncWorker:
             content_hash = hash_github_document_content(content)
 
             if not GlobalConfig.DRYRUN:
+                if (
+                    current is not None
+                    and str(current.get('content_hash') or '').strip()
+                    != content_hash
+                ):
+                    await self.execute_fn(
+                        f'DELETE FROM {SYS_CHUNKS_TABLE} WHERE document_id = %s',
+                        (
+                            build_github_identifier(
+                                owner,
+                                repo,
+                                branch,
+                                entry.path,
+                            ),
+                        ),
+                        access_mode='primary',
+                    )
                 await _cache_github_markdown_best_effort(
                     standard_id,
                     content,
