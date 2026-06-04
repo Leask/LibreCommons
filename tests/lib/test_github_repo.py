@@ -17,6 +17,21 @@ def test_should_track_github_path_respects_include_and_exclude():
     ) is False
 
 
+def test_parse_github_repo_spec_accepts_urls():
+    assert github_repo.parse_github_repo_spec(
+        'https://github.com/Intelligent-Internet/II-Commons-dev',
+    ) == ('intelligent-internet', 'ii-commons-dev')
+    assert github_repo.parse_github_repo_spec(
+        'https://github.com/Intelligent-Internet/II-Commons-dev.git',
+    ) == ('intelligent-internet', 'ii-commons-dev')
+    assert github_repo.parse_github_repo_spec(
+        'https://github.com/Intelligent-Internet/II-Commons-dev/tree/main',
+    ) == ('intelligent-internet', 'ii-commons-dev')
+    assert github_repo.parse_github_repo_spec(
+        'git@github.com:Intelligent-Internet/II-Commons-dev.git',
+    ) == ('intelligent-internet', 'ii-commons-dev')
+
+
 def test_register_github_repo_source_normalizes_inputs(monkeypatch):
     ensure_calls = []
     query_calls = []

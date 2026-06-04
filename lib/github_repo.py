@@ -9,7 +9,7 @@ import time
 from dataclasses import dataclass
 from pathlib import PurePosixPath
 from typing import Any, Awaitable, Callable, Optional, Sequence
-from urllib.parse import quote
+from urllib.parse import quote, urlsplit
 from uuid import uuid4
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -142,10 +142,20 @@ def _normalize_globs(
 
 def parse_github_repo_spec(repo_spec: str) -> tuple[str, str]:
     normalized = str(repo_spec or '').strip().strip('/')
+    if normalized.startswith('git@github.com:'):
+        normalized = normalized.split(':', 1)[1]
+    elif normalized.startswith(('http://', 'https://')):
+        parsed = urlsplit(normalized)
+        if parsed.netloc.lower() != 'github.com':
+            raise ValueError('GitHub repo URL must use github.com.')
+        normalized = parsed.path.strip('/')
+    elif normalized.lower().startswith('github.com/'):
+        normalized = normalized.split('/', 1)[1]
     owner, sep, repo = normalized.partition('/')
+    repo = repo.split('/', 1)[0].removesuffix('.git')
     if not sep or not repo:
         raise ValueError(
-            'GitHub repo must be provided as "<owner>/<repo>".'
+            'GitHub repo must be provided as "<owner>/<repo>" or a GitHub URL.'
         )
     return (
         _normalize_repo_identifier(owner, label='owner'),
