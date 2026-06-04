@@ -86,6 +86,10 @@ GITHUB_QUERY_EMBED_TIMEOUT_SECONDS = max(
     1.0,
     float(os.getenv('GITHUB_QUERY_EMBED_TIMEOUT_SECONDS', '15')),
 )
+GITHUB_QUERY_CHUNK_PREPARE_TIMEOUT_SECONDS = max(
+    0.0,
+    float(os.getenv('GITHUB_QUERY_CHUNK_PREPARE_TIMEOUT_SECONDS', '30')),
+)
 
 _storage_ready = False
 _storage_lock = asyncio.Lock()
@@ -847,9 +851,24 @@ async def query_github_documents(
                         exc,
                     )
 
-            await asyncio.gather(
+            prepare_tasks = asyncio.gather(
                 *(prepare_row(row) for row in prepare_rows),
             )
+            prepare_timeout = GITHUB_QUERY_CHUNK_PREPARE_TIMEOUT_SECONDS
+            if prepare_timeout > 0:
+                try:
+                    await asyncio.wait_for(
+                        prepare_tasks,
+                        timeout=prepare_timeout,
+                    )
+                except asyncio.TimeoutError:
+                    logger.info(
+                        'GitHub chunk preparation timed out after %.1fs; '
+                        'continuing with ready chunks',
+                        prepare_timeout,
+                    )
+            else:
+                await prepare_tasks
 
     chunks_per_document = max(1, int(cfg.chunks_per_document))
     chunk_limit = max(

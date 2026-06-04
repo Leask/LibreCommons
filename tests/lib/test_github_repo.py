@@ -617,6 +617,88 @@ def test_query_github_documents_adds_matching_chunks(monkeypatch):
     assert rows[0]['extended']['matching_chunks'] == ['runtime chunk']
 
 
+def test_query_github_documents_continues_when_chunk_prepare_times_out(
+    monkeypatch,
+):
+    async def fake_query(sql, params=None, **kwargs):
+        if 'LIMIT %s' in sql and 'chunk.chunk_id' not in sql:
+            return [{
+                'id': 'doc-1',
+                'repo_id': 'repo-1',
+                'owner': 'ii',
+                'repo': 'docs',
+                'branch': 'main',
+                'path': 'guide.md',
+                'title': 'Guide',
+                'content_preview': 'Guide preview',
+                'content_hash': 'hash-1',
+                'blob_sha': 'blob-1',
+                'source_url': 'https://github.com/ii/docs/blob/main/guide.md',
+                'raw_url': (
+                    'https://raw.githubusercontent.com/ii/docs/main/guide.md'
+                ),
+                'commit_sha': 'commit-1',
+                'active': True,
+                'synced_at': None,
+                'updated_at': None,
+            }]
+        return [{
+            'id': 'doc-1',
+            'repo_id': 'repo-1',
+            'owner': 'ii',
+            'repo': 'docs',
+            'branch': 'main',
+            'path': 'guide.md',
+            'title': 'Guide',
+            'content_preview': 'Guide preview',
+            'content_hash': 'hash-1',
+            'blob_sha': 'blob-1',
+            'source_url': 'https://github.com/ii/docs/blob/main/guide.md',
+            'raw_url': 'https://raw.githubusercontent.com/ii/docs/main/guide.md',
+            'commit_sha': 'commit-1',
+            'active': True,
+            'synced_at': None,
+            'updated_at': None,
+            'chunk_id': 0,
+            'chunk_content': 'ready chunk',
+            'vector_distance': None,
+            'bm25_score': 1.0,
+            'hybrid_score': 1.0,
+        }]
+
+    async def fake_text_encode(_value, query=False):
+        assert query is True
+        return None
+
+    async def fake_get_chunks_ready(_document_id, dry_run=False):
+        del dry_run
+        await asyncio.sleep(1)
+        return True
+
+    monkeypatch.setattr(
+        github_repo,
+        'ensure_github_repo_storage',
+        lambda: asyncio.sleep(0),
+    )
+    monkeypatch.setattr(
+        github_repo,
+        'GITHUB_QUERY_CHUNK_PREPARE_TIMEOUT_SECONDS',
+        0.01,
+    )
+    monkeypatch.setattr(github_repo, 'text_encode', fake_text_encode)
+    monkeypatch.setattr('lib.tools.get_chunks_ready', fake_get_chunks_ready)
+
+    rows = asyncio.run(
+        github_repo.query_github_documents(
+            'runtime setup',
+            max_results=3,
+            query_fn=fake_query,
+        )
+    )
+
+    assert rows[0]['extended']['matching_chunks'] == ['ready chunk']
+
+
 def test_github_sync_worker_noops_when_head_unchanged(monkeypatch):
     query_calls = []
     execute_calls = []
