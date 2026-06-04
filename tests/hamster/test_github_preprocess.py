@@ -10,6 +10,7 @@ def test_github_preprocess_worker_updates_vector():
     execute_calls = []
     encode_calls = []
     release_calls = []
+    markdown_calls = []
 
     async def fake_ensure_storage():
         ensure_storage_calls.append(True)
@@ -23,7 +24,9 @@ def test_github_preprocess_worker_updates_vector():
             'repo': 'docs',
             'branch': 'main',
             'title': 'Guide',
-            'content': '# Guide\nHello world',
+            'content_preview': '# Guide',
+            'content_hash': 'hash-1',
+            'commit_sha': 'commit-1',
             'needs_vector': True,
             'claim_key': (
                 'preprocess:github:'
@@ -39,6 +42,10 @@ def test_github_preprocess_worker_updates_vector():
         encode_calls.append(text)
         return [0.1, 0.2]
 
+    async def fake_markdown(item):
+        markdown_calls.append(item)
+        return '# Guide\nHello world'
+
     async def fake_release(**kwargs):
         release_calls.append(kwargs)
 
@@ -48,6 +55,7 @@ def test_github_preprocess_worker_updates_vector():
         encode_fn=fake_encode,
         ensure_storage_fn=fake_ensure_storage,
         release_claim_fn=fake_release,
+        markdown_fn=fake_markdown,
         worker_id='00000000-0000-0000-0000-000000000111',
     )
 
@@ -72,6 +80,8 @@ def test_github_preprocess_worker_updates_vector():
     assert 'item.vector IS NULL' in sql
     assert params[:3] == ('preprocess:github',) * 3
     assert kwargs == {'access_mode': 'primary'}
+    assert len(markdown_calls) == 1
+    assert markdown_calls[0]['commit_sha'] == 'commit-1'
     assert encode_calls == ['Title\nGuide\nContent\n# Guide\nHello world']
     assert execute_calls == [(
         f'UPDATE {GITHUB_DOCUMENT_TABLE} '
@@ -89,9 +99,65 @@ def test_github_preprocess_worker_updates_vector():
     }]
 
 
+def test_github_preprocess_worker_uses_markdown_helper():
+    encode_calls = []
+    markdown_calls = []
+    markdown_content = '# Guide\nCached full markdown'
+
+    async def fake_query(sql, params=None, **kwargs):
+        del sql, params, kwargs
+        return [{
+            'id': '00000000-0000-0000-0000-000000000102',
+            'path': 'docs/guide.md',
+            'owner': 'ii',
+            'repo': 'docs',
+            'branch': 'main',
+            'title': 'Guide',
+            'content_preview': '# Guide',
+            'content_hash': 'hash-1',
+            'commit_sha': 'commit-1',
+            'needs_vector': True,
+            'claim_key': (
+                'preprocess:github:'
+                '00000000-0000-0000-0000-000000000102'
+            ),
+        }]
+
+    async def fake_execute(sql, params):
+        del sql, params
+        return []
+
+    async def fake_encode(text):
+        encode_calls.append(text)
+        return [0.1, 0.2]
+
+    async def fake_markdown(item):
+        markdown_calls.append(item)
+        return markdown_content
+
+    worker = GitHubDocumentPreprocessWorker(
+        query_fn=fake_query,
+        execute_fn=fake_execute,
+        encode_fn=fake_encode,
+        ensure_storage_fn=lambda: asyncio.sleep(0),
+        release_claim_fn=lambda **kwargs: asyncio.sleep(0),
+        markdown_fn=fake_markdown,
+    )
+
+    result = asyncio.run(worker.run_cycle())
+
+    assert result['stats']['success'] == 1
+    assert len(markdown_calls) == 1
+    assert markdown_calls[0]['commit_sha'] == 'commit-1'
+    assert encode_calls == [
+        'Title\nGuide\nContent\n# Guide\nCached full markdown'
+    ]
+
+
 def test_github_preprocess_worker_touches_updated_at_on_failure():
     execute_calls = []
     release_calls = []
+    markdown_calls = []
 
     async def fake_query(sql, params=None, **kwargs):
         del sql, params, kwargs
@@ -102,7 +168,9 @@ def test_github_preprocess_worker_touches_updated_at_on_failure():
             'repo': 'docs',
             'branch': 'main',
             'title': 'Guide',
-            'content': 'content',
+            'content_preview': '# Guide',
+            'content_hash': 'hash-1',
+            'commit_sha': 'commit-1',
             'needs_vector': True,
             'claim_key': (
                 'preprocess:github:'
@@ -118,6 +186,10 @@ def test_github_preprocess_worker_touches_updated_at_on_failure():
         del text
         raise RuntimeError('boom')
 
+    async def fake_markdown(item):
+        markdown_calls.append(item)
+        return '# Guide\ncontent'
+
     async def fake_release(**kwargs):
         release_calls.append(kwargs)
 
@@ -127,6 +199,7 @@ def test_github_preprocess_worker_touches_updated_at_on_failure():
         encode_fn=fake_encode,
         ensure_storage_fn=lambda: asyncio.sleep(0),
         release_claim_fn=fake_release,
+        markdown_fn=fake_markdown,
         worker_id='00000000-0000-0000-0000-000000000222',
     )
 

@@ -972,7 +972,7 @@ def build_github_repo_storage_statements(
                 ON DELETE CASCADE,
             path TEXT NOT NULL,
             title TEXT NOT NULL DEFAULT '',
-            content TEXT NOT NULL,
+            content_preview TEXT NOT NULL DEFAULT '',
             content_hash TEXT NOT NULL,
             blob_sha TEXT NOT NULL,
             source_url TEXT NOT NULL,
@@ -992,6 +992,18 @@ def build_github_repo_storage_statements(
         )
         """.strip(),
         f"""
+        ALTER TABLE {document_table_name}
+        ADD COLUMN IF NOT EXISTS content_preview TEXT NOT NULL DEFAULT ''
+        """.strip(),
+        f"""
+        ALTER TABLE {document_table_name}
+        DROP COLUMN IF EXISTS content_ref
+        """.strip(),
+        f"""
+        ALTER TABLE {document_table_name}
+        DROP COLUMN IF EXISTS content
+        """.strip(),
+        f"""
         CREATE INDEX IF NOT EXISTS data_github_repo__enabled_updated_at__idx
         ON {repo_table_name} (enabled, updated_at)
         """.strip(),
@@ -1009,10 +1021,13 @@ def build_github_repo_storage_statements(
         USING GIN (
             to_tsvector(
                 'english',
-                COALESCE(title, '') || ' ' || COALESCE(content, '')
+                COALESCE(title, '') || ' ' || COALESCE(content_preview, '')
             )
         )
         WHERE (active = TRUE)
+        """.strip(),
+        f"""
+        DROP INDEX IF EXISTS {table_name('data_github_doc__search_preview__gin_idx')}
         """.strip(),
         f"""
         CREATE INDEX IF NOT EXISTS data_github_doc__vector__vchord_idx
@@ -1171,7 +1186,9 @@ def build_claim_github_document_preprocess_sql(
                 repo.repo,
                 repo.branch,
                 item.title,
-                item.content,
+                item.content_preview,
+                item.content_hash,
+                item.commit_sha,
                 item.vector IS NULL AS needs_vector,
                 {task_key_expr} AS claim_key
             FROM {item_table_name} AS item
@@ -1217,7 +1234,9 @@ def build_claim_github_document_preprocess_sql(
             candidate.repo,
             candidate.branch,
             candidate.title,
-            candidate.content,
+            candidate.content_preview,
+            candidate.content_hash,
+            candidate.commit_sha,
             candidate.needs_vector,
             candidate.claim_key
         FROM candidate
