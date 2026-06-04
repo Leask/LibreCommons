@@ -107,7 +107,7 @@ class QueryConfigurationGitHub(BaseModel):
     repos: list[str] = Field(default_factory=list)
     branch: str | None = None
     snippet_chars: int = GITHUB_DEFAULT_SNIPPET_CHARS
-    chunk_prepare_documents: int = 64
+    chunk_prepare_documents: int = 8
     chunks_per_document: int = 3
 
     model_config = ConfigDict(extra='forbid')
@@ -795,6 +795,14 @@ async def query_github_documents(
     prepare_document_limit = max(0, int(cfg.chunk_prepare_documents))
     if prepare_document_limit:
         prepare_sql = f"""
+        WITH chunk_state AS (
+            SELECT
+                document_id,
+                content_hash,
+                COUNT(*)::int AS chunk_count
+            FROM {SYS_CHUNKS_TABLE}
+            GROUP BY document_id, content_hash
+        )
         SELECT
             doc.id::text AS id,
             doc.repo_id::text AS repo_id,
@@ -811,18 +819,34 @@ async def query_github_documents(
             doc.commit_sha,
             doc.active,
             doc.synced_at,
-            doc.updated_at
+            doc.updated_at,
+            ts_rank_cd(
+                to_tsvector(
+                    'english',
+                    COALESCE(doc.title, '')
+                    || ' '
+                    || COALESCE(doc.content_preview, '')
+                ),
+                websearch_to_tsquery('english', %s)
+            ) AS metadata_rank
         FROM {GITHUB_DOCUMENT_TABLE} AS doc
         INNER JOIN {GITHUB_REPO_TABLE} AS repo
           ON repo.id = doc.repo_id
+        LEFT JOIN chunk_state
+          ON chunk_state.document_id = (
+              'GitHub:' || repo.owner || '/' || repo.repo
+              || '@' || repo.branch || ':' || doc.path
+          )
+         AND chunk_state.content_hash = doc.content_hash
         WHERE doc.active = TRUE
           {repo_filter_sql}
-        ORDER BY doc.updated_at DESC, doc.path ASC
+          AND chunk_state.chunk_count IS NULL
+        ORDER BY metadata_rank DESC, doc.updated_at DESC, doc.path ASC
         LIMIT %s
         """.strip()
         prepare_rows = await query_fn(
             prepare_sql,
-            tuple([*repo_filter_params, prepare_document_limit]),
+            tuple([query_text, *repo_filter_params, prepare_document_limit]),
             access_mode='read',
         )
         if prepare_rows:

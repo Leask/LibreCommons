@@ -544,7 +544,10 @@ def test_query_github_documents_adds_matching_chunks(monkeypatch):
 
     async def fake_query(sql, params=None, **kwargs):
         assert kwargs == {'access_mode': 'read'}
-        if 'ORDER BY doc.updated_at DESC' in sql:
+        if 'WITH chunk_state AS' in sql:
+            assert 'chunk_state.chunk_count IS NULL' in sql
+            assert 'metadata_rank DESC' in sql
+            assert params == ('runtime setup', 8)
             return [{
                 'id': 'doc-1',
                 'repo_id': 'repo-1',
@@ -621,7 +624,11 @@ def test_query_github_documents_continues_when_chunk_prepare_times_out(
     monkeypatch,
 ):
     async def fake_query(sql, params=None, **kwargs):
-        if 'LIMIT %s' in sql and 'chunk.chunk_id' not in sql:
+        assert kwargs == {'access_mode': 'read'}
+        if 'WITH chunk_state AS' in sql:
+            assert 'chunk_state.chunk_count IS NULL' in sql
+            assert 'metadata_rank DESC' in sql
+            assert params == ('runtime setup', 8)
             return [{
                 'id': 'doc-1',
                 'repo_id': 'repo-1',
