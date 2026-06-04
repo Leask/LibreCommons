@@ -56,13 +56,7 @@ from lib.policy import (
     QueryConfigurationPolicy,
     query_policy as _query_policy_documents,
 )
-from lib.github_repo import (
-    QueryConfigurationGitHub,
-    delete_github_repo_sources as _delete_github_repo_sources,
-    list_github_repo_sources as _list_github_repo_sources,
-    query_github_documents as _query_github_documents,
-    register_github_repo_sources as _register_github_repo_sources,
-)
+from lib import github_repo
 from api.lifecycle import clean, init
 from fastmcp import FastMCP
 from fastapi.responses import PlainTextResponse, RedirectResponse
@@ -345,8 +339,8 @@ def _default_policy_options() -> QueryConfigurationPolicy:
     return QueryConfigurationPolicy(refine_query=True, rerank=True)
 
 
-def _default_github_options() -> QueryConfigurationGitHub:
-    return QueryConfigurationGitHub(refine_query=True, rerank=True)
+def _default_github_options() -> github_repo.QueryConfigurationGitHub:
+    return github_repo.QueryConfigurationGitHub(refine_query=True, rerank=True)
 
 
 class TextRequestArxiv(BaseModel):
@@ -425,7 +419,7 @@ class TextRequestPolicy(BaseModel):
 class TextRequestGitHub(BaseModel):
     topic: str
     max_results: int = 20
-    options: QueryConfigurationGitHub = Field(
+    options: github_repo.QueryConfigurationGitHub = Field(
         default_factory=_default_github_options
     )
     model_config = ConfigDict(
@@ -1179,7 +1173,7 @@ async def query_github(
         else:
             user_sub = None
 
-        documents = await _query_github_documents(
+        documents = await github_repo.query_github_documents(
             request.topic,
             request.max_results,
             request.options,
@@ -1263,7 +1257,7 @@ async def list_github_repos(
 ):
     del auth_user
     try:
-        rows = await _list_github_repo_sources()
+        rows = await github_repo.list_github_repo_sources()
         return {"repos": _serialize_github_repo_rows(rows)}
     except Exception as e:
         if os.getenv("DEBUG", "false").lower() == "true":
@@ -1289,7 +1283,7 @@ async def register_github_repos(
     if not request.repos:
         raise HTTPException(status_code=400, detail="repos must be non-empty")
     try:
-        rows = await _register_github_repo_sources(
+        rows = await github_repo.register_github_repo_sources(
             [repo.model_dump() for repo in request.repos]
         )
         return {"repos": _serialize_github_repo_rows(rows)}
@@ -1319,7 +1313,7 @@ async def delete_github_repos(
     if not request.repos:
         raise HTTPException(status_code=400, detail="repos must be non-empty")
     try:
-        deleted = await _delete_github_repo_sources(
+        deleted = await github_repo.delete_github_repo_sources(
             [repo.model_dump() for repo in request.repos]
         )
         return {"deleted": _serialize_github_repo_rows(deleted)}
