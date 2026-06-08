@@ -23,6 +23,7 @@ export type ChatMessage = {
   agent?: AgentKind
   kind?: 'loginPrompt'
   created_at?: string
+  status?: { phase: 'thinking' | 'tool'; label: string } | null
 }
 
 /**

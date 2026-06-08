@@ -34,6 +34,32 @@ function isInternalAgentText(text: string): boolean {
   )
 }
 
+function classifyStatus(text: string): { phase: 'thinking' | 'tool'; label: string } | null {
+  const trimmed = text.trim()
+  if (trimmed === 'Finished reasoning.' || /^Finished .* via .*$/.test(trimmed)) {
+    return null
+  }
+  if (trimmed === 'Reasoning about the request.') {
+    return { phase: 'thinking', label: trimmed }
+  }
+  if (/^Running .* via .*$/.test(trimmed)) {
+    return { phase: 'tool', label: trimmed }
+  }
+  return null
+}
+
+function extractMessageFromDataParts(parts: unknown): string | null {
+  const arr = Array.isArray(parts) ? parts : null
+  if (!arr) return null
+  for (const part of arr) {
+    if (isRecord(part) && isRecord(part.data)) {
+      const msg = part.data.message
+      if (typeof msg === 'string') return msg
+    }
+  }
+  return null
+}
+
 function extractTextFromParts(candidate: unknown): string | null {
   const parts = toA2AParts(candidate)
   if (!parts) return null
@@ -134,6 +160,36 @@ export function useA2AStream(params: {
     })
     clearMidAnchor()
 
+    const updateAssistantStatus = (
+      status: { phase: 'thinking' | 'tool'; label: string },
+    ) => {
+      runInAction(() => {
+        if (streamSid && store.sessionId !== streamSid) return
+        let index = store.messages.findIndex(m => m.id === assistantMsgId)
+        if (index === -1) index = assistantIndex
+        if (index < 0 || index >= store.messages.length) return
+        const target = store.messages[index]
+        if (!target || target.role !== 'assistant') return
+        if (target.content !== 'Processing...') return
+        assistantIndex = index
+        store.messages[index] = { ...target, status }
+      })
+    }
+
+    const clearAssistantStatus = () => {
+      runInAction(() => {
+        if (streamSid && store.sessionId !== streamSid) return
+        let index = store.messages.findIndex(m => m.id === assistantMsgId)
+        if (index === -1) index = assistantIndex
+        if (index < 0 || index >= store.messages.length) return
+        const target = store.messages[index]
+        if (!target || target.role !== 'assistant') return
+        if (!target.status) return
+        assistantIndex = index
+        store.messages[index] = { ...target, status: null }
+      })
+    }
+
     const updateAssistantContent = (
       incoming: string,
       isFinal: boolean,
@@ -150,6 +206,7 @@ export function useA2AStream(params: {
         if (index < 0 || index >= store.messages.length) {
           return
         }
+        clearAssistantStatus()
         const target = store.messages[index]
         if (!target || target.role !== 'assistant') {
           return
@@ -208,19 +265,51 @@ export function useA2AStream(params: {
             isFinal = true
           }
         }
+        if (textFromEvent) {
+          if (isInternalAgentText(textFromEvent)) {
+            const nextStatus = classifyStatus(textFromEvent)
+            if (nextStatus) {
+              updateAssistantStatus(nextStatus)
+              return
+            }
+            // 只有明确的完成态才清除占位；delta 等非完成态内部文本直接忽略
+            const t = textFromEvent.trim()
+            if (t === 'Finished reasoning.' || /^Finished .* via .*$/.test(t)) {
+              clearAssistantStatus()
+            }
+            return
+          }
+          updateAssistantContent(textFromEvent, isFinal)
+        }
+        return
       } else if (event.message) {
         textFromEvent = extractTextFromParts(event.message.parts)
         isFinal = true
+        if (textFromEvent) {
+          clearAssistantStatus()
+          updateAssistantContent(textFromEvent, isFinal)
+        }
+        return
       } else if (event.artifactUpdate) {
         const update = event.artifactUpdate
         const artifact = update.artifact
         if (artifact?.artifactId === 'answer' || artifact?.name === 'answer') {
           textFromEvent = extractTextFromParts(artifact.parts)
+          clearAssistantStatus()
           updateAssistantContent(
             textFromEvent || '',
             Boolean(update.lastChunk),
             Boolean(update.append),
           )
+          return
+        } else if (artifact?.name === 'tool') {
+          const toolMessage = extractMessageFromDataParts(artifact.parts)
+          if (toolMessage) {
+            const status = classifyStatus(toolMessage)
+            if (status) {
+              updateAssistantStatus(status)
+            }
+          }
           return
         }
       } else if (event.task) {
@@ -230,13 +319,11 @@ export function useA2AStream(params: {
         if (status?.state && typeof status.state === 'string' && TERMINAL_TASK_STATES.includes(status.state)) {
           isFinal = true
         }
-      }
-
-      if (textFromEvent) {
-        if (isInternalAgentText(textFromEvent)) {
-          return
+        if (textFromEvent) {
+          clearAssistantStatus()
+          updateAssistantContent(textFromEvent, isFinal)
         }
-        updateAssistantContent(textFromEvent, isFinal)
+        return
       }
     }
 
@@ -330,6 +417,7 @@ export function useA2AStream(params: {
       runInAction(() => {
         store.loading = false
       })
+      clearAssistantStatus()
     }
   }, [store, activeProvider, activeKey, addOrUpdateSession, handleTopicUpdate, scrollToBottom, clearMidAnchor, textareaRef, lastLoadedSessionRef, expectedUrlSessionIdRef, activeAgent])
 

@@ -335,22 +335,29 @@ export const MessageList = observer(({
 
           const content =
             m.role === 'assistant'
-              ? m.content === 'Processing...'
+              ? m.content === 'Processing...' && m.status
                 ? (
-                  <div className="flex items-center gap-2">
-                    <div className="flex space-x-1">
-                      <div className="w-2 h-2 bg-brand-accent rounded-full animate-bounce" />
-                      <div className="w-2 h-2 bg-brand-accent rounded-full animate-bounce" style={ { animationDelay: '0.1s' } } />
-                      <div className="w-2 h-2 bg-brand-accent rounded-full animate-bounce" style={ { animationDelay: '0.2s' } } />
+                  <div className="flex items-center gap-2 text-muted-foreground text-sm">
+                    <div className="h-2 w-2 rounded-full bg-brand-accent animate-pulse" />
+                    <span>{ m.status.label }</span>
+                  </div>
+                )
+                : m.content === 'Processing...'
+                  ? (
+                    <div className="flex items-center gap-2">
+                      <div className="flex space-x-1">
+                        <div className="w-2 h-2 bg-brand-accent rounded-full animate-bounce" />
+                        <div className="w-2 h-2 bg-brand-accent rounded-full animate-bounce" style={ { animationDelay: '0.1s' } } />
+                        <div className="w-2 h-2 bg-brand-accent rounded-full animate-bounce" style={ { animationDelay: '0.2s' } } />
+                      </div>
+                      <span className="text-sm text-foreground dark:text-white">Processing...</span>
                     </div>
-                    <span className="text-sm text-foreground dark:text-white">Processing...</span>
-                  </div>
-                )
-                : (
-                  <div className="w-full hyphens-auto break-words prose prose-sm max-w-none text-foreground dark:text-white prose-headings:text-foreground dark:prose-headings:text-white prose-p:text-foreground dark:prose-p:text-white prose-strong:text-foreground dark:prose-strong:text-white prose-code:text-foreground dark:prose-code:text-white prose-code:bg-[hsl(var(--muted))]/30 prose-code:px-1 prose-code:py-0.5 prose-code:rounded prose-pre:bg-[hsl(var(--muted))]/30 prose-pre:text-foreground dark:prose-pre:text-white prose-pre:border prose-pre:border-brand-accent/20 prose-blockquote:text-foreground dark:prose-blockquote:text-white prose-blockquote:border-l-brand-accent/50 prose-a:text-brand-accent prose-a:no-underline hover:prose-a:underline prose-ul:text-foreground dark:prose-ul:text-white prose-ol:text-foreground dark:prose-ol:text-white prose-li:text-foreground dark:prose-li:text-white prose-ul:marker:text-brand-accent prose-ol:marker:text-brand-accent">
-                    <AssistantMarkdown content={ m.content } onAppendToInput={ onAppendToInput } />
-                  </div>
-                )
+                  )
+                  : (
+                    <div className="w-full hyphens-auto break-words prose prose-sm max-w-none text-foreground dark:text-white prose-headings:text-foreground dark:prose-headings:text-white prose-p:text-foreground dark:prose-p:text-white prose-strong:text-foreground dark:prose-strong:text-white prose-code:text-foreground dark:prose-code:text-white prose-code:bg-[hsl(var(--muted))]/30 prose-code:px-1 prose-code:py-0.5 prose-code:rounded prose-pre:bg-[hsl(var(--muted))]/30 prose-pre:text-foreground dark:prose-pre:text-white prose-pre:border prose-pre:border-brand-accent/20 prose-blockquote:text-foreground dark:prose-blockquote:text-white prose-blockquote:border-l-brand-accent/50 prose-a:text-brand-accent prose-a:no-underline hover:prose-a:underline prose-ul:text-foreground dark:prose-ul:text-white prose-ol:text-foreground dark:prose-ol:text-white prose-li:text-foreground dark:prose-li:text-white prose-ul:marker:text-brand-accent prose-ol:marker:text-brand-accent">
+                      <AssistantMarkdown content={ m.content } onAppendToInput={ onAppendToInput } />
+                    </div>
+                  )
               : <div className="w-full hyphens-auto break-words prose prose-sm max-w-none text-foreground dark:text-white prose-headings:text-foreground dark:prose-headings:text-white prose-p:text-foreground dark:prose-p:text-white prose-strong:text-foreground dark:prose-strong:text-white prose-code:text-foreground dark:prose-code:text-white prose-code:bg-[hsl(var(--muted))]/30 prose-code:px-1 prose-code:py-0.5 prose-code:rounded prose-pre:bg-[hsl(var(--muted))]/30 prose-pre:text-foreground dark:prose-pre:text-white prose-pre:border prose-pre:border-brand-accent/20 prose-blockquote:text-foreground dark:prose-blockquote:text-white prose-blockquote:border-l-brand-accent/50 prose-a:text-brand-accent prose-a:no-underline hover:prose-a:underline prose-ul:text-foreground dark:prose-ul:text-white prose-ol:text-foreground dark:prose-ol:text-white prose-li:text-foreground dark:prose-li:text-white prose-ul:marker:text-brand-accent prose-ol:marker:text-brand-accent">
                   <UserMarkdown content={ m.content } />
                 </div>
