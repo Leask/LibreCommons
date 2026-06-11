@@ -694,7 +694,7 @@ app = FastAPI(
 
 auth_manager: AuthManager = setup_auth(app)
 QUERY_AUTH_METHODS = {'api_key', 'llm_api_key', 'anonymous', 'disabled'}
-MANAGEMENT_AUTH_METHODS = {'api_key', 'llm_api_key', 'session', 'disabled'}
+MANAGEMENT_AUTH_METHODS = {'api_key', 'session', 'disabled'}
 session_middleware_kwargs = {
     "secret_key": auth_manager.settings.session_secret,
     "same_site": auth_manager.settings.session_cookie_same_site,

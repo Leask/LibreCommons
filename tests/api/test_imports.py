@@ -1,6 +1,6 @@
 import pytest
 
-from api import agent, sitemaps
+from api import agent, service, sitemaps
 from api.auth import api_keys, llm, usage
 import lib.llm as shared_llm
 from lib import tools
@@ -19,3 +19,8 @@ def test_api_modules_bind_to_flattened_packages() -> None:
         getattr(tool, '__name__', None) == 'query_github_tool'
         for tool in shared_llm.tools
     )
+
+
+def test_github_management_auth_excludes_llm_api_key() -> None:
+    assert 'llm_api_key' in service.QUERY_AUTH_METHODS
+    assert 'llm_api_key' not in service.MANAGEMENT_AUTH_METHODS

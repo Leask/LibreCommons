@@ -909,18 +909,117 @@ async def query_github_documents(
         limit * chunks_per_document,
         limit if not cfg.rerank else get_rerank_input_limit(limit),
     )
-    vector_select = 'NULL::real AS vector_distance'
-    vector_join = ''
-    vector_where = ''
-    vector_order = '1.0e9::real'
+    vector_cte = ''
+    vector_candidates_cte = ''
+    chunk_matches_cte = """
+    chunk_matches AS (
+        SELECT
+            ready.id,
+            ready.repo_id,
+            ready.owner,
+            ready.repo,
+            ready.branch,
+            ready.path,
+            ready.title,
+            ready.content_preview,
+            ready.content_hash,
+            ready.blob_sha,
+            ready.source_url,
+            ready.raw_url,
+            ready.commit_sha,
+            ready.active,
+            ready.synced_at,
+            ready.updated_at,
+            ready.chunk_id,
+            ready.chunk_content,
+            NULL::real AS vector_distance,
+            ts_rank_cd(
+                to_tsvector('english', ready.chunk_content),
+                terms.tsq
+            ) AS bm25_score
+        FROM ready_chunks AS ready
+        CROSS JOIN query_terms AS terms
+        WHERE to_tsvector('english', ready.chunk_content) @@ terms.tsq
+    )
+    """.strip()
+    vector_order = 'vector_distance'
     vector_component = '0.0::double precision'
     if query_vector_value:
-        vector_join = (
-            'CROSS JOIN (SELECT quantize_to_rabitq8(%s::vector) AS qv) AS q'
+        vector_cte = """
+        query_vector AS (
+            SELECT quantize_to_rabitq8(%s::vector) AS qv
+        ),
+        """.strip()
+        vector_candidates_cte = f"""
+        vector_candidates AS (
+            SELECT
+                ready.id,
+                ready.repo_id,
+                ready.owner,
+                ready.repo,
+                ready.branch,
+                ready.path,
+                ready.title,
+                ready.content_preview,
+                ready.content_hash,
+                ready.blob_sha,
+                ready.source_url,
+                ready.raw_url,
+                ready.commit_sha,
+                ready.active,
+                ready.synced_at,
+                ready.updated_at,
+                ready.chunk_id,
+                ready.chunk_content,
+                (ready.chunk_vector <-> q.qv)::real AS vector_distance,
+                ts_rank_cd(
+                    to_tsvector('english', ready.chunk_content),
+                    terms.tsq
+                ) AS bm25_score
+            FROM ready_chunks AS ready
+            CROSS JOIN query_terms AS terms
+            CROSS JOIN query_vector AS q
+            ORDER BY ready.chunk_vector <-> q.qv
+            LIMIT %s
+        ),
+        """.strip()
+        chunk_matches_cte = """
+        bm25_candidates AS (
+            SELECT
+                ready.id,
+                ready.repo_id,
+                ready.owner,
+                ready.repo,
+                ready.branch,
+                ready.path,
+                ready.title,
+                ready.content_preview,
+                ready.content_hash,
+                ready.blob_sha,
+                ready.source_url,
+                ready.raw_url,
+                ready.commit_sha,
+                ready.active,
+                ready.synced_at,
+                ready.updated_at,
+                ready.chunk_id,
+                ready.chunk_content,
+                (ready.chunk_vector <-> q.qv)::real AS vector_distance,
+                ts_rank_cd(
+                    to_tsvector('english', ready.chunk_content),
+                    terms.tsq
+                ) AS bm25_score
+            FROM ready_chunks AS ready
+            CROSS JOIN query_terms AS terms
+            CROSS JOIN query_vector AS q
+            WHERE to_tsvector('english', ready.chunk_content) @@ terms.tsq
+        ),
+        chunk_matches AS (
+            SELECT * FROM bm25_candidates
+            UNION
+            SELECT * FROM vector_candidates
         )
-        vector_select = '(chunk.vector <-> q.qv)::real AS vector_distance'
-        vector_where = 'OR chunk.vector IS NOT NULL'
-        vector_order = 'vector_distance'
+        """.strip()
         vector_component = f"""
             (
                 CASE
@@ -951,7 +1050,11 @@ async def query_github_documents(
         """.strip()
 
     sql = f"""
-    WITH chunk_matches AS (
+    WITH query_terms AS (
+        SELECT websearch_to_tsquery('english', %s) AS tsq
+    ),
+    {vector_cte}
+    ready_chunks AS (
         SELECT
             doc.id::text AS id,
             doc.repo_id::text AS repo_id,
@@ -971,11 +1074,7 @@ async def query_github_documents(
             doc.updated_at,
             chunk.chunk_id,
             chunk.content AS chunk_content,
-            {vector_select},
-            ts_rank_cd(
-                to_tsvector('english', chunk.content),
-                websearch_to_tsquery('english', %s)
-            ) AS bm25_score
+            chunk.vector AS chunk_vector
         FROM {GITHUB_DOCUMENT_TABLE} AS doc
         INNER JOIN {GITHUB_REPO_TABLE} AS repo
           ON repo.id = doc.repo_id
@@ -985,15 +1084,11 @@ async def query_github_documents(
               || '@' || repo.branch || ':' || doc.path
           )
          AND chunk.content_hash = doc.content_hash
-        {vector_join}
         WHERE doc.active = TRUE
           {repo_filter_sql}
-          AND (
-              to_tsvector('english', chunk.content)
-                  @@ websearch_to_tsquery('english', %s)
-              {vector_where}
-          )
     ),
+    {vector_candidates_cte}
+    {chunk_matches_cte},
     scored AS (
         SELECT
             *,
@@ -1017,7 +1112,10 @@ async def query_github_documents(
     values: list[Any] = [query_text]
     if query_vector_value:
         values.append(query_vector_value)
-    values.extend([*repo_filter_params, query_text, chunk_limit])
+    values.extend(repo_filter_params)
+    if query_vector_value:
+        values.append(chunk_limit)
+    values.append(chunk_limit)
     chunk_rows = await query_fn(sql, tuple(values), access_mode='read')
 
     aggregated: dict[str, dict[str, Any]] = {}

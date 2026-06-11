@@ -501,6 +501,9 @@ def test_query_github_documents_searches_chunks_not_file_vectors(monkeypatch):
         captured['kwargs'] = kwargs
         assert f'FROM {github_repo.GITHUB_DOCUMENT_TABLE} AS doc' in sql
         assert f'INNER JOIN {github_repo.SYS_CHUNKS_TABLE} AS chunk' in sql
+        assert 'vector_candidates AS' in sql
+        assert 'ORDER BY ready.chunk_vector <-> q.qv' in sql
+        assert 'chunk.vector IS NOT NULL' not in sql
         assert 'doc.vector' not in sql
         return [{
             'id': 'doc-1',

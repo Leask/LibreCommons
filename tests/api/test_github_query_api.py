@@ -191,31 +191,10 @@ def github_sample(github_repo_spec) -> dict[str, str]:
     }
 
 
-def test_github_repo_management_crud(api_server, github_repo_spec):
+def test_github_repo_management_rejects_llm_api_key(api_server):
+    if (api_server.env.get('AUTH_GUARD_DISABLED') or '').lower() == 'true':
+        pytest.skip('Auth guard is disabled for this API server.')
     token = llm_api_key(api_server)
-    repo_slug = f"{github_repo_spec['owner']}/{github_repo_spec['repo']}"
-
-    create_resp = request(
-        api_server,
-        'post',
-        api_path('/github/repos'),
-        params={'llm_api_key': token},
-        json={
-            'repos': [{
-                'repo': repo_slug,
-                'branch': github_repo_spec['branch'],
-                'include_globs': ['*.md'],
-                'exclude_globs': [],
-                'enabled': True,
-            }],
-        },
-    )
-    assert create_resp.status_code == 200, create_resp.text
-    created = (create_resp.json() or {}).get('repos') or []
-    assert created
-    assert created[0]['owner'] == github_repo_spec['owner']
-    assert created[0]['repo'] == github_repo_spec['repo']
-    assert created[0]['branch'] == github_repo_spec['branch']
 
     list_resp = request(
         api_server,
@@ -223,32 +202,7 @@ def test_github_repo_management_crud(api_server, github_repo_spec):
         api_path('/github/repos'),
         params={'llm_api_key': token},
     )
-    assert list_resp.status_code == 200, list_resp.text
-    listed = (list_resp.json() or {}).get('repos') or []
-    assert any(
-        row['owner'] == github_repo_spec['owner']
-        and row['repo'] == github_repo_spec['repo']
-        and row['branch'] == github_repo_spec['branch']
-        for row in listed
-    )
-
-    delete_resp = request(
-        api_server,
-        'delete',
-        api_path('/github/repos'),
-        params={'llm_api_key': token},
-        json={
-            'repos': [{
-                'repo': repo_slug,
-                'branch': github_repo_spec['branch'],
-            }],
-        },
-    )
-    assert delete_resp.status_code == 200, delete_resp.text
-    deleted = (delete_resp.json() or {}).get('deleted') or []
-    assert deleted
-    assert deleted[0]['owner'] == github_repo_spec['owner']
-    assert deleted[0]['repo'] == github_repo_spec['repo']
+    assert list_resp.status_code == 401, list_resp.text
 
 
 def test_github_meta_route(api_server, github_sample):
