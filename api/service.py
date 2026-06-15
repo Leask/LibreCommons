@@ -462,6 +462,8 @@ class SearchPaperResultItem(BaseModel):
 
 class SearchDocumentsResp(BaseModel):
     documents: List[SearchPaperResultItem]
+    message: Optional[str] = None
+    warnings: List[str] = Field(default_factory=list)
     model_config = ConfigDict(
         json_schema_extra={
             "example": {
@@ -1177,6 +1179,26 @@ async def query_github(
             request.max_results,
             request.options,
         )
+        message = None
+        warnings = []
+        if not documents:
+            try:
+                pending = await github_repo.count_github_documents_needing_chunks(
+                    repos=request.options.repos,
+                    branch=request.options.branch,
+                )
+            except Exception as exc:
+                pending = 0
+                logger.warning(
+                    'GitHub chunk readiness warning unavailable: %s',
+                    exc,
+                )
+            if pending:
+                message = github_repo.GITHUB_CHUNKS_NOT_READY_MESSAGE
+                warnings.append(
+                    f'{pending} synced GitHub documents are waiting for '
+                    'background chunk preparation.'
+                )
 
         if auth_level is AuthLevel.AUTHENTICATED and user_sub:
             try:
@@ -1188,7 +1210,11 @@ async def query_github(
             except UsageLimitExceeded as exc:
                 _raise_quota_exception(exc)
 
-        return {"documents": documents}
+        return {
+            "documents": documents,
+            "message": message,
+            "warnings": warnings,
+        }
     except HTTPException:
         raise
     except Exception as e:

@@ -97,6 +97,11 @@ async def test_query_github_tool_uses_chunk_query_config(monkeypatch):
         'query_github_documents',
         fake_query_github_documents,
     )
+    monkeypatch.setattr(
+        tools,
+        'count_github_documents_needing_chunks',
+        lambda **_kwargs: asyncio.sleep(0, result=0),
+    )
 
     await tools.query_github_tool(
         ['runtime setup', 'gpu'],

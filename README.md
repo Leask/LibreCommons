@@ -146,7 +146,10 @@ Register a tracked GitHub repo source:
 
 Set `GITHUB_TOKEN` for authenticated GitHub API limits when syncing private
 repos or larger public repos. Without a token, keep sync intervals conservative
-to stay within GitHub's unauthenticated API limits.
+to stay within GitHub's unauthenticated API limits. `github-sync` also repairs
+previously synced GitHub documents whose current `content_hash` is missing from
+`commons.sys_chunks`; `GITHUB_CHUNK_REPAIR_LIMIT` controls the per-cycle repair
+batch size.
 
 GitHub repo management and document access are also exposed through the API:
 
@@ -323,9 +326,13 @@ Convenience scripts:
 - arXiv and PubMed support on-the-fly markdown and chunk preparation through
   `commons.sys_chunks`.
 - GitHub prepares document cache and `commons.sys_chunks` rows during
-  `github-sync`; query reads only ready chunks.
+  `github-sync`; query reads only ready chunks and returns a readiness message
+  when synced GitHub documents are still waiting for background chunk
+  preparation.
 - GitHub chunk rows are versioned by the source file Git blob id stored in
-  `content_hash` and are rebuilt when the tracked file content changes.
+  `content_hash` and are rebuilt when the tracked file content changes or when
+  the background worker finds an existing synced document without matching
+  chunks.
 - Policy chunks are precomputed in the per-jurisdiction
   `commons.data_policy_*_chunks` tables.
 - Legacy schema migrations are no longer part of the supported runtime.

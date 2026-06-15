@@ -1,5 +1,7 @@
 import asyncio
 
+import pytest
+
 from lib import tools
 from lib.retrieval import parse_identifier
 
@@ -60,127 +62,28 @@ def test_get_markdown_by_id_dispatches_to_github(monkeypatch):
     assert result == (None, '# README')
 
 
-def test_get_chunks_ready_supports_github(monkeypatch):
-    prepared = []
-
-    async def fake_row(identifier):
-        assert identifier == (
-            'GitHub:intelligent-internet/ii-commons-dev@main:docs/README.md'
+def test_get_chunks_ready_rejects_github_foreground_preprocessing():
+    with pytest.raises(ValueError, match='not supported'):
+        asyncio.run(
+            tools.get_chunks_ready(
+                'GitHub:intelligent-internet/ii-commons-dev@main:docs/README.md'
+            )
         )
-        return {'content_hash': 'hash-1'}
-
-    async def fake_stats(document_id, *, content_hash=None):
-        assert document_id.startswith('GitHub:')
-        assert content_hash == 'hash-1'
-        return {'total_count': 0, 'matching_count': 0}
-
-    async def fake_fetch_markdown(identifier):
-        assert identifier == (
-            'GitHub:intelligent-internet/ii-commons-dev@main:docs/README.md'
-        )
-        return '# README\nBody'
-
-    async def fake_prepare(
-        document_id,
-        markdown,
-        *,
-        content_hash='',
-        chunk_size=1024,
-        chunk_overlap=1,
-        dry_run=False,
-    ):
-        prepared.append((
-            document_id,
-            markdown,
-            content_hash,
-            chunk_size,
-            chunk_overlap,
-            dry_run,
-        ))
-        return True
-
-    monkeypatch.setattr(tools, 'ensure_document_chunk_storage', lambda: asyncio.sleep(0))
-    monkeypatch.setattr(tools, 'get_github_document_row_by_identifier', fake_row)
-    monkeypatch.setattr(tools, '_get_chunk_readiness_stats', fake_stats)
-    monkeypatch.setattr(tools, 'fetch_markdown_by_id_for_analysis', fake_fetch_markdown)
-    monkeypatch.setattr(tools, 'prepare_document_chunks_for_markdown', fake_prepare)
-
-    ready = asyncio.run(
-        tools.get_chunks_ready(
-            'GitHub:intelligent-internet/ii-commons-dev@main:docs/README.md'
-        )
-    )
-
-    assert ready is True
-    assert prepared == [(
-        'GitHub:intelligent-internet/ii-commons-dev@main:docs/README.md',
-        '# README\nBody',
-        'hash-1',
-        tools.GITHUB_DOCUMENT_CHUNK_SIZE,
-        tools.GITHUB_DOCUMENT_CHUNK_OVERLAP,
-        False,
-    )]
-
-
-def test_get_chunks_ready_rebuilds_stale_github_chunks(monkeypatch):
-    deletes = []
-
-    async def fake_row(_identifier):
-        return {'content_hash': 'hash-new'}
-
-    async def fake_stats(_document_id, *, content_hash=None):
-        assert content_hash == 'hash-new'
-        return {'total_count': 2, 'matching_count': 0}
-
-    async def fake_fetch_markdown(_identifier):
-        return '# Updated'
-
-    async def fake_prepare(
-        document_id,
-        markdown,
-        *,
-        content_hash='',
-        chunk_size=1024,
-        chunk_overlap=1,
-        dry_run=False,
-    ):
-        assert document_id == 'GitHub:ii/docs@main:guide.md'
-        assert markdown == '# Updated'
-        assert content_hash == 'hash-new'
-        assert chunk_size == tools.GITHUB_DOCUMENT_CHUNK_SIZE
-        assert chunk_overlap == tools.GITHUB_DOCUMENT_CHUNK_OVERLAP
-        assert dry_run is False
-        return True
-
-    async def fake_execute(sql, values=None, *, access_mode='auto'):
-        assert access_mode == 'primary'
-        deletes.append((sql, values))
-        return []
-
-    monkeypatch.setattr(tools, 'ensure_document_chunk_storage', lambda: asyncio.sleep(0))
-    monkeypatch.setattr(tools, 'get_github_document_row_by_identifier', fake_row)
-    monkeypatch.setattr(tools, '_get_chunk_readiness_stats', fake_stats)
-    monkeypatch.setattr(tools, 'fetch_markdown_by_id_for_analysis', fake_fetch_markdown)
-    monkeypatch.setattr(tools, 'prepare_document_chunks_for_markdown', fake_prepare)
-    monkeypatch.setattr(tools, 'execute_query', fake_execute)
-    monkeypatch.setattr(tools.random, 'random', lambda: 1.0)
-
-    ready = asyncio.run(
-        tools.get_chunks_ready('GitHub:ii/docs@main:guide.md')
-    )
-
-    assert ready is True
-    assert deletes == [(
-        'DELETE FROM commons.sys_chunks WHERE document_id = %s',
-        ('GitHub:ii/docs@main:guide.md',),
-    )]
 
 
 def test_query_chunks_in_document_supports_github(monkeypatch):
-    async def fake_ready(document_id, dry_run=False):
+    async def fail_get_chunks_ready(*_args, **_kwargs):
+        raise AssertionError('GitHub must not use foreground chunk prep')
+
+    async def fake_readiness(document_id):
         assert document_id == 'GitHub:ii/docs@main:docs/guide.md'
-        assert dry_run is False
-        return True
+        return {
+            'exists': True,
+            'ready': True,
+            'content_hash': 'hash-ready',
+            'total_count': 3,
+            'matching_count': 3,
+        }
 
     async def fake_encode(values, query=False):
         assert values == ['cuda setup']
@@ -189,9 +92,21 @@ def test_query_chunks_in_document_supports_github(monkeypatch):
 
     async def fake_query_chunks(**kwargs):
         assert kwargs['document_id_value'] == 'GitHub:ii/docs@main:docs/guide.md'
+        assert kwargs['document_filter_sql'] == (
+            '{alias}.document_id = %s AND {alias}.content_hash = %s'
+        )
+        assert kwargs['document_filter_values'] == (
+            'GitHub:ii/docs@main:docs/guide.md',
+            'hash-ready',
+        )
         return ['chunk a', 'chunk b']
 
-    monkeypatch.setattr(tools, 'get_chunks_ready', fake_ready)
+    monkeypatch.setattr(tools, 'get_chunks_ready', fail_get_chunks_ready)
+    monkeypatch.setattr(
+        tools,
+        'get_github_document_chunk_readiness',
+        fake_readiness,
+    )
     monkeypatch.setattr(tools, 'text_encode', fake_encode)
     monkeypatch.setattr(tools, 'query_hybrid_chunks_in_document', fake_query_chunks)
     monkeypatch.setattr(tools, 'rerank', lambda query, candidates: asyncio.sleep(0, result=[0.1, 0.9]))
@@ -205,3 +120,33 @@ def test_query_chunks_in_document_supports_github(monkeypatch):
     )
 
     assert chunks == ['chunk b', 'chunk a']
+
+
+def test_query_chunks_in_document_reports_github_chunks_not_ready(monkeypatch):
+    async def fail_get_chunks_ready(*_args, **_kwargs):
+        raise AssertionError('GitHub must not use foreground chunk prep')
+
+    async def fake_readiness(_document_id):
+        return {
+            'exists': True,
+            'ready': False,
+            'content_hash': 'hash-ready',
+            'total_count': 0,
+            'matching_count': 0,
+        }
+
+    monkeypatch.setattr(tools, 'get_chunks_ready', fail_get_chunks_ready)
+    monkeypatch.setattr(
+        tools,
+        'get_github_document_chunk_readiness',
+        fake_readiness,
+    )
+
+    with pytest.raises(Exception, match='background github-sync worker'):
+        asyncio.run(
+            tools.query_chunks_in_document(
+                'GitHub:ii/docs@main:docs/guide.md',
+                ['cuda setup'],
+                2,
+            )
+        )

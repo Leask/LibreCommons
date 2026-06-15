@@ -256,10 +256,12 @@ from lib.arxiv import (  # noqa: E402
 )
 from lib.cutoff import normalize_knowledge_cutoffs  # noqa: E402
 from lib.github_repo import (  # noqa: E402
+    GITHUB_CHUNKS_NOT_READY_MESSAGE,
     QueryConfigurationGitHub,
-    get_github_document_row_by_identifier,
+    get_github_document_chunk_readiness,
     get_github_document_meta_by_id,
     get_github_markdown_content,
+    count_github_documents_needing_chunks,
     query_github_documents,
 )
 from lib.policy import (  # noqa: E402
@@ -658,11 +660,31 @@ Returns:
         branch=branch,
     )
     try:
-        return await query_github_documents(
+        result = await query_github_documents(
             topic_query_text(normalize_topic_items(topic)),
             max_results=max_results,
             config=config,
         )
+        if result:
+            return result
+        pending = 0
+        try:
+            pending = await asyncio.wait_for(
+                count_github_documents_needing_chunks(
+                    repos=repos or [],
+                    branch=branch,
+                ),
+                timeout=1.0,
+            )
+        except Exception as exc:
+            logger.debug('GitHub chunk readiness warning skipped: %s', exc)
+        if pending:
+            return [{
+                'source': 'github',
+                'error': GITHUB_CHUNKS_NOT_READY_MESSAGE,
+                'pending_documents': pending,
+            }]
+        return result
     except Exception as exc:
         import traceback
         print(f'⚠️  Error querying GitHub: {exc}')
@@ -1176,22 +1198,13 @@ async def get_chunks_ready(
     2. If not, fetch markdown, chunk it, and insert into DB.
     """
     source, _, _ = parse_identifier(document_id)
-    if source not in {'arxiv', 'pubmed', 'github'}:
+    if source not in {'arxiv', 'pubmed'}:
         raise ValueError(
             f'Chunk preparation is not supported for source: {source}'
         )
     content_hash: str | None = None
     chunk_size: int | None = None
     chunk_overlap: int | None = None
-    if source == 'github':
-        row = await get_github_document_row_by_identifier(document_id)
-        if row is None:
-            raise Exception('GitHub document not found')
-        content_hash = str(row.get('content_hash') or '').strip()
-        if not content_hash:
-            raise Exception('GitHub document content_hash missing')
-        chunk_size = GITHUB_DOCUMENT_CHUNK_SIZE
-        chunk_overlap = GITHUB_DOCUMENT_CHUNK_OVERLAP
 
     await ensure_document_chunk_storage()
 
@@ -1278,9 +1291,31 @@ async def query_chunks_in_document(
             limit=limit,
         )
 
-    ready = await get_chunks_ready(document_id)
-    if not ready:
-        raise Exception('Error analyzing document.')
+    document_filter_sql = '{alias}.document_id = %s'
+    document_filter_values = None
+    if source == 'github':
+        readiness = await get_github_document_chunk_readiness(document_id)
+        if not readiness.get('exists'):
+            raise Exception(f'GitHub document not found: {document_id}')
+        if not readiness.get('ready'):
+            logger.warning(
+                'GitHub chunks requested before ready: %s total=%s matching=%s',
+                document_id,
+                readiness.get('total_count', 0),
+                readiness.get('matching_count', 0),
+            )
+            raise Exception(GITHUB_CHUNKS_NOT_READY_MESSAGE)
+        document_filter_sql = (
+            '{alias}.document_id = %s AND {alias}.content_hash = %s'
+        )
+        document_filter_values = (
+            document_id,
+            str(readiness.get('content_hash') or ''),
+        )
+    else:
+        ready = await get_chunks_ready(document_id)
+        if not ready:
+            raise Exception('Error analyzing document.')
 
     query_vectors = await text_encode([query_text], query=True)
     if not query_vectors:
@@ -1290,12 +1325,13 @@ async def query_chunks_in_document(
     candidates = await query_hybrid_chunks_in_document(
         table_name=DOCUMENT_CHUNKS_TABLE,
         bm25_index_name=DOCUMENT_CHUNK_BM25_INDEX,
-        document_filter_sql='{alias}.document_id = %s',
+        document_filter_sql=document_filter_sql,
         candidate_id_column='id',
         order_column='chunk_id',
         query_vector=query_vector,
         topic_or_keyword=query_text,
         document_id_value=document_id,
+        document_filter_values=document_filter_values,
         limit=rerank_input_limit,
         vector_candidate_k=rerank_input_limit,
         bm25_candidate_k=rerank_input_limit,

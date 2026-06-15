@@ -700,6 +700,8 @@ def test_github_sync_worker_noops_when_head_unchanged(monkeypatch):
                 'last_seen_head_sha': 'head-1',
                 'last_synced_head_sha': 'head-1',
             }]
+        if f'FROM {github_repo.GITHUB_DOCUMENT_TABLE}' in sql:
+            return []
         raise AssertionError(sql)
 
     async def fake_execute(sql, params=None, **kwargs):
@@ -739,6 +741,9 @@ def test_github_sync_worker_noops_when_head_unchanged(monkeypatch):
             'docs_updated': 0,
             'docs_unchanged': 0,
             'docs_removed': 0,
+            'chunks_prepared': 0,
+            'chunks_repaired': 0,
+            'chunks_failed': 0,
             'deferred': 0,
             'errors': 0,
         },
@@ -755,6 +760,9 @@ def test_github_sync_worker_noops_when_head_unchanged(monkeypatch):
                 'docs_updated': 0,
                 'docs_unchanged': 0,
                 'docs_removed': 0,
+                'chunks_prepared': 0,
+                'chunks_repaired': 0,
+                'chunks_failed': 0,
             },
         }],
         'active': True,
@@ -777,6 +785,83 @@ def test_github_sync_worker_noops_when_head_unchanged(monkeypatch):
         'task_key': 'github_repo:repo-1',
         'worker_id': '00000000-0000-0000-0000-000000000010',
     }]
+
+
+def test_github_sync_worker_repairs_missing_chunks_when_head_unchanged(
+    monkeypatch,
+):
+    prepared_chunks = []
+
+    class FakeClient:
+        async def fetch_branch_head(self, owner, repo, branch):
+            assert (owner, repo, branch) == ('ii', 'docs', 'main')
+            return 'head-1'
+
+    async def fake_query(sql, params=None, **kwargs):
+        if f'FROM {github_repo.GITHUB_REPO_TABLE}' in sql:
+            return [{
+                'id': 'repo-1',
+                'owner': 'ii',
+                'repo': 'docs',
+                'branch': 'main',
+                'enabled': True,
+                'include_globs': ['*.md'],
+                'exclude_globs': [],
+                'last_seen_head_sha': 'head-1',
+                'last_synced_head_sha': 'head-1',
+            }]
+        if f'FROM {github_repo.GITHUB_DOCUMENT_TABLE}' in sql:
+            assert 'NOT EXISTS' in sql
+            assert params == ('repo-1', github_repo.GITHUB_CHUNK_REPAIR_LIMIT)
+            return [{
+                'id': 'doc-1',
+                'repo_id': 'repo-1',
+                'owner': 'ii',
+                'repo': 'docs',
+                'branch': 'main',
+                'path': 'guide.md',
+                'content_hash': 'hash-1',
+                'identifier': 'GitHub:ii/docs@main:guide.md',
+            }]
+        raise AssertionError(sql)
+
+    async def fake_execute(_sql, _params=None, **_kwargs):
+        return []
+
+    async def fake_prepare_chunks(
+        identifier,
+        *,
+        markdown=None,
+        content_hash='',
+        dry_run=False,
+    ):
+        prepared_chunks.append((identifier, markdown, content_hash, dry_run))
+        return True
+
+    monkeypatch.setattr('lib.github_repo.GlobalConfig.DRYRUN', False)
+
+    worker = github_repo.GitHubRepoSyncWorker(
+        interval_seconds=300,
+        query_fn=fake_query,
+        execute_fn=fake_execute,
+        client=FakeClient(),
+        ensure_storage_fn=lambda: asyncio.sleep(0),
+        claim_fn=lambda **_kwargs: asyncio.sleep(0, result=True),
+        release_claim_fn=lambda **_kwargs: asyncio.sleep(0),
+        prepare_chunks_fn=fake_prepare_chunks,
+    )
+
+    result = asyncio.run(worker.run_cycle())
+
+    assert result['stats']['sources_noop'] == 0
+    assert result['stats']['chunks_repaired'] == 1
+    assert result['stats']['chunks_failed'] == 0
+    assert prepared_chunks == [(
+        'GitHub:ii/docs@main:guide.md',
+        None,
+        '',
+        False,
+    )]
 
 
 def test_github_sync_worker_skips_unchanged_fetch_and_deactivates_removed(
@@ -899,6 +984,9 @@ def test_github_sync_worker_skips_unchanged_fetch_and_deactivates_removed(
         'docs_updated': 1,
         'docs_unchanged': 1,
         'docs_removed': 1,
+        'chunks_prepared': 2,
+        'chunks_repaired': 1,
+        'chunks_failed': 0,
         'deferred': 0,
         'errors': 0,
     }

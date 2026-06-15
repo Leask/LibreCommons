@@ -86,6 +86,15 @@ GITHUB_QUERY_EMBED_TIMEOUT_SECONDS = max(
     1.0,
     float(os.getenv('GITHUB_QUERY_EMBED_TIMEOUT_SECONDS', '15')),
 )
+GITHUB_CHUNK_REPAIR_LIMIT = max(
+    1,
+    int(os.getenv('GITHUB_CHUNK_REPAIR_LIMIT', '32')),
+)
+GITHUB_CHUNKS_NOT_READY_MESSAGE = (
+    'GitHub documents are synced, but their searchable chunks are not ready '
+    'yet. GitHub chunk preparation runs in the background github-sync worker; '
+    'please wait for that worker to finish and try again.'
+)
 _storage_ready = False
 _storage_lock = asyncio.Lock()
 
@@ -699,6 +708,8 @@ async def get_github_markdown_from_cache_or_source(
             commit_sha,
             path,
         )
+    except UpstreamBusyError:
+        raise
     except Exception as exc:
         logger.info(
             'GitHub source markdown fetch failed for %s/%s@%s:%s: %s',
@@ -759,10 +770,22 @@ async def ensure_github_document_chunks_ready(
     content_hash: str = '',
     dry_run: bool = False,
 ) -> bool:
-    if markdown is None:
-        from lib.tools import get_chunks_ready  # noqa: PLC0415
+    row = await get_github_document_row_by_identifier(identifier)
+    if row is None:
+        raise RuntimeError(f'GitHub document not found: {identifier}')
 
-        return await get_chunks_ready(identifier, dry_run=dry_run)
+    expected_hash = (
+        str(content_hash or '').strip()
+        or str(row.get('content_hash') or '').strip()
+    )
+    if not expected_hash:
+        raise RuntimeError(
+            f'GitHub document content_hash missing: {identifier}'
+        )
+
+    readiness = await get_github_document_chunk_readiness(identifier)
+    if readiness.get('ready') and not dry_run:
+        return True
 
     from lib.tools import (  # noqa: PLC0415
         GITHUB_DOCUMENT_CHUNK_OVERLAP,
@@ -770,14 +793,204 @@ async def ensure_github_document_chunks_ready(
         prepare_document_chunks_for_markdown,
     )
 
+    if markdown is None:
+        markdown = await get_github_markdown_from_cache_or_source(row)
+    if not markdown:
+        raise RuntimeError(
+            f'GitHub markdown unavailable for chunk preparation: {identifier}'
+        )
+    if not _github_content_matches_hash(markdown, expected_hash):
+        raise RuntimeError(
+            f'GitHub markdown content_hash mismatch for {identifier}'
+        )
+
+    if readiness.get('total_count', 0) > 0 and not dry_run:
+        await execute_query(
+            f'DELETE FROM {SYS_CHUNKS_TABLE} WHERE document_id = %s',
+            (identifier,),
+            access_mode='primary',
+        )
+        logger.warning(
+            'Deleted stale GitHub chunks before background repair: %s',
+            identifier,
+        )
+
     return await prepare_document_chunks_for_markdown(
         identifier,
         markdown,
-        content_hash=content_hash,
+        content_hash=expected_hash,
         chunk_size=GITHUB_DOCUMENT_CHUNK_SIZE,
         chunk_overlap=GITHUB_DOCUMENT_CHUNK_OVERLAP,
         dry_run=dry_run,
     )
+
+
+async def get_github_document_chunk_readiness(
+    identifier: str,
+    *,
+    query_fn: Callable[..., Awaitable[list[dict[str, Any]]]] = query,
+) -> dict[str, Any]:
+    row = await get_github_document_row_by_identifier(
+        identifier,
+        query_fn=query_fn,
+    )
+    if row is None:
+        return {
+            'exists': False,
+            'ready': False,
+            'total_count': 0,
+            'matching_count': 0,
+            'content_hash': '',
+        }
+
+    content_hash = str(row.get('content_hash') or '').strip()
+    rows = await query_fn(
+        f"""
+        SELECT
+            COUNT(*)::int AS total_count,
+            COUNT(*) FILTER (
+                WHERE content_hash = %s
+            )::int AS matching_count
+        FROM {SYS_CHUNKS_TABLE}
+        WHERE document_id = %s
+        """.strip(),
+        (content_hash, identifier),
+        access_mode='read',
+    )
+    stats = rows[0] if rows else {}
+    total_count = int(stats.get('total_count') or 0)
+    matching_count = int(stats.get('matching_count') or 0)
+    return {
+        'exists': True,
+        'ready': bool(content_hash and matching_count > 0),
+        'total_count': total_count,
+        'matching_count': matching_count,
+        'content_hash': content_hash,
+        'row': row,
+    }
+
+
+def _github_repo_filter_sql(
+    *,
+    repos: Sequence[str] | None = None,
+    branch: str | None = None,
+) -> tuple[str, list[Any]]:
+    filters = ''
+    params: list[Any] = []
+    repo_filters: list[str] = []
+    for value in repos or []:
+        owner, repo = parse_github_repo_spec(str(value or ''))
+        repo_filters.append(f'{owner}/{repo}')
+    if repo_filters:
+        filters += " AND ((repo.owner || '/' || repo.repo) = ANY(%s::text[]))"
+        params.append(repo_filters)
+    if branch:
+        filters += ' AND repo.branch = %s'
+        params.append(_normalize_branch(branch))
+    return filters, params
+
+
+async def list_github_documents_needing_chunks(
+    *,
+    source_id: str | None = None,
+    repos: Sequence[str] | None = None,
+    branch: str | None = None,
+    limit: int = GITHUB_CHUNK_REPAIR_LIMIT,
+    query_fn: Callable[..., Awaitable[list[dict[str, Any]]]] = query,
+) -> list[dict[str, Any]]:
+    source_filter = ''
+    params: list[Any] = []
+    if source_id:
+        source_filter = 'AND doc.repo_id = %s::uuid'
+        params.append(source_id)
+    repo_filter_sql, repo_filter_params = _github_repo_filter_sql(
+        repos=repos,
+        branch=branch,
+    )
+    params.extend(repo_filter_params)
+    params.append(max(1, int(limit)))
+    return await query_fn(
+        f"""
+        SELECT
+            doc.id::text AS id,
+            doc.repo_id::text AS repo_id,
+            repo.owner,
+            repo.repo,
+            repo.branch,
+            doc.path,
+            doc.title,
+            doc.content_preview,
+            doc.content_hash,
+            doc.blob_sha,
+            doc.source_url,
+            doc.raw_url,
+            doc.commit_sha,
+            doc.active,
+            doc.synced_at,
+            doc.updated_at,
+            (
+                'GitHub:' || repo.owner || '/' || repo.repo
+                || '@' || repo.branch || ':' || doc.path
+            ) AS identifier
+        FROM {GITHUB_DOCUMENT_TABLE} AS doc
+        INNER JOIN {GITHUB_REPO_TABLE} AS repo
+          ON repo.id = doc.repo_id
+        WHERE doc.active = TRUE
+          AND COALESCE(doc.content_hash, '') <> ''
+          {source_filter}
+          {repo_filter_sql}
+          AND NOT EXISTS (
+              SELECT 1
+              FROM {SYS_CHUNKS_TABLE} AS chunk
+              WHERE chunk.document_id = (
+                  'GitHub:' || repo.owner || '/' || repo.repo
+                  || '@' || repo.branch || ':' || doc.path
+              )
+                AND chunk.content_hash = doc.content_hash
+              LIMIT 1
+          )
+        ORDER BY doc.updated_at ASC NULLS FIRST, doc.path ASC
+        LIMIT %s
+        """.strip(),
+        tuple(params),
+        access_mode='read',
+    )
+
+
+async def count_github_documents_needing_chunks(
+    *,
+    repos: Sequence[str] | None = None,
+    branch: str | None = None,
+    query_fn: Callable[..., Awaitable[list[dict[str, Any]]]] = query,
+) -> int:
+    repo_filter_sql, params = _github_repo_filter_sql(
+        repos=repos,
+        branch=branch,
+    )
+    rows = await query_fn(
+        f"""
+        SELECT COUNT(*)::int AS count
+        FROM {GITHUB_DOCUMENT_TABLE} AS doc
+        INNER JOIN {GITHUB_REPO_TABLE} AS repo
+          ON repo.id = doc.repo_id
+        WHERE doc.active = TRUE
+          AND COALESCE(doc.content_hash, '') <> ''
+          {repo_filter_sql}
+          AND NOT EXISTS (
+              SELECT 1
+              FROM {SYS_CHUNKS_TABLE} AS chunk
+              WHERE chunk.document_id = (
+                  'GitHub:' || repo.owner || '/' || repo.repo
+                  || '@' || repo.branch || ':' || doc.path
+              )
+                AND chunk.content_hash = doc.content_hash
+              LIMIT 1
+          )
+        """.strip(),
+        tuple(params),
+        access_mode='read',
+    )
+    return int((rows[0] if rows else {}).get('count') or 0)
 
 
 async def query_github_documents(
@@ -1501,19 +1714,34 @@ class GitHubRepoSyncWorker:
             'docs_updated': 0,
             'docs_unchanged': 0,
             'docs_removed': 0,
+            'chunks_prepared': 0,
+            'chunks_repaired': 0,
+            'chunks_failed': 0,
         }
 
         head_sha = await self.client.fetch_branch_head(owner, repo, branch)
         if not GlobalConfig.DRYRUN:
             await self.mark_source_checked(source_id, head_sha)
         if last_synced_head_sha and head_sha == last_synced_head_sha:
-            stats['sources_noop'] = 1
+            if not GlobalConfig.DRYRUN:
+                repair_stats = await self.repair_missing_document_chunks(
+                    source_id=source_id,
+                    owner=owner,
+                    repo=repo,
+                    branch=branch,
+                )
+                for key, value in repair_stats.items():
+                    stats[key] += int(value)
+            if not stats['chunks_repaired'] and not stats['chunks_failed']:
+                stats['sources_noop'] = 1
             logger.info(
-                'GitHub repo sync source noop repo=%s/%s@%s elapsed=%.3fs',
+                'GitHub repo sync source unchanged repo=%s/%s@%s '
+                'elapsed=%.3fs stats=%s',
                 owner,
                 repo,
                 branch,
                 time.perf_counter() - started_at,
+                stats,
             )
             return stats
 
@@ -1567,7 +1795,8 @@ class GitHubRepoSyncWorker:
                         raw_url=raw_url,
                         head_sha=head_sha,
                     )
-                    await self.prepare_chunks_fn(identifier)
+                    if await self.prepare_chunks_fn(identifier):
+                        stats['chunks_repaired'] += 1
                 continue
 
             content = await self.client.fetch_raw_text(
@@ -1613,11 +1842,12 @@ class GitHubRepoSyncWorker:
                     raw_url=raw_url,
                     head_sha=head_sha,
                 )
-                await self.prepare_chunks_fn(
+                if await self.prepare_chunks_fn(
                     build_github_identifier(owner, repo, branch, entry.path),
                     markdown=content,
                     content_hash=content_hash,
-                )
+                ):
+                    stats['chunks_prepared'] += 1
 
             if current is None:
                 stats['docs_inserted'] += 1
@@ -1655,6 +1885,46 @@ class GitHubRepoSyncWorker:
         )
         return stats
 
+    async def repair_missing_document_chunks(
+        self,
+        *,
+        source_id: str,
+        owner: str,
+        repo: str,
+        branch: str,
+    ) -> dict[str, int]:
+        stats = {
+            'chunks_prepared': 0,
+            'chunks_repaired': 0,
+            'chunks_failed': 0,
+        }
+        rows = await list_github_documents_needing_chunks(
+            source_id=source_id,
+            limit=GITHUB_CHUNK_REPAIR_LIMIT,
+            query_fn=self.query_fn,
+        )
+        for row in rows:
+            identifier = str(row.get('identifier') or '').strip()
+            if not identifier:
+                continue
+            try:
+                if await self.prepare_chunks_fn(identifier):
+                    stats['chunks_repaired'] += 1
+            except UpstreamBusyError:
+                raise
+            except Exception as exc:
+                stats['chunks_failed'] += 1
+                logger.warning(
+                    'GitHub chunk repair failed for %s/%s@%s:%s: %s',
+                    owner,
+                    repo,
+                    branch,
+                    row.get('path') or '',
+                    exc,
+                    exc_info=True,
+                )
+        return stats
+
     async def run_cycle(self) -> Optional[dict[str, Any]]:
         cycle_started_at = time.perf_counter()
         now = self.time_fn()
@@ -1683,6 +1953,9 @@ class GitHubRepoSyncWorker:
             'docs_updated': 0,
             'docs_unchanged': 0,
             'docs_removed': 0,
+            'chunks_prepared': 0,
+            'chunks_repaired': 0,
+            'chunks_failed': 0,
             'deferred': 0,
             'errors': 0,
         }
@@ -1767,6 +2040,7 @@ __all__ = [
     'DEFAULT_GITHUB_INCLUDE_GLOBS',
     'GITHUB_DOCUMENT_TABLE',
     'GITHUB_REPO_TABLE',
+    'GITHUB_CHUNKS_NOT_READY_MESSAGE',
     'GITHUB_SYNC_INTERVAL_SECONDS',
     'GitHubRepoClient',
     'GitHubRepoSyncWorker',
@@ -1780,9 +2054,12 @@ __all__ = [
     'ensure_github_repo_storage',
     'get_github_document_meta_by_id',
     'get_github_document_row_by_identifier',
+    'get_github_document_chunk_readiness',
     'get_github_markdown_content',
     'get_github_markdown_from_cache_or_source',
     'hash_github_document_content',
+    'count_github_documents_needing_chunks',
+    'list_github_documents_needing_chunks',
     'list_github_repo_sources',
     'normalize_github_document_path',
     'parse_github_repo_spec',

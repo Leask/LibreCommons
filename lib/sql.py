@@ -3999,6 +3999,7 @@ def template_hybrid_chunks_in_document(
     query_text: Optional[str],
     document_id_value: Any,
     limit: int,
+    document_filter_values: Optional[Sequence[Any]] = None,
     vector_candidate_k: int = CHUNK_HYBRID_VECTOR_CANDIDATE_K,
     bm25_candidate_k: int = CHUNK_HYBRID_BM25_CANDIDATE_K,
     vector_conf_full_distance: float,
@@ -4011,6 +4012,11 @@ def template_hybrid_chunks_in_document(
     vector_k = max(int(vector_candidate_k or 0), final_k)
     bm25_k = max(int(bm25_candidate_k or 0), final_k)
     values: list[Any] = []
+    filter_values = (
+        tuple(document_filter_values)
+        if document_filter_values is not None
+        else (document_id_value,)
+    )
 
     params_cte = [
         '%s::int4 AS final_k',
@@ -4053,10 +4059,8 @@ def template_hybrid_chunks_in_document(
             f'    LIMIT {vector_k}',
             ')',
         ])
-        values.extend([
-            query_vector,
-            document_id_value,
-        ])
+        values.append(query_vector)
+        values.extend(filter_values)
 
     if has_bm25:
         ctes.extend([
@@ -4089,7 +4093,7 @@ def template_hybrid_chunks_in_document(
             f'    LIMIT {bm25_k}',
             ')',
         ])
-        values.append(document_id_value)
+        values.extend(filter_values)
 
     if has_vector and has_bm25:
         ctes.extend([
@@ -4228,6 +4232,7 @@ async def query_hybrid_chunks_in_document(
     topic_or_keyword: str,
     document_id_value: Any,
     limit: int,
+    document_filter_values: Optional[Sequence[Any]] = None,
     vector_candidate_k: int = CHUNK_HYBRID_VECTOR_CANDIDATE_K,
     bm25_candidate_k: int = CHUNK_HYBRID_BM25_CANDIDATE_K,
     vector_conf_full_distance: float,
@@ -4244,6 +4249,7 @@ async def query_hybrid_chunks_in_document(
         query_vector=query_vector,
         query_text=query_text,
         document_id_value=document_id_value,
+        document_filter_values=document_filter_values,
         limit=limit,
         vector_candidate_k=vector_candidate_k,
         bm25_candidate_k=bm25_candidate_k,
