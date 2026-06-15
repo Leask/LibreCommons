@@ -122,8 +122,7 @@ It auto-creates the operational tables it owns:
 It also relies on lazy shared operational tables:
 
 - `commons.sys_chunks`
-  - created on demand when arXiv, PubMed, or GitHub document analysis needs
-    chunk prep
+  - created on demand when arXiv or PubMed document analysis needs chunk prep
   - GitHub chunk rows are tied to the source file Git blob id stored in
     `content_hash`
 - `commons.sys_locks`
@@ -150,7 +149,8 @@ For the full schema summary, see
   preparation.
 - GitHub query is chunk-first: it searches `commons.sys_chunks`, validates
   chunk rows against the source file Git blob id in `content_hash`, and
-  aggregates matching chunks back to file-level results.
+  aggregates matching chunks back to file-level results. GitHub chunk rows are
+  prepared during `github-sync`, not in the foreground query path.
 - PubMed XML markdown cache misses are concurrency-limited by
   `PUBMED_XML_FETCH_CONCURRENCY` (default `4`) so a page of uncached PMCID
   cards cannot exhaust the API database pool while each request checks rate

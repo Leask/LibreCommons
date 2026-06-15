@@ -36,7 +36,7 @@ from lib.retrieval import (
 )
 from lib.sql import build_github_repo_storage_statements
 from lib.upstream import (
-    FOREGROUND_PRIORITY,
+    BACKGROUND_PRIORITY,
     UpstreamBusyError,
     delay_upstream_start_slot,
 )
@@ -67,12 +67,12 @@ GITHUB_RAW_BASE_URL = os.getenv(
     'https://raw.githubusercontent.com',
 ).rstrip('/')
 GITHUB_SYNC_INTERVAL_SECONDS = max(
-    30,
-    int(os.getenv('GITHUB_SYNC_INTERVAL_SECONDS', '300')),
+    60,
+    int(os.getenv('GITHUB_SYNC_INTERVAL_SECONDS', '1800')),
 )
 GITHUB_API_MIN_INTERVAL_SECONDS = max(
     0.0,
-    float(os.getenv('GITHUB_API_MIN_INTERVAL_SECONDS', '0.25')),
+    float(os.getenv('GITHUB_API_MIN_INTERVAL_SECONDS', '1.0')),
 )
 GITHUB_TOO_MANY_REQUESTS_BACKOFF_SECONDS = max(
     1.0,
@@ -86,11 +86,6 @@ GITHUB_QUERY_EMBED_TIMEOUT_SECONDS = max(
     1.0,
     float(os.getenv('GITHUB_QUERY_EMBED_TIMEOUT_SECONDS', '15')),
 )
-GITHUB_QUERY_CHUNK_PREPARE_TIMEOUT_SECONDS = max(
-    0.0,
-    float(os.getenv('GITHUB_QUERY_CHUNK_PREPARE_TIMEOUT_SECONDS', '30')),
-)
-
 _storage_ready = False
 _storage_lock = asyncio.Lock()
 
@@ -107,7 +102,6 @@ class QueryConfigurationGitHub(BaseModel):
     repos: list[str] = Field(default_factory=list)
     branch: str | None = None
     snippet_chars: int = GITHUB_DEFAULT_SNIPPET_CHARS
-    chunk_prepare_documents: int = 8
     chunks_per_document: int = 3
 
     model_config = ConfigDict(extra='forbid')
@@ -349,6 +343,7 @@ def pack_github_document_meta(
     matching_chunks = row.get('matching_chunks')
     if matching_chunks:
         extended['matching_chunks'] = matching_chunks
+    encoded_identifier = quote(identifier, safe='')
     return pack_document_meta({
         'id': identifier,
         'doi': '',
@@ -361,10 +356,10 @@ def pack_github_document_meta(
         'publish_date': None,
         'journal': 'GitHub',
         'license': '',
-        'url': f'{base_url}/documents/{quote(identifier, safe=":/@")}',
+        'url': f'{base_url}/documents/{encoded_identifier}',
         'url_source': row.get('source_url') or '',
         'url_markdown': (
-            f'{base_url}/api/markdown/plain/{quote(identifier, safe=":/@")}'
+            f'{base_url}/api/markdown/plain/{encoded_identifier}'
         ),
     }, extended)
 
@@ -757,6 +752,34 @@ async def _cache_github_markdown_best_effort(
         return None
 
 
+async def ensure_github_document_chunks_ready(
+    identifier: str,
+    *,
+    markdown: str | None = None,
+    content_hash: str = '',
+    dry_run: bool = False,
+) -> bool:
+    if markdown is None:
+        from lib.tools import get_chunks_ready  # noqa: PLC0415
+
+        return await get_chunks_ready(identifier, dry_run=dry_run)
+
+    from lib.tools import (  # noqa: PLC0415
+        GITHUB_DOCUMENT_CHUNK_OVERLAP,
+        GITHUB_DOCUMENT_CHUNK_SIZE,
+        prepare_document_chunks_for_markdown,
+    )
+
+    return await prepare_document_chunks_for_markdown(
+        identifier,
+        markdown,
+        content_hash=content_hash,
+        chunk_size=GITHUB_DOCUMENT_CHUNK_SIZE,
+        chunk_overlap=GITHUB_DOCUMENT_CHUNK_OVERLAP,
+        dry_run=dry_run,
+    )
+
+
 async def query_github_documents(
     topic: str,
     max_results: int = DEFAULT_RESULTS,
@@ -801,108 +824,6 @@ async def query_github_documents(
     if branch_filter:
         repo_filter_sql += ' AND repo.branch = %s'
         repo_filter_params.append(branch_filter)
-
-    prepare_document_limit = max(0, int(cfg.chunk_prepare_documents))
-    if prepare_document_limit:
-        prepare_sql = f"""
-        WITH chunk_state AS (
-            SELECT
-                document_id,
-                content_hash,
-                COUNT(*)::int AS chunk_count
-            FROM {SYS_CHUNKS_TABLE}
-            GROUP BY document_id, content_hash
-        )
-        SELECT
-            doc.id::text AS id,
-            doc.repo_id::text AS repo_id,
-            repo.owner,
-            repo.repo,
-            repo.branch,
-            doc.path,
-            doc.title,
-            doc.content_preview,
-            doc.content_hash,
-            doc.blob_sha,
-            doc.source_url,
-            doc.raw_url,
-            doc.commit_sha,
-            doc.active,
-            doc.synced_at,
-            doc.updated_at,
-            ts_rank_cd(
-                to_tsvector(
-                    'english',
-                    COALESCE(doc.title, '')
-                    || ' '
-                    || COALESCE(doc.content_preview, '')
-                ),
-                websearch_to_tsquery('english', %s)
-            ) AS metadata_rank
-        FROM {GITHUB_DOCUMENT_TABLE} AS doc
-        INNER JOIN {GITHUB_REPO_TABLE} AS repo
-          ON repo.id = doc.repo_id
-        LEFT JOIN chunk_state
-          ON chunk_state.document_id = (
-              'GitHub:' || repo.owner || '/' || repo.repo
-              || '@' || repo.branch || ':' || doc.path
-          )
-         AND chunk_state.content_hash = doc.content_hash
-        WHERE doc.active = TRUE
-          {repo_filter_sql}
-          AND chunk_state.chunk_count IS NULL
-        ORDER BY metadata_rank DESC, doc.updated_at DESC, doc.path ASC
-        LIMIT %s
-        """.strip()
-        prepare_rows = await query_fn(
-            prepare_sql,
-            tuple([query_text, *repo_filter_params, prepare_document_limit]),
-            access_mode='read',
-        )
-        if prepare_rows:
-            from lib.tools import get_chunks_ready  # noqa: PLC0415
-
-            prepare_concurrency = max(
-                1,
-                int(os.getenv('GITHUB_QUERY_CHUNK_PREPARE_CONCURRENCY', '4')),
-            )
-            semaphore = asyncio.Semaphore(prepare_concurrency)
-
-            async def prepare_row(row: dict[str, Any]) -> None:
-                identifier = build_github_identifier(
-                    str(row.get('owner') or ''),
-                    str(row.get('repo') or ''),
-                    str(row.get('branch') or ''),
-                    str(row.get('path') or ''),
-                )
-                try:
-                    async with semaphore:
-                        await get_chunks_ready(identifier)
-                except Exception as exc:
-                    logger.debug(
-                        'GitHub chunk preparation skipped for %s: %s',
-                        identifier,
-                        exc,
-                    )
-
-            prepare_tasks = asyncio.gather(
-                *(prepare_row(row) for row in prepare_rows),
-            )
-            prepare_timeout = GITHUB_QUERY_CHUNK_PREPARE_TIMEOUT_SECONDS
-            if prepare_timeout > 0:
-                try:
-                    await asyncio.wait_for(
-                        prepare_tasks,
-                        timeout=prepare_timeout,
-                    )
-                except asyncio.TimeoutError:
-                    logger.info(
-                        'GitHub chunk preparation timed out after %.1fs; '
-                        'continuing with ready chunks',
-                        prepare_timeout,
-                    )
-            else:
-                await prepare_tasks
 
     chunks_per_document = max(1, int(cfg.chunks_per_document))
     chunk_limit = max(
@@ -1180,16 +1101,18 @@ class GitHubRepoClient:
         raw_base_url: str = GITHUB_RAW_BASE_URL,
         token: str | None = None,
         request_rate_limiter=None,
+        priority: str = BACKGROUND_PRIORITY,
     ) -> None:
         self.api_base_url = api_base_url.rstrip('/')
         self.raw_base_url = raw_base_url.rstrip('/')
         self.token = str(token or os.getenv('GITHUB_TOKEN') or '').strip()
+        self.priority = priority
         self.request_rate_limiter = (
             request_rate_limiter
             or get_request_rate_limiter(
                 GITHUB_API_RATE_LIMIT_KEY,
                 GITHUB_API_MIN_INTERVAL_SECONDS,
-                priority=FOREGROUND_PRIORITY,
+                priority=priority,
             )
         )
 
@@ -1316,6 +1239,9 @@ class GitHubRepoSyncWorker:
         release_claim_fn: Callable[..., Awaitable[None]] = (
             release_worker_claim_safely
         ),
+        prepare_chunks_fn: Callable[..., Awaitable[bool]] = (
+            ensure_github_document_chunks_ready
+        ),
         time_fn: Callable[[], float] = time.monotonic,
         worker_id: Optional[str] = None,
         lease_seconds: int = DEFAULT_WORKER_CLAIM_LEASE_SECONDS,
@@ -1327,6 +1253,7 @@ class GitHubRepoSyncWorker:
         self.ensure_storage_fn = ensure_storage_fn
         self.claim_fn = claim_fn
         self.release_claim_fn = release_claim_fn
+        self.prepare_chunks_fn = prepare_chunks_fn
         self.time_fn = time_fn
         self.worker_id = worker_id or str(uuid4())
         self.lease_seconds = int(lease_seconds)
@@ -1625,6 +1552,12 @@ class GitHubRepoSyncWorker:
                 and str(current.get('blob_sha') or '').strip() == entry.blob_sha
             ):
                 stats['docs_unchanged'] += 1
+                identifier = build_github_identifier(
+                    owner,
+                    repo,
+                    branch,
+                    entry.path,
+                )
                 if not GlobalConfig.DRYRUN:
                     await self.update_document_presence(
                         source_id=source_id,
@@ -1634,6 +1567,7 @@ class GitHubRepoSyncWorker:
                         raw_url=raw_url,
                         head_sha=head_sha,
                     )
+                    await self.prepare_chunks_fn(identifier)
                 continue
 
             content = await self.client.fetch_raw_text(
@@ -1678,6 +1612,11 @@ class GitHubRepoSyncWorker:
                     source_url=source_url,
                     raw_url=raw_url,
                     head_sha=head_sha,
+                )
+                await self.prepare_chunks_fn(
+                    build_github_identifier(owner, repo, branch, entry.path),
+                    markdown=content,
+                    content_hash=content_hash,
                 )
 
             if current is None:
@@ -1837,6 +1776,7 @@ __all__ = [
     'build_github_standard_document_id',
     'delete_github_repo_sources',
     'derive_github_document_title',
+    'ensure_github_document_chunks_ready',
     'ensure_github_repo_storage',
     'get_github_document_meta_by_id',
     'get_github_document_row_by_identifier',

@@ -66,7 +66,13 @@ Register one tracked GitHub repo:
 Hamster tracks any number of configured GitHub repos. Each sync cycle compares
 the configured branch HEAD with the last synced HEAD, then refreshes the repo's
 Markdown documents. Unchanged files are skipped by the Git blob SHA exposed in
-the repo tree, while deleted files are marked inactive.
+the repo tree when their current chunks are already ready, while new or changed
+files are cached, chunked, embedded, and written to `commons.sys_chunks` before
+the sync is marked complete. Deleted files are marked inactive.
+
+Set `GITHUB_TOKEN` for authenticated GitHub API limits when syncing private
+repos or larger public repos. The default GitHub sync interval and request gate
+are conservative for unauthenticated API limits.
 
 Reset OAI cursor progress before a full re-harvest:
 
@@ -105,7 +111,8 @@ It also exercises shared operational paths that may lazily ensure:
   by later worker paths or on-the-fly analysis paths.
 - GitHub repo ingestion polls configured repos, compares tracked branch HEAD
   values, and uses per-file Git blob ids to skip redundant raw fetches, cache
-  writes, and chunk rebuilds.
+  writes, and chunk rebuilds. New or changed files are prepared for chunk-first
+  search during sync rather than during user query requests.
 - PubMed harvesting includes the active PMC OAI routes used by the current
   runtime.
 - Cleanup is operational, not a historical stage-based migration tool.

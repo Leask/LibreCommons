@@ -175,7 +175,7 @@ def test_github_repo_client_waits_for_rate_slots(monkeypatch):
     assert calls == [(
         github_repo.GITHUB_API_RATE_LIMIT_KEY,
         github_repo.GITHUB_API_MIN_INTERVAL_SECONDS,
-        github_repo.FOREGROUND_PRIORITY,
+        github_repo.BACKGROUND_PRIORITY,
     )]
 
 
@@ -224,8 +224,13 @@ def test_get_github_document_meta_by_id_packs_record(monkeypatch):
     assert record['id'] == 'GitHub:intelligent-internet/ii-commons-dev@main:docs/README.md'
     assert record['title'] == 'Read Me'
     assert record['url_source'].startswith('https://github.com/')
+    encoded_identifier = (
+        'GitHub%3Aintelligent-internet%2Fii-commons-dev%40main%3A'
+        'docs%2FREADME.md'
+    )
+    assert record['url'].endswith(f'/documents/{encoded_identifier}')
     assert record['url_markdown'].endswith(
-        '/api/markdown/plain/GitHub:intelligent-internet/ii-commons-dev@main:docs/README.md'
+        f'/api/markdown/plain/{encoded_identifier}'
     )
     assert record['extended']['path'] == 'docs/README.md'
 
@@ -543,9 +548,7 @@ def test_query_github_documents_searches_chunks_not_file_vectors(monkeypatch):
     rows = asyncio.run(
         github_repo.query_github_documents(
             'gpu runtime setup',
-            config=github_repo.QueryConfigurationGitHub(
-                chunk_prepare_documents=0,
-            ),
+            config=github_repo.QueryConfigurationGitHub(),
             query_fn=fake_query,
         )
     )
@@ -557,33 +560,13 @@ def test_query_github_documents_searches_chunks_not_file_vectors(monkeypatch):
     assert params[1] == [0.1, 0.2, 0.3]
 
 
-def test_query_github_documents_adds_matching_chunks(monkeypatch):
-    prepared = []
-
+def test_query_github_documents_adds_matching_chunks_without_cold_prepare(
+    monkeypatch,
+):
     async def fake_query(sql, params=None, **kwargs):
         assert kwargs == {'access_mode': 'read'}
-        if 'WITH chunk_state AS' in sql:
-            assert 'chunk_state.chunk_count IS NULL' in sql
-            assert 'metadata_rank DESC' in sql
-            assert params == ('runtime setup', 8)
-            return [{
-                'id': 'doc-1',
-                'repo_id': 'repo-1',
-                'owner': 'ii',
-                'repo': 'docs',
-                'branch': 'main',
-                'path': 'guide.md',
-                'title': 'Guide',
-                'content_preview': 'Guide preview',
-                'content_hash': 'hash-1',
-                'blob_sha': 'blob-1',
-                'source_url': 'https://github.com/ii/docs/blob/main/guide.md',
-                'raw_url': 'https://raw.githubusercontent.com/ii/docs/main/guide.md',
-                'commit_sha': 'commit-1',
-                'active': True,
-                'synced_at': None,
-                'updated_at': None,
-            }]
+        assert 'WITH chunk_state AS' not in sql
+        assert 'metadata_rank DESC' not in sql
         return [{
             'id': 'doc-1',
             'repo_id': 'repo-1',
@@ -612,11 +595,8 @@ def test_query_github_documents_adds_matching_chunks(monkeypatch):
         assert query is True
         return None
 
-    async def fake_get_chunks_ready(document_id, dry_run=False):
-        assert document_id == 'GitHub:ii/docs@main:guide.md'
-        assert dry_run is False
-        prepared.append(document_id)
-        return True
+    async def fail_get_chunks_ready(*_args, **_kwargs):
+        raise AssertionError('GitHub query must not prepare chunks')
 
     monkeypatch.setattr(
         github_repo,
@@ -624,7 +604,7 @@ def test_query_github_documents_adds_matching_chunks(monkeypatch):
         lambda: asyncio.sleep(0),
     )
     monkeypatch.setattr(github_repo, 'text_encode', fake_text_encode)
-    monkeypatch.setattr('lib.tools.get_chunks_ready', fake_get_chunks_ready)
+    monkeypatch.setattr('lib.tools.get_chunks_ready', fail_get_chunks_ready)
 
     rows = asyncio.run(
         github_repo.query_github_documents(
@@ -634,39 +614,17 @@ def test_query_github_documents_adds_matching_chunks(monkeypatch):
         )
     )
 
-    assert prepared == ['GitHub:ii/docs@main:guide.md']
     assert rows[0]['extended']['matching_chunks'] == ['runtime chunk']
 
 
-def test_query_github_documents_continues_when_chunk_prepare_times_out(
+def test_query_github_documents_searches_ready_chunk_content_beyond_preview(
     monkeypatch,
 ):
     async def fake_query(sql, params=None, **kwargs):
         assert kwargs == {'access_mode': 'read'}
-        if 'WITH chunk_state AS' in sql:
-            assert 'chunk_state.chunk_count IS NULL' in sql
-            assert 'metadata_rank DESC' in sql
-            assert params == ('runtime setup', 8)
-            return [{
-                'id': 'doc-1',
-                'repo_id': 'repo-1',
-                'owner': 'ii',
-                'repo': 'docs',
-                'branch': 'main',
-                'path': 'guide.md',
-                'title': 'Guide',
-                'content_preview': 'Guide preview',
-                'content_hash': 'hash-1',
-                'blob_sha': 'blob-1',
-                'source_url': 'https://github.com/ii/docs/blob/main/guide.md',
-                'raw_url': (
-                    'https://raw.githubusercontent.com/ii/docs/main/guide.md'
-                ),
-                'commit_sha': 'commit-1',
-                'active': True,
-                'synced_at': None,
-                'updated_at': None,
-            }]
+        assert 'COALESCE(doc.content_preview' not in sql
+        assert 'ready.chunk_content' in sql
+        assert params == ('needle beyond preview', 9)
         return [{
             'id': 'doc-1',
             'repo_id': 'repo-1',
@@ -685,7 +643,7 @@ def test_query_github_documents_continues_when_chunk_prepare_times_out(
             'synced_at': None,
             'updated_at': None,
             'chunk_id': 0,
-            'chunk_content': 'ready chunk',
+            'chunk_content': 'needle beyond preview',
             'vector_distance': None,
             'bm25_score': 1.0,
             'hybrid_score': 1.0,
@@ -695,33 +653,22 @@ def test_query_github_documents_continues_when_chunk_prepare_times_out(
         assert query is True
         return None
 
-    async def fake_get_chunks_ready(_document_id, dry_run=False):
-        del dry_run
-        await asyncio.sleep(1)
-        return True
-
     monkeypatch.setattr(
         github_repo,
         'ensure_github_repo_storage',
         lambda: asyncio.sleep(0),
     )
-    monkeypatch.setattr(
-        github_repo,
-        'GITHUB_QUERY_CHUNK_PREPARE_TIMEOUT_SECONDS',
-        0.01,
-    )
     monkeypatch.setattr(github_repo, 'text_encode', fake_text_encode)
-    monkeypatch.setattr('lib.tools.get_chunks_ready', fake_get_chunks_ready)
 
     rows = asyncio.run(
         github_repo.query_github_documents(
-            'runtime setup',
+            'needle beyond preview',
             max_results=3,
             query_fn=fake_query,
         )
     )
 
-    assert rows[0]['extended']['matching_chunks'] == ['ready chunk']
+    assert rows[0]['extended']['matching_chunks'] == ['needle beyond preview']
 
 
 def test_github_sync_worker_noops_when_head_unchanged(monkeypatch):
@@ -838,6 +785,7 @@ def test_github_sync_worker_skips_unchanged_fetch_and_deactivates_removed(
     query_calls = []
     execute_calls = []
     document_fetches = []
+    prepared_chunks = []
     changed_content = '# Changed\nnew content'
     new_content = '# New\nnew doc'
     changed_blob_sha = github_repo.hash_github_document_content(changed_content)
@@ -917,6 +865,16 @@ def test_github_sync_worker_skips_unchanged_fetch_and_deactivates_removed(
     async def fake_release(**kwargs):
         return None
 
+    async def fake_prepare_chunks(
+        identifier,
+        *,
+        markdown=None,
+        content_hash='',
+        dry_run=False,
+    ):
+        prepared_chunks.append((identifier, markdown, content_hash, dry_run))
+        return True
+
     monkeypatch.setattr('lib.github_repo.GlobalConfig.DRYRUN', False)
 
     worker = github_repo.GitHubRepoSyncWorker(
@@ -926,6 +884,7 @@ def test_github_sync_worker_skips_unchanged_fetch_and_deactivates_removed(
         ensure_storage_fn=lambda: asyncio.sleep(0),
         claim_fn=fake_claim,
         release_claim_fn=fake_release,
+        prepare_chunks_fn=fake_prepare_chunks,
     )
 
     result = asyncio.run(worker.run_cycle())
@@ -987,3 +946,18 @@ def test_github_sync_worker_skips_unchanged_fetch_and_deactivates_removed(
         and 'last_synced_head_sha = %s' in sql
         for sql, _, _ in execute_calls
     )
+    assert prepared_chunks == [
+        ('GitHub:ii/docs@main:same.md', None, '', False),
+        (
+            'GitHub:ii/docs@main:changed.md',
+            changed_content,
+            changed_blob_sha,
+            False,
+        ),
+        (
+            'GitHub:ii/docs@main:new.md',
+            new_content,
+            new_blob_sha,
+            False,
+        ),
+    ]

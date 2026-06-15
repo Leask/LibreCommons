@@ -135,3 +135,24 @@ async def test_fetch_markdown_for_view_uses_expandable_placeholder(
         f'Please show this document:\n{placeholder}',
     )
     assert expanded == 'Please show this document:\n# Expanded Markdown\n\nDocument body.'
+
+
+@pytest.mark.anyio
+async def test_expand_markdown_placeholder_supports_github_identifier_at_sign(
+    monkeypatch,
+):
+    identifier = 'GitHub:ii/docs@main:docs/README.md'
+
+    async def fake_fetch_markdown_by_id_for_analysis(value: str):
+        assert value == identifier
+        return '# README\n\nDeep repo content.'
+
+    monkeypatch.setattr(
+        tools,
+        'fetch_markdown_by_id_for_analysis',
+        fake_fetch_markdown_by_id_for_analysis,
+    )
+
+    expanded = await tools.expand_markdown_placeholders(f'MARKDOWN: {identifier}')
+
+    assert expanded == '# README\n\nDeep repo content.'

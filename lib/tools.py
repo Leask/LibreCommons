@@ -54,7 +54,7 @@ GITHUB_DOCUMENT_CHUNK_OVERLAP = max(
     int(os.getenv('GITHUB_DOCUMENT_CHUNK_OVERLAP', '1')),
 )
 
-MARKDOWN_PATTERN = re.compile(r'MARKDOWN:\s*([A-Za-z0-9\.\_\-\:/]+)')
+MARKDOWN_PATTERN = re.compile(r'MARKDOWN:\s*([A-Za-z][A-Za-z0-9_-]*:[^\s]+)')
 MARKDOWN_EXPAND_ERROR = (
     "Sorry, I can't retrieve the paper content right now. Please try again later."
 )

@@ -144,6 +144,10 @@ Register a tracked GitHub repo source:
 .venv/bin/python -m scripts.register_github_repo owner/repo --branch main
 ```
 
+Set `GITHUB_TOKEN` for authenticated GitHub API limits when syncing private
+repos or larger public repos. Without a token, keep sync intervals conservative
+to stay within GitHub's unauthenticated API limits.
+
 GitHub repo management and document access are also exposed through the API:
 
 - `POST /api/github/repos`
@@ -154,8 +158,8 @@ GitHub repo management and document access are also exposed through the API:
   - list tracked repos and sync status
 - `POST /api/query/github`
   - search synced GitHub markdown documents
-  - searches GitHub document chunks and aggregates matching chunks back to
-    file-level results
+  - searches already-prepared GitHub document chunks and aggregates matching
+    chunks back to file-level results
 - `GET /api/meta/GitHub:<owner>/<repo>@<branch>:<path>`
 - `GET /api/markdown/plain/GitHub:<owner>/<repo>@<branch>:<path>`
 - `GET /api/markdown/json/GitHub:<owner>/<repo>@<branch>:<path>`
@@ -316,8 +320,10 @@ Convenience scripts:
 - REST and MCP must stay behaviorally aligned.
 - A2A should stay aligned at the corpus/tool level, but remains the
   conversational agent surface rather than a deterministic RPC layer.
-- arXiv, PubMed, and GitHub support on-the-fly markdown and chunk preparation
-  through `commons.sys_chunks`.
+- arXiv and PubMed support on-the-fly markdown and chunk preparation through
+  `commons.sys_chunks`.
+- GitHub prepares document cache and `commons.sys_chunks` rows during
+  `github-sync`; query reads only ready chunks.
 - GitHub chunk rows are versioned by the source file Git blob id stored in
   `content_hash` and are rebuilt when the tracked file content changes.
 - Policy chunks are precomputed in the per-jurisdiction

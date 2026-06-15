@@ -1521,10 +1521,6 @@ def build_sys_chunks_storage_statements(
         """.strip(),
         f"""
         ALTER TABLE {table_name}
-        ADD COLUMN IF NOT EXISTS content_hash TEXT NOT NULL DEFAULT ''
-        """.strip(),
-        f"""
-        ALTER TABLE {table_name}
         ADD COLUMN IF NOT EXISTS vector rabitq8(256)
         """.strip(),
         f"""
@@ -1543,10 +1539,6 @@ def build_sys_chunks_storage_statements(
         f"""
         CREATE INDEX IF NOT EXISTS sys_chunks__document_id__idx
         ON {table_name} (document_id)
-        """.strip(),
-        f"""
-        CREATE INDEX IF NOT EXISTS sys_chunks__document_id_content_hash__idx
-        ON {table_name} (document_id, content_hash)
         """.strip(),
         f"""
         CREATE INDEX IF NOT EXISTS sys_chunks__chunk_id__idx

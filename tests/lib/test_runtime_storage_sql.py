@@ -3,6 +3,7 @@ from lib.sql import (
     build_get_chunk_readiness_stats_sql,
     build_github_repo_storage_statements,
     build_markdown_priority_queue_storage_statements,
+    build_sys_chunks_storage_statements,
     build_upstream_gate_storage_statements,
     build_usage_storage_statements,
     build_worker_claim_storage_statements,
@@ -77,3 +78,14 @@ def test_chunk_readiness_stats_casts_nullable_hash_parameter():
     assert '%s::text IS NULL' in sql
     assert 'content_hash = %s::text' in sql
     assert 'document_id = %s::text' in sql
+
+
+def test_sys_chunks_runtime_storage_does_not_apply_content_hash_migration():
+    statements = build_sys_chunks_storage_statements(
+        table_name='commons.sys_chunks',
+    )
+    joined = '\n'.join(statements)
+
+    assert 'content_hash TEXT NOT NULL DEFAULT' in joined
+    assert 'ADD COLUMN IF NOT EXISTS content_hash' not in joined
+    assert 'sys_chunks__document_id_content_hash__idx' not in joined
