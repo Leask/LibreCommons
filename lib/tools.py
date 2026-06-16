@@ -32,6 +32,7 @@ from lib.db import index_name, table_name
 from lib.sql import (
     build_delete_stale_document_chunks_sql,
     build_get_chunk_readiness_stats_sql,
+    build_replace_document_chunks_sql,
     build_sys_chunks_storage_statements,
     build_upsert_document_chunk_sql,
     query_hybrid_chunks_in_document,
@@ -1078,6 +1079,19 @@ async def _embed_and_store_chunk(
     )
 
 
+async def _embed_chunk_vector(
+    document_id: str,
+    chunk_id: int,
+    content: str,
+) -> list[float]:
+    vector = await text_encode(content)
+    if not vector:
+        raise RuntimeError(
+            f'Failed to compute embedding for {document_id} chunk {chunk_id}'
+        )
+    return vector
+
+
 async def _prepare_document_chunks(
     document_id: str,
     chunks: list[str],
@@ -1146,6 +1160,72 @@ async def _prepare_document_chunks(
     )
 
 
+async def _prepare_document_chunks_atomic_replace(
+    document_id: str,
+    chunks: list[str],
+    *,
+    content_hash: str = '',
+    dry_run: bool = False,
+) -> None:
+    if dry_run:
+        logger.info(
+            '[DRY RUN] sys_chunks atomic rebuild document_id=%s chunks=%s',
+            document_id,
+            len(chunks),
+        )
+        return
+
+    started_at = time.perf_counter()
+    logger.info(
+        'sys_chunks atomic embedding start document_id=%s chunks=%s '
+        'concurrency=%s',
+        document_id,
+        len(chunks),
+        CHUNK_EMBED_CONCURRENCY,
+    )
+    semaphore = asyncio.Semaphore(CHUNK_EMBED_CONCURRENCY)
+
+    async def worker(chunk_id: int, content: str):
+        async with semaphore:
+            vector = await _embed_chunk_vector(document_id, chunk_id, content)
+            return chunk_id, content, vector
+
+    tasks = [
+        asyncio.create_task(worker(chunk_id, content))
+        for chunk_id, content in enumerate(chunks)
+    ]
+    try:
+        chunk_rows = [await task for task in asyncio.as_completed(tasks)]
+    except Exception:
+        for task in tasks:
+            task.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)
+        raise
+    chunk_rows.sort(key=lambda item: item[0])
+
+    values = [document_id]
+    for chunk_id, content, vector in chunk_rows:
+        values.extend([document_id, chunk_id, content_hash, content, vector])
+    await execute_query(
+        build_replace_document_chunks_sql(
+            table_name=DOCUMENT_CHUNKS_TABLE,
+            chunk_count=len(chunk_rows),
+        ),
+        tuple(values),
+        access_mode='primary',
+    )
+    elapsed = time.perf_counter() - started_at
+    chunks_per_second = len(chunks) / elapsed if elapsed > 0 else 0.0
+    logger.info(
+        'sys_chunks atomic embedding done document_id=%s chunks=%s '
+        'elapsed=%.3fs chunks_per_second=%.2f',
+        document_id,
+        len(chunks),
+        elapsed,
+        chunks_per_second,
+    )
+
+
 async def prepare_document_chunks_for_markdown(
     document_id: str,
     markdown: str,
@@ -1153,6 +1233,7 @@ async def prepare_document_chunks_for_markdown(
     content_hash: str = '',
     chunk_size: int | None = None,
     chunk_overlap: int | None = None,
+    atomic_replace: bool = False,
     dry_run: bool = False,
 ) -> bool:
     await ensure_document_chunk_storage()
@@ -1170,15 +1251,25 @@ async def prepare_document_chunks_for_markdown(
         raise Exception('Document chunking failed: No chunks produced')
     logger.info(
         'Preparing sys_chunks for %s: chunks=%s markdown_chars=%s '
-        'content_hash=%s chunk_size=%s chunk_overlap=%s chunk_elapsed=%.3fs',
+        'content_hash=%s chunk_size=%s chunk_overlap=%s atomic_replace=%s '
+        'chunk_elapsed=%.3fs',
         document_id,
         len(chunks),
         len(markdown),
         content_hash,
         chunk_size,
         chunk_overlap,
+        atomic_replace,
         chunk_elapsed,
     )
+    if atomic_replace:
+        await _prepare_document_chunks_atomic_replace(
+            document_id,
+            chunks,
+            content_hash=content_hash,
+            dry_run=dry_run,
+        )
+        return True
     await _prepare_document_chunks(
         document_id,
         chunks,

@@ -3,6 +3,7 @@ from lib.sql import (
     build_get_chunk_readiness_stats_sql,
     build_github_repo_storage_statements,
     build_markdown_priority_queue_storage_statements,
+    build_replace_document_chunks_sql,
     build_sys_chunks_storage_statements,
     build_upstream_gate_storage_statements,
     build_usage_storage_statements,
@@ -89,3 +90,16 @@ def test_sys_chunks_runtime_storage_does_not_apply_content_hash_migration():
     assert 'content_hash TEXT NOT NULL DEFAULT' in joined
     assert 'ADD COLUMN IF NOT EXISTS content_hash' not in joined
     assert 'sys_chunks__document_id_content_hash__idx' not in joined
+
+
+def test_replace_document_chunks_sql_is_single_atomic_statement():
+    sql = build_replace_document_chunks_sql(
+        table_name='commons.sys_chunks',
+        chunk_count=2,
+    )
+
+    assert 'WITH deleted AS' in sql
+    assert 'DELETE FROM commons.sys_chunks' in sql
+    assert 'INSERT INTO commons.sys_chunks' in sql
+    assert sql.count('quantize_to_rabitq8') == 2
+    assert 'ON CONFLICT (document_id, chunk_id)' in sql

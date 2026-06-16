@@ -81,6 +81,45 @@ async def test_get_chunks_ready_streams_chunk_upserts(monkeypatch):
 
 
 @pytest.mark.anyio
+async def test_atomic_chunk_prepare_waits_for_all_embeddings(monkeypatch):
+    execute_calls = []
+
+    async def fake_ensure_storage():
+        return None
+
+    def fake_chunk(_markdown, **kwargs):
+        assert kwargs == {'size': 1024, 'overlap': 1}
+        return ['first chunk', 'second chunk']
+
+    async def fake_text_encode(value, query=False):
+        assert query is False
+        if value == 'second chunk':
+            raise RuntimeError('embedding failed')
+        return [1.0, 0.0]
+
+    async def fake_execute_query(*args, **kwargs):
+        execute_calls.append((args, kwargs))
+        return []
+
+    monkeypatch.setattr(tools, 'ensure_document_chunk_storage', fake_ensure_storage)
+    monkeypatch.setattr(tools, 'chunk', fake_chunk)
+    monkeypatch.setattr(tools, 'text_encode', fake_text_encode)
+    monkeypatch.setattr(tools, 'execute_query', fake_execute_query)
+
+    with pytest.raises(RuntimeError, match='embedding failed'):
+        await tools.prepare_document_chunks_for_markdown(
+            'GitHub:ii/docs@main:guide.md',
+            'ignored markdown',
+            content_hash='hash-1',
+            chunk_size=1024,
+            chunk_overlap=1,
+            atomic_replace=True,
+        )
+
+    assert execute_calls == []
+
+
+@pytest.mark.anyio
 async def test_fetch_markdown_for_analysis_falls_back_to_fast_markdown(
     monkeypatch,
 ):

@@ -1588,6 +1588,39 @@ def build_upsert_document_chunk_sql(
     """.strip()
 
 
+def build_replace_document_chunks_sql(
+    *,
+    table_name: str,
+    chunk_count: int,
+) -> str:
+    if chunk_count < 1:
+        raise ValueError('chunk_count must be positive')
+    values_sql = ',\n'.join(
+        '(%s, %s, %s, %s, quantize_to_rabitq8(%s::vector))'
+        for _ in range(chunk_count)
+    )
+    return f"""
+        WITH deleted AS (
+            DELETE FROM {table_name}
+            WHERE document_id = %s
+        )
+        INSERT INTO {table_name} (
+            document_id,
+            chunk_id,
+            content_hash,
+            content,
+            vector
+        )
+        VALUES {values_sql}
+        ON CONFLICT (document_id, chunk_id)
+        DO UPDATE SET
+            content_hash = EXCLUDED.content_hash,
+            content = EXCLUDED.content,
+            vector = EXCLUDED.vector,
+            updated_at = NOW()
+    """.strip()
+
+
 def build_delete_stale_document_chunks_sql(
     *,
     table_name: str,

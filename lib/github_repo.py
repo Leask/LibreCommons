@@ -33,6 +33,7 @@ from lib.retrieval import (
     MAX_RESULTS,
     get_public_base_url,
     pack_document_meta,
+    topic_query_text,
 )
 from lib.sql import build_github_repo_storage_statements
 from lib.upstream import (
@@ -821,6 +822,7 @@ async def ensure_github_document_chunks_ready(
         content_hash=expected_hash,
         chunk_size=GITHUB_DOCUMENT_CHUNK_SIZE,
         chunk_overlap=GITHUB_DOCUMENT_CHUNK_OVERLAP,
+        atomic_replace=True,
         dry_run=dry_run,
     )
 
@@ -862,7 +864,11 @@ async def get_github_document_chunk_readiness(
     matching_count = int(stats.get('matching_count') or 0)
     return {
         'exists': True,
-        'ready': bool(content_hash and matching_count > 0),
+        'ready': bool(
+            content_hash
+            and matching_count > 0
+            and total_count == matching_count
+        ),
         'total_count': total_count,
         'matching_count': matching_count,
         'content_hash': content_hash,
@@ -939,15 +945,27 @@ async def list_github_documents_needing_chunks(
           AND COALESCE(doc.content_hash, '') <> ''
           {source_filter}
           {repo_filter_sql}
-          AND NOT EXISTS (
-              SELECT 1
-              FROM {SYS_CHUNKS_TABLE} AS chunk
-              WHERE chunk.document_id = (
-                  'GitHub:' || repo.owner || '/' || repo.repo
-                  || '@' || repo.branch || ':' || doc.path
+          AND (
+              NOT EXISTS (
+                  SELECT 1
+                  FROM {SYS_CHUNKS_TABLE} AS chunk
+                  WHERE chunk.document_id = (
+                      'GitHub:' || repo.owner || '/' || repo.repo
+                      || '@' || repo.branch || ':' || doc.path
+                  )
+                    AND chunk.content_hash = doc.content_hash
+                  LIMIT 1
               )
-                AND chunk.content_hash = doc.content_hash
-              LIMIT 1
+              OR EXISTS (
+                  SELECT 1
+                  FROM {SYS_CHUNKS_TABLE} AS chunk
+                  WHERE chunk.document_id = (
+                      'GitHub:' || repo.owner || '/' || repo.repo
+                      || '@' || repo.branch || ':' || doc.path
+                  )
+                    AND chunk.content_hash <> doc.content_hash
+                  LIMIT 1
+              )
           )
         ORDER BY doc.updated_at ASC NULLS FIRST, doc.path ASC
         LIMIT %s
@@ -976,15 +994,27 @@ async def count_github_documents_needing_chunks(
         WHERE doc.active = TRUE
           AND COALESCE(doc.content_hash, '') <> ''
           {repo_filter_sql}
-          AND NOT EXISTS (
-              SELECT 1
-              FROM {SYS_CHUNKS_TABLE} AS chunk
-              WHERE chunk.document_id = (
-                  'GitHub:' || repo.owner || '/' || repo.repo
-                  || '@' || repo.branch || ':' || doc.path
+          AND (
+              NOT EXISTS (
+                  SELECT 1
+                  FROM {SYS_CHUNKS_TABLE} AS chunk
+                  WHERE chunk.document_id = (
+                      'GitHub:' || repo.owner || '/' || repo.repo
+                      || '@' || repo.branch || ':' || doc.path
+                  )
+                    AND chunk.content_hash = doc.content_hash
+                  LIMIT 1
               )
-                AND chunk.content_hash = doc.content_hash
-              LIMIT 1
+              OR EXISTS (
+                  SELECT 1
+                  FROM {SYS_CHUNKS_TABLE} AS chunk
+                  WHERE chunk.document_id = (
+                      'GitHub:' || repo.owner || '/' || repo.repo
+                      || '@' || repo.branch || ':' || doc.path
+                  )
+                    AND chunk.content_hash <> doc.content_hash
+                  LIMIT 1
+              )
           )
         """.strip(),
         tuple(params),
@@ -1008,8 +1038,7 @@ async def query_github_documents(
     if cfg.refine_query:
         try:
             refined = await refine_query(query_text)
-            if isinstance(refined, str) and refined.strip():
-                query_text = refined.strip()
+            query_text = topic_query_text(refined)
         except Exception as exc:
             logger.warning('GitHub query refinement failed: %s', exc)
 

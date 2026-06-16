@@ -414,6 +414,137 @@ def test_get_github_markdown_content_does_not_fallback_to_db_content(
     assert markdown is None
 
 
+def test_github_chunk_readiness_rejects_stale_mixed_chunks(monkeypatch):
+    async def fake_query(sql, params=None, **kwargs):
+        del kwargs
+        if f'FROM {github_repo.GITHUB_DOCUMENT_TABLE}' in sql:
+            return [{
+                'owner': 'ii',
+                'repo': 'docs',
+                'branch': 'main',
+                'path': 'guide.md',
+                'content_hash': 'hash-current',
+            }]
+        if f'FROM {github_repo.SYS_CHUNKS_TABLE}' in sql:
+            assert params == (
+                'hash-current',
+                'GitHub:ii/docs@main:guide.md',
+            )
+            return [{
+                'total_count': 3,
+                'matching_count': 2,
+            }]
+        raise AssertionError(sql)
+
+    monkeypatch.setattr(
+        github_repo,
+        'ensure_github_repo_storage',
+        lambda: asyncio.sleep(0),
+    )
+
+    readiness = asyncio.run(
+        github_repo.get_github_document_chunk_readiness(
+            'GitHub:ii/docs@main:guide.md',
+            query_fn=fake_query,
+        )
+    )
+
+    assert readiness['exists'] is True
+    assert readiness['ready'] is False
+    assert readiness['total_count'] == 3
+    assert readiness['matching_count'] == 2
+
+
+def test_ensure_github_chunks_uses_atomic_replace(monkeypatch):
+    captured = {}
+
+    async def fake_get_row(_identifier):
+        return {
+            'content_hash': github_repo.hash_github_document_content(
+                '# Guide\n'
+            ),
+        }
+
+    async def fake_readiness(_identifier):
+        return {
+            'ready': False,
+            'total_count': 0,
+            'matching_count': 0,
+        }
+
+    async def fake_prepare(
+        identifier,
+        markdown,
+        *,
+        content_hash='',
+        chunk_size=None,
+        chunk_overlap=None,
+        atomic_replace=False,
+        dry_run=False,
+    ):
+        captured.update({
+            'identifier': identifier,
+            'markdown': markdown,
+            'content_hash': content_hash,
+            'chunk_size': chunk_size,
+            'chunk_overlap': chunk_overlap,
+            'atomic_replace': atomic_replace,
+            'dry_run': dry_run,
+        })
+        return True
+
+    monkeypatch.setattr(
+        github_repo,
+        'get_github_document_row_by_identifier',
+        fake_get_row,
+    )
+    monkeypatch.setattr(
+        github_repo,
+        'get_github_document_chunk_readiness',
+        fake_readiness,
+    )
+    monkeypatch.setattr(
+        'lib.tools.prepare_document_chunks_for_markdown',
+        fake_prepare,
+    )
+
+    result = asyncio.run(
+        github_repo.ensure_github_document_chunks_ready(
+            'GitHub:ii/docs@main:guide.md',
+            markdown='# Guide\n',
+        )
+    )
+
+    assert result is True
+    assert captured['identifier'] == 'GitHub:ii/docs@main:guide.md'
+    assert captured['atomic_replace'] is True
+    assert captured['content_hash'] == github_repo.hash_github_document_content(
+        '# Guide\n'
+    )
+
+
+def test_list_github_documents_needing_chunks_includes_stale_chunks():
+    captured = {}
+
+    async def fake_query(sql, params=None, **kwargs):
+        captured['sql'] = sql
+        captured['params'] = params
+        captured['kwargs'] = kwargs
+        return []
+
+    asyncio.run(
+        github_repo.list_github_documents_needing_chunks(
+            limit=5,
+            query_fn=fake_query,
+        )
+    )
+
+    assert captured['kwargs'] == {'access_mode': 'read'}
+    assert 'NOT EXISTS' in captured['sql']
+    assert 'chunk.content_hash <> doc.content_hash' in captured['sql']
+    assert captured['params'] == (5,)
+
+
 def test_delete_github_repo_sources_deletes_each_repo(monkeypatch):
     query_calls = []
     execute_calls = []
@@ -669,6 +800,40 @@ def test_query_github_documents_searches_ready_chunk_content_beyond_preview(
     )
 
     assert rows[0]['extended']['matching_chunks'] == ['needle beyond preview']
+
+
+def test_query_github_documents_uses_refined_topic_items(monkeypatch):
+    async def fake_query(sql, params=None, **kwargs):
+        assert kwargs == {'access_mode': 'read'}
+        assert params[0] == 'gpu runtime, cuda setup'
+        return []
+
+    async def fake_text_encode(value, query=False):
+        assert value == 'gpu runtime, cuda setup'
+        assert query is True
+        return None
+
+    async def fake_refine_query(value):
+        assert value == 'gpu setup'
+        return ['gpu runtime', 'cuda setup']
+
+    monkeypatch.setattr(
+        github_repo,
+        'ensure_github_repo_storage',
+        lambda: asyncio.sleep(0),
+    )
+    monkeypatch.setattr(github_repo, 'text_encode', fake_text_encode)
+    monkeypatch.setattr(github_repo, 'refine_query', fake_refine_query)
+
+    rows = asyncio.run(
+        github_repo.query_github_documents(
+            'gpu setup',
+            config=github_repo.QueryConfigurationGitHub(refine_query=True),
+            query_fn=fake_query,
+        )
+    )
+
+    assert rows == []
 
 
 def test_github_sync_worker_noops_when_head_unchanged(monkeypatch):
