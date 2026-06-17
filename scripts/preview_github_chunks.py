@@ -9,8 +9,12 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from lib.db import init_db
 from lib.env import load_root_env
+
+
+load_root_env()
+
+from lib.db import init_db
 from lib.github_chunking import (
     GITHUB_CHUNK_POLICY_ID,
     GITHUB_DOCUMENT_CHUNK_MAX_BYTES,
@@ -24,9 +28,6 @@ from lib.github_repo import (
     get_github_markdown_from_cache_or_source,
     hash_github_document_content,
 )
-
-
-load_root_env()
 
 
 def parse_args() -> argparse.Namespace:

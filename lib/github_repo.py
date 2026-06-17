@@ -119,8 +119,6 @@ class GitHubTreeBlob:
 @dataclass(frozen=True)
 class GitHubChunkPreparationResult:
     prepared: bool
-    chunk_policy_id: str
-    chunk_count: int = 0
     warnings: tuple[str, ...] = ()
 
     def __bool__(self) -> bool:
@@ -813,8 +811,6 @@ async def ensure_github_document_chunks_ready(
     if readiness.get('ready') and not dry_run:
         return GitHubChunkPreparationResult(
             prepared=True,
-            chunk_policy_id=GITHUB_CHUNK_POLICY_ID,
-            chunk_count=int(readiness.get('matching_count') or 0),
         )
 
     from lib.tools import (  # noqa: PLC0415
@@ -872,8 +868,6 @@ async def ensure_github_document_chunks_ready(
     )
     return GitHubChunkPreparationResult(
         prepared=True,
-        chunk_policy_id=GITHUB_CHUNK_POLICY_ID,
-        chunk_count=len(chunk_result.chunks),
         warnings=chunk_result.warnings,
     )
 
