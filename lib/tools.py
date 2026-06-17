@@ -1015,12 +1015,15 @@ async def _get_chunk_readiness_stats(
     rows = await execute_query(
         build_get_chunk_readiness_stats_sql(
             table_name=DOCUMENT_CHUNKS_TABLE,
+            include_chunk_policy_id=chunk_policy_id is not None,
         ),
         (
             content_hash,
             content_hash,
-            chunk_policy_id,
-            chunk_policy_id,
+            *(
+                (chunk_policy_id, chunk_policy_id)
+                if chunk_policy_id is not None else ()
+            ),
             document_id,
         ),
         access_mode='read',
@@ -1040,15 +1043,12 @@ async def _upsert_document_chunk(
 ) -> None:
     sql = build_upsert_document_chunk_sql(
         table_name=DOCUMENT_CHUNKS_TABLE,
+        include_chunk_policy_id=bool(chunk_policy_id),
     )
-    values = (
-        document_id,
-        chunk_id,
-        content_hash,
-        chunk_policy_id,
-        content,
-        vector,
-    )
+    values = (document_id, chunk_id, content_hash)
+    if chunk_policy_id:
+        values += (chunk_policy_id,)
+    values += (content, vector)
 
     if dry_run:
         logger.info(
@@ -1216,18 +1216,15 @@ async def _prepare_document_chunks_atomic_replace(
 
     values = [document_id]
     for chunk_id, content, vector in chunk_rows:
-        values.extend([
-            document_id,
-            chunk_id,
-            content_hash,
-            chunk_policy_id,
-            content,
-            vector,
-        ])
+        values.extend([document_id, chunk_id, content_hash])
+        if chunk_policy_id:
+            values.append(chunk_policy_id)
+        values.extend([content, vector])
     await execute_query(
         build_replace_document_chunks_sql(
             table_name=DOCUMENT_CHUNKS_TABLE,
             chunk_count=len(chunk_rows),
+            include_chunk_policy_id=bool(chunk_policy_id),
         ),
         tuple(values),
         access_mode='primary',

@@ -78,6 +78,17 @@ def test_chunk_readiness_stats_casts_nullable_hash_parameter():
 
     assert '%s::text IS NULL' in sql
     assert 'content_hash = %s::text' in sql
+    assert 'chunk_policy_id = %s::text' not in sql
+    assert 'document_id = %s::text' in sql
+
+
+def test_chunk_readiness_stats_can_filter_chunk_policy():
+    sql = build_get_chunk_readiness_stats_sql(
+        table_name='commons.sys_chunks',
+        include_chunk_policy_id=True,
+    )
+
+    assert 'content_hash = %s::text' in sql
     assert 'chunk_policy_id = %s::text' in sql
     assert 'document_id = %s::text' in sql
 
@@ -106,3 +117,15 @@ def test_replace_document_chunks_sql_is_single_atomic_statement():
     assert 'INSERT INTO commons.sys_chunks' in sql
     assert sql.count('quantize_to_rabitq8') == 2
     assert 'ON CONFLICT (document_id, chunk_id)' in sql
+    assert 'chunk_policy_id' not in sql
+
+
+def test_replace_document_chunks_sql_can_write_chunk_policy():
+    sql = build_replace_document_chunks_sql(
+        table_name='commons.sys_chunks',
+        chunk_count=2,
+        include_chunk_policy_id=True,
+    )
+
+    assert 'chunk_policy_id' in sql
+    assert sql.count('quantize_to_rabitq8') == 2

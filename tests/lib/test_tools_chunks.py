@@ -61,9 +61,11 @@ async def test_get_chunks_ready_streams_chunk_upserts(monkeypatch):
         del access_mode
         normalized_sql = ' '.join(sql.split())
         if 'INSERT INTO commons.sys_chunks' in normalized_sql:
+            assert 'chunk_policy_id' not in normalized_sql
             insert_order.append(values[1])
             assert values[2] == ''
-            assert values[3] == ''
+            assert values[3] in {'first chunk', 'second chunk'}
+            assert len(values) == 5
             return []
         if normalized_sql.startswith('DELETE FROM commons.sys_chunks'):
             return []

@@ -1555,13 +1555,17 @@ def build_sys_chunks_storage_statements(
 def build_get_chunk_readiness_stats_sql(
     *,
     table_name: str,
+    include_chunk_policy_id: bool = False,
 ) -> str:
+    filters = ['(%s::text IS NULL OR content_hash = %s::text)']
+    if include_chunk_policy_id:
+        filters.append('(%s::text IS NULL OR chunk_policy_id = %s::text)')
+    matching_filter = '\n                  AND '.join(filters)
     return f"""
         SELECT
             COUNT(*)::int AS total_count,
             COUNT(*) FILTER (
-                WHERE (%s::text IS NULL OR content_hash = %s::text)
-                  AND (%s::text IS NULL OR chunk_policy_id = %s::text)
+                WHERE {matching_filter}
             )::int AS matching_count
         FROM {table_name}
         WHERE document_id = %s::text
@@ -1571,24 +1575,30 @@ def build_get_chunk_readiness_stats_sql(
 def build_upsert_document_chunk_sql(
     *,
     table_name: str,
+    include_chunk_policy_id: bool = False,
 ) -> str:
+    columns = ['document_id', 'chunk_id', 'content_hash']
+    updates = ['content_hash = EXCLUDED.content_hash']
+    if include_chunk_policy_id:
+        columns.append('chunk_policy_id')
+        updates.append('chunk_policy_id = EXCLUDED.chunk_policy_id')
+    columns.extend(['content', 'vector'])
+    updates.extend([
+        'content = EXCLUDED.content',
+        'vector = EXCLUDED.vector',
+        'updated_at = NOW()',
+    ])
+    columns_sql = ',\n            '.join(columns)
+    placeholders = ', '.join(['%s'] * (len(columns) - 1))
+    updates_sql = ',\n            '.join(updates)
     return f"""
         INSERT INTO {table_name} (
-            document_id,
-            chunk_id,
-            content_hash,
-            chunk_policy_id,
-            content,
-            vector
+            {columns_sql}
         )
-        VALUES (%s, %s, %s, %s, %s, quantize_to_rabitq8(%s::vector))
+        VALUES ({placeholders}, quantize_to_rabitq8(%s::vector))
         ON CONFLICT (document_id, chunk_id)
         DO UPDATE SET
-            content_hash = EXCLUDED.content_hash,
-            chunk_policy_id = EXCLUDED.chunk_policy_id,
-            content = EXCLUDED.content,
-            vector = EXCLUDED.vector,
-            updated_at = NOW()
+            {updates_sql}
     """.strip()
 
 
@@ -1596,11 +1606,26 @@ def build_replace_document_chunks_sql(
     *,
     table_name: str,
     chunk_count: int,
+    include_chunk_policy_id: bool = False,
 ) -> str:
     if chunk_count < 1:
         raise ValueError('chunk_count must be positive')
+    columns = ['document_id', 'chunk_id', 'content_hash']
+    updates = ['content_hash = EXCLUDED.content_hash']
+    if include_chunk_policy_id:
+        columns.append('chunk_policy_id')
+        updates.append('chunk_policy_id = EXCLUDED.chunk_policy_id')
+    columns.extend(['content', 'vector'])
+    updates.extend([
+        'content = EXCLUDED.content',
+        'vector = EXCLUDED.vector',
+        'updated_at = NOW()',
+    ])
+    columns_sql = ',\n            '.join(columns)
+    placeholders = ', '.join(['%s'] * (len(columns) - 1))
+    updates_sql = ',\n            '.join(updates)
     values_sql = ',\n'.join(
-        '(%s, %s, %s, %s, %s, quantize_to_rabitq8(%s::vector))'
+        f'({placeholders}, quantize_to_rabitq8(%s::vector))'
         for _ in range(chunk_count)
     )
     return f"""
@@ -1609,21 +1634,12 @@ def build_replace_document_chunks_sql(
             WHERE document_id = %s
         )
         INSERT INTO {table_name} (
-            document_id,
-            chunk_id,
-            content_hash,
-            chunk_policy_id,
-            content,
-            vector
+            {columns_sql}
         )
         VALUES {values_sql}
         ON CONFLICT (document_id, chunk_id)
         DO UPDATE SET
-            content_hash = EXCLUDED.content_hash,
-            chunk_policy_id = EXCLUDED.chunk_policy_id,
-            content = EXCLUDED.content,
-            vector = EXCLUDED.vector,
-            updated_at = NOW()
+            {updates_sql}
     """.strip()
 
 
