@@ -1417,6 +1417,9 @@ async def query_github_documents(
             ]
         except Exception as exc:
             logger.warning('GitHub query rerank failed: %s', exc)
+            for row in rows:
+                if row.get('rank_score') is None:
+                    row['rank_score'] = row.get('fusion_score')
             rows = rows[:limit]
     else:
         for row in rows:

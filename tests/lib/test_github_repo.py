@@ -766,6 +766,95 @@ def test_query_github_documents_adds_matching_chunks_without_cold_prepare(
     assert 'vector_distance' not in rows[0]['extended']
 
 
+def test_query_github_documents_falls_back_to_fusion_score_when_rerank_fails(
+    monkeypatch,
+):
+    async def fake_query(sql, params=None, **kwargs):
+        del sql, params
+        assert kwargs == {'access_mode': 'read'}
+        return [
+            {
+                'id': 'doc-1',
+                'repo_id': 'repo-1',
+                'owner': 'ii',
+                'repo': 'docs',
+                'branch': 'main',
+                'path': 'guide.md',
+                'title': 'Guide',
+                'content_preview': 'Guide preview',
+                'content_hash': 'hash-1',
+                'blob_sha': 'blob-1',
+                'source_url': 'https://github.com/ii/docs/blob/main/guide.md',
+                'raw_url': (
+                    'https://raw.githubusercontent.com/ii/docs/main/guide.md'
+                ),
+                'commit_sha': 'commit-1',
+                'active': True,
+                'synced_at': None,
+                'updated_at': None,
+                'chunk_id': 0,
+                'chunk_content': 'guide chunk',
+                'vector_distance': None,
+                'bm25_score': 1.0,
+                'hybrid_score': 1.0,
+            },
+            {
+                'id': 'doc-2',
+                'repo_id': 'repo-1',
+                'owner': 'ii',
+                'repo': 'docs',
+                'branch': 'main',
+                'path': 'notes.md',
+                'title': 'Notes',
+                'content_preview': 'Notes preview',
+                'content_hash': 'hash-2',
+                'blob_sha': 'blob-2',
+                'source_url': 'https://github.com/ii/docs/blob/main/notes.md',
+                'raw_url': (
+                    'https://raw.githubusercontent.com/ii/docs/main/notes.md'
+                ),
+                'commit_sha': 'commit-2',
+                'active': True,
+                'synced_at': None,
+                'updated_at': None,
+                'chunk_id': 0,
+                'chunk_content': 'notes chunk',
+                'vector_distance': None,
+                'bm25_score': 0.5,
+                'hybrid_score': 0.5,
+            },
+        ]
+
+    async def fake_text_encode(_value, query=False):
+        assert query is True
+        return None
+
+    async def fake_rerank(*_args, **_kwargs):
+        raise RuntimeError('rerank unavailable')
+
+    monkeypatch.setattr(
+        github_repo,
+        'ensure_github_repo_storage',
+        lambda: asyncio.sleep(0),
+    )
+    monkeypatch.setattr(github_repo, 'text_encode', fake_text_encode)
+    monkeypatch.setattr(github_repo, 'rerank', fake_rerank)
+
+    rows = asyncio.run(
+        github_repo.query_github_documents(
+            'guide',
+            max_results=2,
+            config=github_repo.QueryConfigurationGitHub(rerank=True),
+            query_fn=fake_query,
+        )
+    )
+
+    assert rows[0]['extended']['fusion_score'] == 1.0
+    assert rows[0]['extended']['rank_score'] == 1.0
+    assert rows[1]['extended']['fusion_score'] == 0.5
+    assert rows[1]['extended']['rank_score'] == 0.5
+
+
 def test_query_github_documents_searches_ready_chunk_content_beyond_preview(
     monkeypatch,
 ):
