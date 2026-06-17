@@ -87,7 +87,7 @@ def test_chunk_readiness_stats_casts_nullable_hash_parameter():
     assert 'chunk_policy_id' not in sql
 
 
-def test_sys_chunks_runtime_storage_does_not_add_policy_column():
+def test_sys_chunks_runtime_storage_does_not_build_bm25_index():
     statements = build_sys_chunks_storage_statements(
         table_name='commons.sys_chunks',
     )
@@ -96,17 +96,19 @@ def test_sys_chunks_runtime_storage_does_not_add_policy_column():
     assert 'content_hash TEXT NOT NULL DEFAULT' in joined
     assert 'chunk_policy_id' not in joined
     assert 'ADD COLUMN IF NOT EXISTS content_hash' not in joined
-    assert 'CREATE EXTENSION IF NOT EXISTS psql_bm25s' in joined
-    assert 'sys_chunks__content__bm25_idx' in joined
-    assert 'USING psql_bm25s (content)' in joined
+    assert 'CREATE EXTENSION IF NOT EXISTS psql_bm25s' not in joined
+    assert 'sys_chunks__content__bm25_idx' not in joined
+    assert 'USING psql_bm25s (content)' not in joined
     assert 'sys_chunks__document_id_content_hash__idx' not in joined
 
 
-def test_sys_chunks_bootstrap_does_not_add_policy_specific_index():
+def test_sys_chunks_bootstrap_declares_shared_bm25_index():
     sql = (
         REPO_ROOT / 'scripts' / 'bootstrap_commons_indexes.sql'
     ).read_text(encoding='utf-8')
 
+    assert 'sys_chunks__content__bm25_idx' in sql
+    assert 'ON commons.sys_chunks USING psql_bm25s (content)' in sql
     assert 'sys_chunks__document_id_content_hash__idx' in sql
     assert 'sys_chunks__document_id_content_hash_policy__idx' not in sql
 
