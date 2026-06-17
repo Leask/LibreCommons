@@ -14,7 +14,7 @@ from uuid import uuid4
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from lib.db import execute_query, query, table_name
+from lib.db import execute_query, index_name, query, table_name
 from lib.document import (
     download_cached_markdown,
     normalize_standard_document_id,
@@ -45,6 +45,8 @@ from lib.retrieval import (
 from lib.sql import (
     build_github_repo_storage_statements,
     build_sys_chunks_storage_statements,
+    hybrid_bm25_component_sql,
+    hybrid_vector_component_sql,
 )
 from lib.upstream import (
     BACKGROUND_PRIORITY,
@@ -63,6 +65,7 @@ logger = logging.getLogger(__name__)
 GITHUB_REPO_TABLE = table_name('data_github_repo')
 GITHUB_DOCUMENT_TABLE = table_name('data_github_doc')
 SYS_CHUNKS_TABLE = table_name('sys_chunks')
+GITHUB_CHUNK_BM25_INDEX = index_name('sys_chunks__content__bm25_idx')
 DEFAULT_GITHUB_INCLUDE_GLOBS = ('*.md', '*.markdown', '*.mdx')
 DEFAULT_GITHUB_EXCLUDE_GLOBS: tuple[str, ...] = ()
 GITHUB_API_BASE_URL = os.getenv(
@@ -1161,39 +1164,13 @@ async def query_github_documents(
     )
     vector_cte = ''
     vector_candidates_cte = ''
-    chunk_matches_cte = """
-    chunk_matches AS (
-        SELECT
-            ready.id,
-            ready.repo_id,
-            ready.owner,
-            ready.repo,
-            ready.branch,
-            ready.path,
-            ready.title,
-            ready.content_preview,
-            ready.content_hash,
-            ready.blob_sha,
-            ready.source_url,
-            ready.raw_url,
-            ready.commit_sha,
-            ready.active,
-            ready.synced_at,
-            ready.updated_at,
-            ready.chunk_id,
-            ready.chunk_content,
-            NULL::real AS vector_distance,
-            ts_rank_cd(
-                to_tsvector('english', ready.chunk_content),
-                terms.tsq
-            ) AS bm25_score
-        FROM ready_chunks AS ready
-        CROSS JOIN query_terms AS terms
-        WHERE to_tsvector('english', ready.chunk_content) @@ terms.tsq
-    )
-    """.strip()
+    vector_candidate_pool_sql = ''
     vector_order = 'vector_distance'
-    vector_component = '0.0::double precision'
+    vector_component = hybrid_vector_component_sql(
+        full_distance=HYBRID_VECTOR_CONF_FULL_DISTANCE,
+        zero_distance=HYBRID_VECTOR_CONF_ZERO_DISTANCE,
+    )
+    bm25_component = hybrid_bm25_component_sql(weight=HYBRID_BM25_WEIGHT)
     if query_vector_value:
         vector_cte = """
         query_vector AS (
@@ -1203,105 +1180,22 @@ async def query_github_documents(
         vector_candidates_cte = f"""
         vector_candidates AS (
             SELECT
-                ready.id,
-                ready.repo_id,
-                ready.owner,
-                ready.repo,
-                ready.branch,
-                ready.path,
-                ready.title,
-                ready.content_preview,
-                ready.content_hash,
-                ready.blob_sha,
-                ready.source_url,
-                ready.raw_url,
-                ready.commit_sha,
-                ready.active,
-                ready.synced_at,
-                ready.updated_at,
-                ready.chunk_id,
-                ready.chunk_content,
-                (ready.chunk_vector <-> q.qv)::real AS vector_distance,
-                ts_rank_cd(
-                    to_tsvector('english', ready.chunk_content),
-                    terms.tsq
-                ) AS bm25_score
+                ready.chunk_row_id,
+                (ready.chunk_vector <-> q.qv)::real AS vector_distance
             FROM ready_chunks AS ready
-            CROSS JOIN query_terms AS terms
             CROSS JOIN query_vector AS q
             ORDER BY ready.chunk_vector <-> q.qv
             LIMIT %s
         ),
         """.strip()
-        chunk_matches_cte = """
-        bm25_candidates AS (
-            SELECT
-                ready.id,
-                ready.repo_id,
-                ready.owner,
-                ready.repo,
-                ready.branch,
-                ready.path,
-                ready.title,
-                ready.content_preview,
-                ready.content_hash,
-                ready.blob_sha,
-                ready.source_url,
-                ready.raw_url,
-                ready.commit_sha,
-                ready.active,
-                ready.synced_at,
-                ready.updated_at,
-                ready.chunk_id,
-                ready.chunk_content,
-                (ready.chunk_vector <-> q.qv)::real AS vector_distance,
-                ts_rank_cd(
-                    to_tsvector('english', ready.chunk_content),
-                    terms.tsq
-                ) AS bm25_score
-            FROM ready_chunks AS ready
-            CROSS JOIN query_terms AS terms
-            CROSS JOIN query_vector AS q
-            WHERE to_tsvector('english', ready.chunk_content) @@ terms.tsq
-        ),
-        chunk_matches AS (
-            SELECT * FROM bm25_candidates
+        vector_candidate_pool_sql = """
             UNION
-            SELECT * FROM vector_candidates
-        )
-        """.strip()
-        vector_component = f"""
-            (
-                CASE
-                    WHEN vector_distance <= {HYBRID_VECTOR_CONF_FULL_DISTANCE}
-                    THEN 1.0::double precision
-                    WHEN vector_distance >= {HYBRID_VECTOR_CONF_ZERO_DISTANCE}
-                    THEN 0.0::double precision
-                    ELSE (
-                        {HYBRID_VECTOR_CONF_ZERO_DISTANCE} - vector_distance
-                    ) / (
-                        {HYBRID_VECTOR_CONF_ZERO_DISTANCE}
-                        - {HYBRID_VECTOR_CONF_FULL_DISTANCE}
-                    )
-                END
-            )
-            * sqrt(
-                GREATEST(
-                    0.0::double precision,
-                    1.0::double precision
-                        - (
-                            (
-                                vector_distance::double precision
-                                * vector_distance::double precision
-                            ) / 2.0::double precision
-                        )
-                )
-            )
+            SELECT chunk_row_id FROM vector_candidates
         """.strip()
 
     sql = f"""
-    WITH query_terms AS (
-        SELECT websearch_to_tsquery('english', %s) AS tsq
+    WITH params AS (
+        SELECT %s::text AS bm25_query
     ),
     {vector_cte}
     ready_chunks AS (
@@ -1322,6 +1216,7 @@ async def query_github_documents(
             doc.active,
             doc.synced_at,
             doc.updated_at,
+            chunk.id AS chunk_row_id,
             chunk.chunk_id,
             chunk.content AS chunk_content,
             chunk.vector AS chunk_vector
@@ -1340,18 +1235,82 @@ async def query_github_documents(
           {repo_filter_sql}
     ),
     {vector_candidates_cte}
-    {chunk_matches_cte},
+    bm25_candidates AS (
+        SELECT
+            ready.chunk_row_id,
+            psql_bm25s_score_query(
+                ready.chunk_content,
+                '{GITHUB_CHUNK_BM25_INDEX}'::regclass,
+                (SELECT bm25_query FROM params),
+                TRUE,
+                NULL,
+                FALSE,
+                TRUE
+            ) AS bm25_score
+        FROM ready_chunks AS ready
+        WHERE psql_bm25s_match_query(
+            ready.chunk_content,
+            '{GITHUB_CHUNK_BM25_INDEX}'::regclass,
+            (SELECT bm25_query FROM params),
+            TRUE,
+            NULL,
+            FALSE,
+            TRUE
+        )
+        ORDER BY bm25_score DESC, ready.updated_at DESC, ready.chunk_id ASC
+        LIMIT %s
+    ),
+    candidate_pool AS (
+        SELECT chunk_row_id FROM bm25_candidates
+        {vector_candidate_pool_sql}
+    ),
+    pool_max AS (
+        SELECT COALESCE(MAX(bm25_score), 0.0::real) AS max_bm25_score
+        FROM bm25_candidates
+    ),
+    score_inputs AS (
+        SELECT
+            ready.*,
+            v.vector_distance,
+            GREATEST(
+                0.0::double precision,
+                1.0::double precision
+                    - (
+                        (
+                            v.vector_distance::double precision
+                            * v.vector_distance::double precision
+                        ) / 2.0::double precision
+                    )
+            ) AS vector_sim,
+            COALESCE(b.bm25_score, 0.0::real) AS bm25_score,
+            CASE
+                WHEN max_scores.max_bm25_score > 0.0::real
+                    THEN COALESCE(b.bm25_score, 0.0::real)
+                        / max_scores.max_bm25_score
+                ELSE 0.0::real
+            END AS bm25_norm
+        FROM candidate_pool AS pool
+        INNER JOIN ready_chunks AS ready
+          ON ready.chunk_row_id = pool.chunk_row_id
+        LEFT JOIN bm25_candidates AS b
+          ON b.chunk_row_id = ready.chunk_row_id
+        {(
+            'LEFT JOIN vector_candidates AS v\n'
+            '          ON v.chunk_row_id = ready.chunk_row_id'
+        ) if query_vector_value else (
+            'LEFT JOIN LATERAL (SELECT NULL::real AS vector_distance) AS v '
+            'ON TRUE'
+        )}
+        CROSS JOIN pool_max AS max_scores
+    ),
     scored AS (
         SELECT
             *,
             (
                 {vector_component}
-                + (
-                    COALESCE(bm25_score, 0.0)::double precision
-                    * {HYBRID_BM25_WEIGHT}
-                )
+                + {bm25_component}
             ) AS hybrid_score
-        FROM chunk_matches
+        FROM score_inputs
     )
     SELECT *
     FROM scored
@@ -1368,6 +1327,7 @@ async def query_github_documents(
     values.extend(repo_filter_params)
     if query_vector_value:
         values.append(chunk_limit)
+    values.append(chunk_limit)
     values.append(chunk_limit)
     chunk_rows = await query_fn(sql, tuple(values), access_mode='read')
 

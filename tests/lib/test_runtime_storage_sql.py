@@ -96,6 +96,9 @@ def test_sys_chunks_runtime_storage_does_not_add_policy_column():
     assert 'content_hash TEXT NOT NULL DEFAULT' in joined
     assert 'chunk_policy_id' not in joined
     assert 'ADD COLUMN IF NOT EXISTS content_hash' not in joined
+    assert 'CREATE EXTENSION IF NOT EXISTS psql_bm25s' in joined
+    assert 'sys_chunks__content__bm25_idx' in joined
+    assert 'USING psql_bm25s (content)' in joined
     assert 'sys_chunks__document_id_content_hash__idx' not in joined
 
 

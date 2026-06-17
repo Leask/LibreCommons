@@ -646,6 +646,13 @@ def test_query_github_documents_searches_chunks_not_file_vectors(monkeypatch):
         assert f'INNER JOIN {github_repo.SYS_CHUNKS_TABLE} AS chunk' in sql
         assert 'vector_candidates AS' in sql
         assert 'ORDER BY ready.chunk_vector <-> q.qv' in sql
+        assert 'psql_bm25s_score_query' in sql
+        assert 'psql_bm25s_match_query' in sql
+        assert github_repo.GITHUB_CHUNK_BM25_INDEX in sql
+        assert 'bm25_norm' in sql
+        assert 'websearch_to_tsquery' not in sql
+        assert 'to_tsvector' not in sql
+        assert 'ts_rank_cd' not in sql
         assert 'chunk.vector IS NOT NULL' not in sql
         assert 'doc.vector' not in sql
         return [{
@@ -871,6 +878,7 @@ def test_query_github_documents_searches_ready_chunk_content_beyond_preview(
         assert params == (
             'needle beyond preview',
             github_repo.GITHUB_CHUNK_POLICY_ID,
+            9,
             9,
         )
         return [{

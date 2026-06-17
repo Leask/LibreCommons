@@ -1509,6 +1509,7 @@ def build_sys_chunks_storage_statements(
 ) -> list[str]:
     return [
         'CREATE EXTENSION IF NOT EXISTS vchord CASCADE',
+        'CREATE EXTENSION IF NOT EXISTS psql_bm25s',
         f"""
         CREATE TABLE IF NOT EXISTS {table_name} (
             id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -1543,6 +1544,17 @@ def build_sys_chunks_storage_statements(
         f"""
         CREATE INDEX IF NOT EXISTS sys_chunks__chunk_id__idx
         ON {table_name} (chunk_id)
+        """.strip(),
+        f"""
+        CREATE INDEX IF NOT EXISTS sys_chunks__content__bm25_idx
+        ON {table_name} USING psql_bm25s (content)
+        WITH (
+            consistency=eventual,
+            text_lowercase='true',
+            text_stem_english='false',
+            text_fold_diacritics='true'
+        )
+        WHERE (btrim(COALESCE(content, ''::text)) <> ''::text)
         """.strip(),
         f"""
         CREATE INDEX IF NOT EXISTS sys_chunks__updated_at__idx
