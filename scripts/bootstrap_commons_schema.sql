@@ -952,6 +952,7 @@ CREATE TABLE commons.sys_chunks (
     document_id text NOT NULL,
     chunk_id integer NOT NULL,
     content_hash text DEFAULT ''::text NOT NULL,
+    chunk_policy_id text DEFAULT ''::text NOT NULL,
     content text NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     vector public.rabitq8(256) NOT NULL

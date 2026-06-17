@@ -46,15 +46,6 @@ CHUNK_EMBED_CONCURRENCY = max(
     1,
     int(os.getenv('DOCUMENT_CHUNK_EMBED_CONCURRENCY', '16')),
 )
-GITHUB_DOCUMENT_CHUNK_SIZE = max(
-    256,
-    int(os.getenv('GITHUB_DOCUMENT_CHUNK_SIZE', '1024')),
-)
-GITHUB_DOCUMENT_CHUNK_OVERLAP = max(
-    0,
-    int(os.getenv('GITHUB_DOCUMENT_CHUNK_OVERLAP', '1')),
-)
-
 MARKDOWN_PATTERN = re.compile(r'MARKDOWN:\s*([A-Za-z][A-Za-z0-9_-]*:[^\s]+)')
 MARKDOWN_EXPAND_ERROR = (
     "Sorry, I can't retrieve the paper content right now. Please try again later."
@@ -1019,12 +1010,19 @@ async def _get_chunk_readiness_stats(
     document_id: str,
     *,
     content_hash: str | None = None,
+    chunk_policy_id: str | None = None,
 ) -> dict:
     rows = await execute_query(
         build_get_chunk_readiness_stats_sql(
             table_name=DOCUMENT_CHUNKS_TABLE,
         ),
-        (content_hash, content_hash, document_id),
+        (
+            content_hash,
+            content_hash,
+            chunk_policy_id,
+            chunk_policy_id,
+            document_id,
+        ),
         access_mode='read',
     )
     return rows[0] if rows else {'total_count': 0, 'matching_count': 0}
@@ -1037,12 +1035,20 @@ async def _upsert_document_chunk(
     vector: list[float],
     *,
     content_hash: str = '',
+    chunk_policy_id: str = '',
     dry_run: bool = False,
 ) -> None:
     sql = build_upsert_document_chunk_sql(
         table_name=DOCUMENT_CHUNKS_TABLE,
     )
-    values = (document_id, chunk_id, content_hash, content, vector)
+    values = (
+        document_id,
+        chunk_id,
+        content_hash,
+        chunk_policy_id,
+        content,
+        vector,
+    )
 
     if dry_run:
         logger.info(
@@ -1061,6 +1067,7 @@ async def _embed_and_store_chunk(
     content: str,
     *,
     content_hash: str = '',
+    chunk_policy_id: str = '',
     dry_run: bool = False,
 ) -> None:
     vector = await text_encode(content)
@@ -1075,6 +1082,7 @@ async def _embed_and_store_chunk(
         content,
         vector,
         content_hash=content_hash,
+        chunk_policy_id=chunk_policy_id,
         dry_run=dry_run,
     )
 
@@ -1097,6 +1105,7 @@ async def _prepare_document_chunks(
     chunks: list[str],
     *,
     content_hash: str = '',
+    chunk_policy_id: str = '',
     dry_run: bool = False,
 ) -> None:
     if dry_run:
@@ -1124,6 +1133,7 @@ async def _prepare_document_chunks(
                 chunk_id,
                 content,
                 content_hash=content_hash,
+                chunk_policy_id=chunk_policy_id,
                 dry_run=dry_run,
             )
 
@@ -1165,6 +1175,7 @@ async def _prepare_document_chunks_atomic_replace(
     chunks: list[str],
     *,
     content_hash: str = '',
+    chunk_policy_id: str = '',
     dry_run: bool = False,
 ) -> None:
     if dry_run:
@@ -1205,7 +1216,14 @@ async def _prepare_document_chunks_atomic_replace(
 
     values = [document_id]
     for chunk_id, content, vector in chunk_rows:
-        values.extend([document_id, chunk_id, content_hash, content, vector])
+        values.extend([
+            document_id,
+            chunk_id,
+            content_hash,
+            chunk_policy_id,
+            content,
+            vector,
+        ])
     await execute_query(
         build_replace_document_chunks_sql(
             table_name=DOCUMENT_CHUNKS_TABLE,
@@ -1231,28 +1249,31 @@ async def prepare_document_chunks_for_markdown(
     markdown: str,
     *,
     content_hash: str = '',
+    chunk_policy_id: str = '',
     chunk_size: int | None = None,
     chunk_overlap: int | None = None,
+    chunks: list[str] | None = None,
     atomic_replace: bool = False,
     dry_run: bool = False,
 ) -> bool:
     await ensure_document_chunk_storage()
     chunk_started_at = time.perf_counter()
-    if chunk_size is None and chunk_overlap is None:
-        chunks = chunk(markdown)
-    else:
-        chunks = chunk(
-            markdown,
-            size=1024 if chunk_size is None else chunk_size,
-            overlap=1 if chunk_overlap is None else chunk_overlap,
-        )
+    if chunks is None:
+        if chunk_size is None and chunk_overlap is None:
+            chunks = chunk(markdown)
+        else:
+            chunks = chunk(
+                markdown,
+                size=1024 if chunk_size is None else chunk_size,
+                overlap=1 if chunk_overlap is None else chunk_overlap,
+            )
     chunk_elapsed = time.perf_counter() - chunk_started_at
     if not chunks:
         raise Exception('Document chunking failed: No chunks produced')
     logger.info(
         'Preparing sys_chunks for %s: chunks=%s markdown_chars=%s '
         'content_hash=%s chunk_size=%s chunk_overlap=%s atomic_replace=%s '
-        'chunk_elapsed=%.3fs',
+        'chunk_policy_id=%s chunk_elapsed=%.3fs',
         document_id,
         len(chunks),
         len(markdown),
@@ -1260,6 +1281,7 @@ async def prepare_document_chunks_for_markdown(
         chunk_size,
         chunk_overlap,
         atomic_replace,
+        chunk_policy_id,
         chunk_elapsed,
     )
     if atomic_replace:
@@ -1267,6 +1289,7 @@ async def prepare_document_chunks_for_markdown(
             document_id,
             chunks,
             content_hash=content_hash,
+            chunk_policy_id=chunk_policy_id,
             dry_run=dry_run,
         )
         return True
@@ -1274,6 +1297,7 @@ async def prepare_document_chunks_for_markdown(
         document_id,
         chunks,
         content_hash=content_hash,
+        chunk_policy_id=chunk_policy_id,
         dry_run=dry_run,
     )
     return True

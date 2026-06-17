@@ -63,6 +63,7 @@ async def test_get_chunks_ready_streams_chunk_upserts(monkeypatch):
         if 'INSERT INTO commons.sys_chunks' in normalized_sql:
             insert_order.append(values[1])
             assert values[2] == ''
+            assert values[3] == ''
             return []
         if normalized_sql.startswith('DELETE FROM commons.sys_chunks'):
             return []

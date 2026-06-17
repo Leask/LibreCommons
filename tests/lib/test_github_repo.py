@@ -428,6 +428,7 @@ def test_github_chunk_readiness_rejects_stale_mixed_chunks(monkeypatch):
         if f'FROM {github_repo.SYS_CHUNKS_TABLE}' in sql:
             assert params == (
                 'hash-current',
+                github_repo.GITHUB_CHUNK_POLICY_ID,
                 'GitHub:ii/docs@main:guide.md',
             )
             return [{
@@ -477,8 +478,8 @@ def test_ensure_github_chunks_uses_atomic_replace(monkeypatch):
         markdown,
         *,
         content_hash='',
-        chunk_size=None,
-        chunk_overlap=None,
+        chunk_policy_id='',
+        chunks=None,
         atomic_replace=False,
         dry_run=False,
     ):
@@ -486,8 +487,8 @@ def test_ensure_github_chunks_uses_atomic_replace(monkeypatch):
             'identifier': identifier,
             'markdown': markdown,
             'content_hash': content_hash,
-            'chunk_size': chunk_size,
-            'chunk_overlap': chunk_overlap,
+            'chunk_policy_id': chunk_policy_id,
+            'chunks': chunks,
             'atomic_replace': atomic_replace,
             'dry_run': dry_run,
         })
@@ -515,9 +516,11 @@ def test_ensure_github_chunks_uses_atomic_replace(monkeypatch):
         )
     )
 
-    assert result is True
+    assert bool(result) is True
     assert captured['identifier'] == 'GitHub:ii/docs@main:guide.md'
     assert captured['atomic_replace'] is True
+    assert captured['chunk_policy_id'] == github_repo.GITHUB_CHUNK_POLICY_ID
+    assert captured['chunks'] == ['# Guide']
     assert captured['content_hash'] == github_repo.hash_github_document_content(
         '# Guide\n'
     )
@@ -542,7 +545,12 @@ def test_list_github_documents_needing_chunks_includes_stale_chunks():
     assert captured['kwargs'] == {'access_mode': 'read'}
     assert 'NOT EXISTS' in captured['sql']
     assert 'chunk.content_hash <> doc.content_hash' in captured['sql']
-    assert captured['params'] == (5,)
+    assert 'chunk.chunk_policy_id <> %s' in captured['sql']
+    assert captured['params'] == (
+        github_repo.GITHUB_CHUNK_POLICY_ID,
+        github_repo.GITHUB_CHUNK_POLICY_ID,
+        5,
+    )
 
 
 def test_delete_github_repo_sources_deletes_each_repo(monkeypatch):
@@ -689,6 +697,7 @@ def test_query_github_documents_searches_chunks_not_file_vectors(monkeypatch):
     assert params is not None
     assert params[0] == 'gpu runtime setup'
     assert params[1] == [0.1, 0.2, 0.3]
+    assert params[2] == github_repo.GITHUB_CHUNK_POLICY_ID
 
 
 def test_query_github_documents_adds_matching_chunks_without_cold_prepare(
@@ -751,11 +760,21 @@ def test_query_github_documents_adds_matching_chunks_without_cold_prepare(
 def test_query_github_documents_searches_ready_chunk_content_beyond_preview(
     monkeypatch,
 ):
+    long_chunk = (
+        ('front matter ' * 20)
+        + 'needle beyond preview'
+        + (' trailing context' * 20)
+    )
+
     async def fake_query(sql, params=None, **kwargs):
         assert kwargs == {'access_mode': 'read'}
         assert 'COALESCE(doc.content_preview' not in sql
         assert 'ready.chunk_content' in sql
-        assert params == ('needle beyond preview', 9)
+        assert params == (
+            'needle beyond preview',
+            github_repo.GITHUB_CHUNK_POLICY_ID,
+            9,
+        )
         return [{
             'id': 'doc-1',
             'repo_id': 'repo-1',
@@ -774,7 +793,7 @@ def test_query_github_documents_searches_ready_chunk_content_beyond_preview(
             'synced_at': None,
             'updated_at': None,
             'chunk_id': 0,
-            'chunk_content': 'needle beyond preview',
+            'chunk_content': long_chunk,
             'vector_distance': None,
             'bm25_score': 1.0,
             'hybrid_score': 1.0,
@@ -795,11 +814,15 @@ def test_query_github_documents_searches_ready_chunk_content_beyond_preview(
         github_repo.query_github_documents(
             'needle beyond preview',
             max_results=3,
+            config=github_repo.QueryConfigurationGitHub(snippet_chars=80),
             query_fn=fake_query,
         )
     )
 
-    assert rows[0]['extended']['matching_chunks'] == ['needle beyond preview']
+    matching_chunk = rows[0]['extended']['matching_chunks'][0]
+    assert 'needle beyond preview' in matching_chunk
+    assert matching_chunk != long_chunk
+    assert len(matching_chunk) <= 86
 
 
 def test_query_github_documents_uses_refined_topic_items(monkeypatch):
@@ -909,6 +932,7 @@ def test_github_sync_worker_noops_when_head_unchanged(monkeypatch):
             'chunks_prepared': 0,
             'chunks_repaired': 0,
             'chunks_failed': 0,
+            'chunk_warnings': 0,
             'deferred': 0,
             'errors': 0,
         },
@@ -928,6 +952,7 @@ def test_github_sync_worker_noops_when_head_unchanged(monkeypatch):
                 'chunks_prepared': 0,
                 'chunks_repaired': 0,
                 'chunks_failed': 0,
+                'chunk_warnings': 0,
             },
         }],
         'active': True,
@@ -977,7 +1002,12 @@ def test_github_sync_worker_repairs_missing_chunks_when_head_unchanged(
             }]
         if f'FROM {github_repo.GITHUB_DOCUMENT_TABLE}' in sql:
             assert 'NOT EXISTS' in sql
-            assert params == ('repo-1', github_repo.GITHUB_CHUNK_REPAIR_LIMIT)
+            assert params == (
+                'repo-1',
+                github_repo.GITHUB_CHUNK_POLICY_ID,
+                github_repo.GITHUB_CHUNK_POLICY_ID,
+                github_repo.GITHUB_CHUNK_REPAIR_LIMIT,
+            )
             return [{
                 'id': 'doc-1',
                 'repo_id': 'repo-1',
@@ -1152,6 +1182,7 @@ def test_github_sync_worker_skips_unchanged_fetch_and_deactivates_removed(
         'chunks_prepared': 2,
         'chunks_repaired': 1,
         'chunks_failed': 0,
+        'chunk_warnings': 0,
         'deferred': 0,
         'errors': 0,
     }

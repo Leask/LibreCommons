@@ -132,6 +132,8 @@ There are three kinds of tables:
   - chunk rows are ephemeral operational state
   - GitHub rows carry the source file Git blob id in `content_hash` so stale
     chunks can be detected and rebuilt after file updates
+  - GitHub rows also carry `chunk_policy_id` so a chunking policy change can
+    be detected and repaired without globally clearing all chunks
   - invariant: `vector rabitq8(256) NOT NULL`
 
 ### Upstream rate-limiting / gate state

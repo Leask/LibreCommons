@@ -762,6 +762,13 @@ CREATE INDEX sys_chunks__document_id_content_hash__idx ON commons.sys_chunks USI
 
 
 --
+-- Name: sys_chunks__document_id_content_hash_policy__idx; Type: INDEX; Schema: commons; Owner: -
+--
+
+CREATE INDEX sys_chunks__document_id_content_hash_policy__idx ON commons.sys_chunks USING btree (document_id, content_hash, chunk_policy_id);
+
+
+--
 -- Name: sys_chunks__document_id_chunk_id__uidx; Type: INDEX; Schema: commons; Owner: -
 --
 

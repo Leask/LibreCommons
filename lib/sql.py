@@ -1515,9 +1515,14 @@ def build_sys_chunks_storage_statements(
             document_id TEXT NOT NULL,
             chunk_id INTEGER NOT NULL,
             content_hash TEXT NOT NULL DEFAULT '',
+            chunk_policy_id TEXT NOT NULL DEFAULT '',
             content TEXT NOT NULL,
             updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
         )
+        """.strip(),
+        f"""
+        ALTER TABLE {table_name}
+        ADD COLUMN IF NOT EXISTS chunk_policy_id TEXT NOT NULL DEFAULT ''
         """.strip(),
         f"""
         ALTER TABLE {table_name}
@@ -1560,6 +1565,7 @@ def build_get_chunk_readiness_stats_sql(
             COUNT(*)::int AS total_count,
             COUNT(*) FILTER (
                 WHERE (%s::text IS NULL OR content_hash = %s::text)
+                  AND (%s::text IS NULL OR chunk_policy_id = %s::text)
             )::int AS matching_count
         FROM {table_name}
         WHERE document_id = %s::text
@@ -1575,13 +1581,15 @@ def build_upsert_document_chunk_sql(
             document_id,
             chunk_id,
             content_hash,
+            chunk_policy_id,
             content,
             vector
         )
-        VALUES (%s, %s, %s, %s, quantize_to_rabitq8(%s::vector))
+        VALUES (%s, %s, %s, %s, %s, quantize_to_rabitq8(%s::vector))
         ON CONFLICT (document_id, chunk_id)
         DO UPDATE SET
             content_hash = EXCLUDED.content_hash,
+            chunk_policy_id = EXCLUDED.chunk_policy_id,
             content = EXCLUDED.content,
             vector = EXCLUDED.vector,
             updated_at = NOW()
@@ -1596,7 +1604,7 @@ def build_replace_document_chunks_sql(
     if chunk_count < 1:
         raise ValueError('chunk_count must be positive')
     values_sql = ',\n'.join(
-        '(%s, %s, %s, %s, quantize_to_rabitq8(%s::vector))'
+        '(%s, %s, %s, %s, %s, quantize_to_rabitq8(%s::vector))'
         for _ in range(chunk_count)
     )
     return f"""
@@ -1608,6 +1616,7 @@ def build_replace_document_chunks_sql(
             document_id,
             chunk_id,
             content_hash,
+            chunk_policy_id,
             content,
             vector
         )
@@ -1615,6 +1624,7 @@ def build_replace_document_chunks_sql(
         ON CONFLICT (document_id, chunk_id)
         DO UPDATE SET
             content_hash = EXCLUDED.content_hash,
+            chunk_policy_id = EXCLUDED.chunk_policy_id,
             content = EXCLUDED.content,
             vector = EXCLUDED.vector,
             updated_at = NOW()

@@ -78,17 +78,20 @@ def test_chunk_readiness_stats_casts_nullable_hash_parameter():
 
     assert '%s::text IS NULL' in sql
     assert 'content_hash = %s::text' in sql
+    assert 'chunk_policy_id = %s::text' in sql
     assert 'document_id = %s::text' in sql
 
 
-def test_sys_chunks_runtime_storage_does_not_apply_content_hash_migration():
+def test_sys_chunks_runtime_storage_applies_only_policy_migration():
     statements = build_sys_chunks_storage_statements(
         table_name='commons.sys_chunks',
     )
     joined = '\n'.join(statements)
 
     assert 'content_hash TEXT NOT NULL DEFAULT' in joined
+    assert 'chunk_policy_id TEXT NOT NULL DEFAULT' in joined
     assert 'ADD COLUMN IF NOT EXISTS content_hash' not in joined
+    assert 'ADD COLUMN IF NOT EXISTS chunk_policy_id' in joined
     assert 'sys_chunks__document_id_content_hash__idx' not in joined
 
 

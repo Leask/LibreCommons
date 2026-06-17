@@ -5,6 +5,7 @@ import fnmatch
 import hashlib
 import logging
 import os
+import re
 import time
 from dataclasses import dataclass
 from pathlib import PurePosixPath
@@ -22,6 +23,13 @@ from lib.document import (
 )
 from lib.embedding import text_encode
 from lib.env import GlobalConfig
+from lib.github_chunking import (
+    GITHUB_CHUNK_POLICY_ID,
+    GITHUB_DOCUMENT_CHUNK_MAX_BYTES,
+    GITHUB_DOCUMENT_CHUNK_OVERLAP_BLOCKS,
+    GITHUB_DOCUMENT_CHUNK_TARGET_BYTES,
+    chunk_github_markdown,
+)
 from lib.llm import refine_query
 from lib.oai import get_request_rate_limiter
 from lib.reranker import get_rerank_input_limit, rerank
@@ -35,7 +43,10 @@ from lib.retrieval import (
     pack_document_meta,
     topic_query_text,
 )
-from lib.sql import build_github_repo_storage_statements
+from lib.sql import (
+    build_github_repo_storage_statements,
+    build_sys_chunks_storage_statements,
+)
 from lib.upstream import (
     BACKGROUND_PRIORITY,
     UpstreamBusyError,
@@ -104,6 +115,17 @@ _storage_lock = asyncio.Lock()
 class GitHubTreeBlob:
     path: str
     blob_sha: str
+
+
+@dataclass(frozen=True)
+class GitHubChunkPreparationResult:
+    prepared: bool
+    chunk_policy_id: str
+    chunk_count: int = 0
+    warnings: tuple[str, ...] = ()
+
+    def __bool__(self) -> bool:
+        return self.prepared
 
 
 class QueryConfigurationGitHub(BaseModel):
@@ -321,6 +343,42 @@ def _github_content_summary(content: str, *, limit: int) -> str:
     return text[:limit]
 
 
+def _github_chunk_excerpt(
+    content: str,
+    query_text: str,
+    *,
+    limit: int,
+) -> str:
+    text = str(content or '').strip()
+    max_chars = max(40, int(limit))
+    if len(text) <= max_chars:
+        return text
+
+    lowered = text.casefold()
+    terms = [
+        term
+        for term in re.findall(r'[\w\u4e00-\u9fff]+', query_text.casefold())
+        if len(term) >= 2
+    ]
+    positions = [
+        position
+        for position in (lowered.find(term) for term in terms)
+        if position >= 0
+    ]
+    if positions:
+        start = max(0, min(positions) - max_chars // 3)
+    else:
+        start = 0
+    end = min(len(text), start + max_chars)
+    start = max(0, end - max_chars)
+    excerpt = text[start:end].strip()
+    if start > 0:
+        excerpt = f'...{excerpt}'
+    if end < len(text):
+        excerpt = f'{excerpt}...'
+    return excerpt
+
+
 def pack_github_document_meta(
     row: dict[str, Any],
     *,
@@ -386,6 +444,10 @@ async def ensure_github_repo_storage() -> None:
         for statement in build_github_repo_storage_statements(
             repo_table_name=GITHUB_REPO_TABLE,
             document_table_name=GITHUB_DOCUMENT_TABLE,
+        ):
+            await execute_query(statement, access_mode='primary')
+        for statement in build_sys_chunks_storage_statements(
+            table_name=SYS_CHUNKS_TABLE,
         ):
             await execute_query(statement, access_mode='primary')
         _storage_ready = True
@@ -770,7 +832,7 @@ async def ensure_github_document_chunks_ready(
     markdown: str | None = None,
     content_hash: str = '',
     dry_run: bool = False,
-) -> bool:
+) -> GitHubChunkPreparationResult:
     row = await get_github_document_row_by_identifier(identifier)
     if row is None:
         raise RuntimeError(f'GitHub document not found: {identifier}')
@@ -786,11 +848,13 @@ async def ensure_github_document_chunks_ready(
 
     readiness = await get_github_document_chunk_readiness(identifier)
     if readiness.get('ready') and not dry_run:
-        return True
+        return GitHubChunkPreparationResult(
+            prepared=True,
+            chunk_policy_id=GITHUB_CHUNK_POLICY_ID,
+            chunk_count=int(readiness.get('matching_count') or 0),
+        )
 
     from lib.tools import (  # noqa: PLC0415
-        GITHUB_DOCUMENT_CHUNK_OVERLAP,
-        GITHUB_DOCUMENT_CHUNK_SIZE,
         prepare_document_chunks_for_markdown,
     )
 
@@ -805,6 +869,24 @@ async def ensure_github_document_chunks_ready(
             f'GitHub markdown content_hash mismatch for {identifier}'
         )
 
+    chunk_result = chunk_github_markdown(
+        markdown,
+        target_bytes=GITHUB_DOCUMENT_CHUNK_TARGET_BYTES,
+        max_bytes=GITHUB_DOCUMENT_CHUNK_MAX_BYTES,
+        overlap_blocks=GITHUB_DOCUMENT_CHUNK_OVERLAP_BLOCKS,
+    )
+    if not chunk_result.chunks:
+        raise RuntimeError(
+            f'GitHub markdown chunking produced no chunks: {identifier}'
+        )
+    if chunk_result.warnings:
+        logger.warning(
+            'GitHub chunk warnings for %s policy=%s warnings=%s',
+            identifier,
+            GITHUB_CHUNK_POLICY_ID,
+            list(chunk_result.warnings),
+        )
+
     if readiness.get('total_count', 0) > 0 and not dry_run:
         await execute_query(
             f'DELETE FROM {SYS_CHUNKS_TABLE} WHERE document_id = %s',
@@ -816,14 +898,20 @@ async def ensure_github_document_chunks_ready(
             identifier,
         )
 
-    return await prepare_document_chunks_for_markdown(
+    await prepare_document_chunks_for_markdown(
         identifier,
         markdown,
         content_hash=expected_hash,
-        chunk_size=GITHUB_DOCUMENT_CHUNK_SIZE,
-        chunk_overlap=GITHUB_DOCUMENT_CHUNK_OVERLAP,
+        chunk_policy_id=GITHUB_CHUNK_POLICY_ID,
+        chunks=chunk_result.chunks,
         atomic_replace=True,
         dry_run=dry_run,
+    )
+    return GitHubChunkPreparationResult(
+        prepared=True,
+        chunk_policy_id=GITHUB_CHUNK_POLICY_ID,
+        chunk_count=len(chunk_result.chunks),
+        warnings=chunk_result.warnings,
     )
 
 
@@ -852,11 +940,12 @@ async def get_github_document_chunk_readiness(
             COUNT(*)::int AS total_count,
             COUNT(*) FILTER (
                 WHERE content_hash = %s
+                  AND chunk_policy_id = %s
             )::int AS matching_count
         FROM {SYS_CHUNKS_TABLE}
         WHERE document_id = %s
         """.strip(),
-        (content_hash, identifier),
+        (content_hash, GITHUB_CHUNK_POLICY_ID, identifier),
         access_mode='read',
     )
     stats = rows[0] if rows else {}
@@ -872,6 +961,7 @@ async def get_github_document_chunk_readiness(
         'total_count': total_count,
         'matching_count': matching_count,
         'content_hash': content_hash,
+        'chunk_policy_id': GITHUB_CHUNK_POLICY_ID,
         'row': row,
     }
 
@@ -896,6 +986,16 @@ def _github_repo_filter_sql(
     return filters, params
 
 
+def _count_chunk_warnings(result: Any) -> int:
+    warnings = getattr(result, 'warnings', ())
+    if not warnings:
+        return 0
+    try:
+        return len(warnings)
+    except TypeError:
+        return 0
+
+
 async def list_github_documents_needing_chunks(
     *,
     source_id: str | None = None,
@@ -914,6 +1014,7 @@ async def list_github_documents_needing_chunks(
         branch=branch,
     )
     params.extend(repo_filter_params)
+    params.extend([GITHUB_CHUNK_POLICY_ID, GITHUB_CHUNK_POLICY_ID])
     params.append(max(1, int(limit)))
     return await query_fn(
         f"""
@@ -954,6 +1055,7 @@ async def list_github_documents_needing_chunks(
                       || '@' || repo.branch || ':' || doc.path
                   )
                     AND chunk.content_hash = doc.content_hash
+                    AND chunk.chunk_policy_id = %s
                   LIMIT 1
               )
               OR EXISTS (
@@ -963,7 +1065,10 @@ async def list_github_documents_needing_chunks(
                       'GitHub:' || repo.owner || '/' || repo.repo
                       || '@' || repo.branch || ':' || doc.path
                   )
-                    AND chunk.content_hash <> doc.content_hash
+                    AND (
+                        chunk.content_hash <> doc.content_hash
+                        OR chunk.chunk_policy_id <> %s
+                    )
                   LIMIT 1
               )
           )
@@ -985,6 +1090,7 @@ async def count_github_documents_needing_chunks(
         repos=repos,
         branch=branch,
     )
+    params.extend([GITHUB_CHUNK_POLICY_ID, GITHUB_CHUNK_POLICY_ID])
     rows = await query_fn(
         f"""
         SELECT COUNT(*)::int AS count
@@ -1003,6 +1109,7 @@ async def count_github_documents_needing_chunks(
                       || '@' || repo.branch || ':' || doc.path
                   )
                     AND chunk.content_hash = doc.content_hash
+                    AND chunk.chunk_policy_id = %s
                   LIMIT 1
               )
               OR EXISTS (
@@ -1012,7 +1119,10 @@ async def count_github_documents_needing_chunks(
                       'GitHub:' || repo.owner || '/' || repo.repo
                       || '@' || repo.branch || ':' || doc.path
                   )
-                    AND chunk.content_hash <> doc.content_hash
+                    AND (
+                        chunk.content_hash <> doc.content_hash
+                        OR chunk.chunk_policy_id <> %s
+                    )
                   LIMIT 1
               )
           )
@@ -1247,6 +1357,7 @@ async def query_github_documents(
               || '@' || repo.branch || ':' || doc.path
           )
          AND chunk.content_hash = doc.content_hash
+         AND chunk.chunk_policy_id = %s
         WHERE doc.active = TRUE
           {repo_filter_sql}
     ),
@@ -1275,6 +1386,7 @@ async def query_github_documents(
     values: list[Any] = [query_text]
     if query_vector_value:
         values.append(query_vector_value)
+    values.append(GITHUB_CHUNK_POLICY_ID)
     values.extend(repo_filter_params)
     if query_vector_value:
         values.append(chunk_limit)
@@ -1293,9 +1405,18 @@ async def query_github_documents(
         if row is None:
             row = dict(chunk_row)
             row['matching_chunks'] = []
+            row['_matching_chunk_contents'] = []
             aggregated[identifier] = row
         if len(row['matching_chunks']) < chunks_per_document:
-            row['matching_chunks'].append(chunk_row.get('chunk_content') or '')
+            chunk_content = chunk_row.get('chunk_content') or ''
+            row['_matching_chunk_contents'].append(chunk_content)
+            row['matching_chunks'].append(
+                _github_chunk_excerpt(
+                    chunk_content,
+                    query_text,
+                    limit=cfg.snippet_chars,
+                ),
+            )
     rows = list(aggregated.values())
 
     if cfg.rerank and len(rows) > 1:
@@ -1306,7 +1427,9 @@ async def query_github_documents(
                     '\n\n'.join(
                         part for part in (
                             str(row.get('title') or '').strip(),
-                            '\n\n'.join(row.get('matching_chunks') or []),
+                            '\n\n'.join(
+                                row.get('_matching_chunk_contents') or []
+                            ),
                         ) if part
                     )
                     for row in rows
@@ -1746,6 +1869,7 @@ class GitHubRepoSyncWorker:
             'chunks_prepared': 0,
             'chunks_repaired': 0,
             'chunks_failed': 0,
+            'chunk_warnings': 0,
         }
 
         head_sha = await self.client.fetch_branch_head(owner, repo, branch)
@@ -1824,7 +1948,11 @@ class GitHubRepoSyncWorker:
                         raw_url=raw_url,
                         head_sha=head_sha,
                     )
-                    if await self.prepare_chunks_fn(identifier):
+                    chunk_result = await self.prepare_chunks_fn(identifier)
+                    stats['chunk_warnings'] += _count_chunk_warnings(
+                        chunk_result,
+                    )
+                    if chunk_result:
                         stats['chunks_repaired'] += 1
                 continue
 
@@ -1871,11 +1999,15 @@ class GitHubRepoSyncWorker:
                     raw_url=raw_url,
                     head_sha=head_sha,
                 )
-                if await self.prepare_chunks_fn(
+                chunk_result = await self.prepare_chunks_fn(
                     build_github_identifier(owner, repo, branch, entry.path),
                     markdown=content,
                     content_hash=content_hash,
-                ):
+                )
+                stats['chunk_warnings'] += _count_chunk_warnings(
+                    chunk_result,
+                )
+                if chunk_result:
                     stats['chunks_prepared'] += 1
 
             if current is None:
@@ -1926,6 +2058,7 @@ class GitHubRepoSyncWorker:
             'chunks_prepared': 0,
             'chunks_repaired': 0,
             'chunks_failed': 0,
+            'chunk_warnings': 0,
         }
         rows = await list_github_documents_needing_chunks(
             source_id=source_id,
@@ -1937,7 +2070,9 @@ class GitHubRepoSyncWorker:
             if not identifier:
                 continue
             try:
-                if await self.prepare_chunks_fn(identifier):
+                chunk_result = await self.prepare_chunks_fn(identifier)
+                stats['chunk_warnings'] += _count_chunk_warnings(chunk_result)
+                if chunk_result:
                     stats['chunks_repaired'] += 1
             except UpstreamBusyError:
                 raise
@@ -1985,6 +2120,7 @@ class GitHubRepoSyncWorker:
             'chunks_prepared': 0,
             'chunks_repaired': 0,
             'chunks_failed': 0,
+            'chunk_warnings': 0,
             'deferred': 0,
             'errors': 0,
         }

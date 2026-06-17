@@ -11,6 +11,7 @@ load_dotenv(dotenv_path=REPO_ROOT / '.env')
 
 from lib.db import execute_query, table_name
 from lib.github_repo import (
+    GITHUB_CHUNK_POLICY_ID,
     GITHUB_DOCUMENT_TABLE,
     GITHUB_REPO_TABLE,
     build_github_identifier,
@@ -165,12 +166,14 @@ def github_sample(github_repo_spec) -> dict[str, str]:
                 document_id,
                 chunk_id,
                 content_hash,
+                chunk_policy_id,
                 content,
                 vector
             )
-            VALUES (%s, 0, %s, %s, quantize_to_rabitq8(%s::vector))
+            VALUES (%s, 0, %s, %s, %s, quantize_to_rabitq8(%s::vector))
             ON CONFLICT (document_id, chunk_id) DO UPDATE
             SET content_hash = EXCLUDED.content_hash,
+                chunk_policy_id = EXCLUDED.chunk_policy_id,
                 content = EXCLUDED.content,
                 vector = EXCLUDED.vector,
                 updated_at = CURRENT_TIMESTAMP
@@ -178,6 +181,7 @@ def github_sample(github_repo_spec) -> dict[str, str]:
             (
                 identifier,
                 content_hash,
+                GITHUB_CHUNK_POLICY_ID,
                 content,
                 [0.01] * 256,
             ),
