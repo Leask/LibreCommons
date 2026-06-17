@@ -692,6 +692,11 @@ def test_query_github_documents_searches_chunks_not_file_vectors(monkeypatch):
     )
 
     assert rows[0]['extended']['matching_chunks'] == ['runtime chunk']
+    assert rows[0]['extended']['hybrid_score'] == 1.0
+    assert rows[0]['extended']['fusion_score'] == 1.0
+    assert rows[0]['extended']['rank_score'] == 1.0
+    assert rows[0]['extended']['bm25_score'] == 1.0
+    assert rows[0]['extended']['vector_distance'] == 0.1
     params = captured['params']
     assert params is not None
     assert params[0] == 'gpu runtime setup'
@@ -754,6 +759,11 @@ def test_query_github_documents_adds_matching_chunks_without_cold_prepare(
     )
 
     assert rows[0]['extended']['matching_chunks'] == ['runtime chunk']
+    assert rows[0]['extended']['hybrid_score'] == 1.0
+    assert rows[0]['extended']['fusion_score'] == 1.0
+    assert rows[0]['extended']['rank_score'] == 1.0
+    assert rows[0]['extended']['bm25_score'] == 1.0
+    assert 'vector_distance' not in rows[0]['extended']
 
 
 def test_query_github_documents_searches_ready_chunk_content_beyond_preview(

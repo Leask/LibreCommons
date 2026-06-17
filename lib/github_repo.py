@@ -379,6 +379,13 @@ def pack_github_document_meta(
     matching_chunks = row.get('matching_chunks')
     if matching_chunks:
         extended['matching_chunks'] = matching_chunks
+    for key, value in row.items():
+        if (
+            key.endswith('_score')
+            or key.endswith('_distance')
+            or key.endswith('_similarity')
+        ) and value is not None:
+            extended[key] = value
     encoded_identifier = quote(identifier, safe='')
     return pack_document_meta({
         'id': identifier,
@@ -1380,6 +1387,9 @@ async def query_github_documents(
         if len(row['matching_chunks']) < chunks_per_document:
             row['matching_chunks'].append(chunk_row.get('chunk_content') or '')
     rows = list(aggregated.values())
+    for row in rows:
+        if row.get('hybrid_score') is not None:
+            row['fusion_score'] = row['hybrid_score']
 
     if cfg.rerank and len(rows) > 1:
         try:
@@ -1395,6 +1405,8 @@ async def query_github_documents(
                     for row in rows
                 ],
             )
+            for row, score in zip(rows, scores):
+                row['rank_score'] = score
             rows = [
                 row
                 for row, _ in sorted(
@@ -1407,6 +1419,9 @@ async def query_github_documents(
             logger.warning('GitHub query rerank failed: %s', exc)
             rows = rows[:limit]
     else:
+        for row in rows:
+            if row.get('rank_score') is None:
+                row['rank_score'] = row.get('fusion_score')
         rows = rows[:limit]
 
     return [
