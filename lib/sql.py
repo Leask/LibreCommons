@@ -1522,10 +1522,6 @@ def build_sys_chunks_storage_statements(
         """.strip(),
         f"""
         ALTER TABLE {table_name}
-        ADD COLUMN IF NOT EXISTS chunk_policy_id TEXT NOT NULL DEFAULT ''
-        """.strip(),
-        f"""
-        ALTER TABLE {table_name}
         ADD COLUMN IF NOT EXISTS vector rabitq8(256)
         """.strip(),
         f"""

@@ -21,10 +21,9 @@ def _int_env(name: str, default: int) -> int:
         return default
 
 
-_LEGACY_CHUNK_SIZE = _int_env('GITHUB_DOCUMENT_CHUNK_SIZE', 4096)
 GITHUB_DOCUMENT_CHUNK_TARGET_BYTES = max(
     256,
-    _int_env('GITHUB_DOCUMENT_CHUNK_TARGET_BYTES', _LEGACY_CHUNK_SIZE),
+    _int_env('GITHUB_DOCUMENT_CHUNK_TARGET_BYTES', 4096),
 )
 GITHUB_DOCUMENT_CHUNK_MAX_BYTES = max(
     GITHUB_DOCUMENT_CHUNK_TARGET_BYTES,
@@ -35,10 +34,7 @@ GITHUB_DOCUMENT_CHUNK_MAX_BYTES = max(
 )
 GITHUB_DOCUMENT_CHUNK_OVERLAP_BLOCKS = max(
     0,
-    _int_env(
-        'GITHUB_DOCUMENT_CHUNK_OVERLAP_BLOCKS',
-        _int_env('GITHUB_DOCUMENT_CHUNK_OVERLAP', 1),
-    ),
+    _int_env('GITHUB_DOCUMENT_CHUNK_OVERLAP_BLOCKS', 1),
 )
 
 _HEADING_RE = re.compile(r'^\s{0,3}#{1,6}\s+\S')
