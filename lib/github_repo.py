@@ -5,7 +5,6 @@ import fnmatch
 import hashlib
 import logging
 import os
-import re
 import time
 from dataclasses import dataclass
 from pathlib import PurePosixPath
@@ -341,42 +340,6 @@ def _github_content_summary(content: str, *, limit: int) -> str:
     if limit <= 0:
         return text
     return text[:limit]
-
-
-def _github_chunk_excerpt(
-    content: str,
-    query_text: str,
-    *,
-    limit: int,
-) -> str:
-    text = str(content or '').strip()
-    max_chars = max(40, int(limit))
-    if len(text) <= max_chars:
-        return text
-
-    lowered = text.casefold()
-    terms = [
-        term
-        for term in re.findall(r'[\w\u4e00-\u9fff]+', query_text.casefold())
-        if len(term) >= 2
-    ]
-    positions = [
-        position
-        for position in (lowered.find(term) for term in terms)
-        if position >= 0
-    ]
-    if positions:
-        start = max(0, min(positions) - max_chars // 3)
-    else:
-        start = 0
-    end = min(len(text), start + max_chars)
-    start = max(0, end - max_chars)
-    excerpt = text[start:end].strip()
-    if start > 0:
-        excerpt = f'...{excerpt}'
-    if end < len(text):
-        excerpt = f'{excerpt}...'
-    return excerpt
 
 
 def pack_github_document_meta(
@@ -1405,18 +1368,9 @@ async def query_github_documents(
         if row is None:
             row = dict(chunk_row)
             row['matching_chunks'] = []
-            row['_matching_chunk_contents'] = []
             aggregated[identifier] = row
         if len(row['matching_chunks']) < chunks_per_document:
-            chunk_content = chunk_row.get('chunk_content') or ''
-            row['_matching_chunk_contents'].append(chunk_content)
-            row['matching_chunks'].append(
-                _github_chunk_excerpt(
-                    chunk_content,
-                    query_text,
-                    limit=cfg.snippet_chars,
-                ),
-            )
+            row['matching_chunks'].append(chunk_row.get('chunk_content') or '')
     rows = list(aggregated.values())
 
     if cfg.rerank and len(rows) > 1:
@@ -1427,9 +1381,7 @@ async def query_github_documents(
                     '\n\n'.join(
                         part for part in (
                             str(row.get('title') or '').strip(),
-                            '\n\n'.join(
-                                row.get('_matching_chunk_contents') or []
-                            ),
+                            '\n\n'.join(row.get('matching_chunks') or []),
                         ) if part
                     )
                     for row in rows

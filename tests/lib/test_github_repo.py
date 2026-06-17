@@ -814,15 +814,11 @@ def test_query_github_documents_searches_ready_chunk_content_beyond_preview(
         github_repo.query_github_documents(
             'needle beyond preview',
             max_results=3,
-            config=github_repo.QueryConfigurationGitHub(snippet_chars=80),
             query_fn=fake_query,
         )
     )
 
-    matching_chunk = rows[0]['extended']['matching_chunks'][0]
-    assert 'needle beyond preview' in matching_chunk
-    assert matching_chunk != long_chunk
-    assert len(matching_chunk) <= 86
+    assert rows[0]['extended']['matching_chunks'] == [long_chunk]
 
 
 def test_query_github_documents_uses_refined_topic_items(monkeypatch):
