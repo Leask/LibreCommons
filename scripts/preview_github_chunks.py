@@ -109,7 +109,7 @@ async def _run(args: argparse.Namespace) -> None:
     print(json.dumps({
         'source': source,
         'content_hash': hash_github_document_content(markdown),
-        'chunk_policy_id': GITHUB_CHUNK_POLICY_ID,
+        'policy_id': GITHUB_CHUNK_POLICY_ID,
         'target_bytes': args.target_bytes,
         'max_bytes': args.max_bytes,
         'overlap_blocks': args.overlap_blocks,

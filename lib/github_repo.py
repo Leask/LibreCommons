@@ -250,6 +250,13 @@ def hash_github_document_content(content: str, *, algorithm: str = 'sha1') -> st
     return hashlib.new(algorithm, header + data).hexdigest()
 
 
+def build_github_chunk_content_hash(content_hash: str) -> str:
+    source_hash = str(content_hash or '').strip()
+    if not source_hash:
+        return ''
+    return f'github_chunk:{GITHUB_CHUNK_POLICY_ID}:{source_hash}'
+
+
 def _github_content_matches_hash(content: str, expected_hash: str) -> bool:
     expected = str(expected_hash or '').strip().lower()
     if not expected:
@@ -806,6 +813,7 @@ async def ensure_github_document_chunks_ready(
         raise RuntimeError(
             f'GitHub document content_hash missing: {identifier}'
         )
+    expected_chunk_hash = build_github_chunk_content_hash(expected_hash)
 
     readiness = await get_github_document_chunk_readiness(identifier)
     if readiness.get('ready') and not dry_run:
@@ -860,8 +868,7 @@ async def ensure_github_document_chunks_ready(
     await prepare_document_chunks_for_markdown(
         identifier,
         markdown,
-        content_hash=expected_hash,
-        chunk_policy_id=GITHUB_CHUNK_POLICY_ID,
+        content_hash=expected_chunk_hash,
         chunks=chunk_result.chunks,
         atomic_replace=True,
         dry_run=dry_run,
@@ -891,18 +898,18 @@ async def get_github_document_chunk_readiness(
         }
 
     content_hash = str(row.get('content_hash') or '').strip()
+    chunk_content_hash = build_github_chunk_content_hash(content_hash)
     rows = await query_fn(
         f"""
         SELECT
             COUNT(*)::int AS total_count,
             COUNT(*) FILTER (
                 WHERE content_hash = %s
-                  AND chunk_policy_id = %s
             )::int AS matching_count
         FROM {SYS_CHUNKS_TABLE}
         WHERE document_id = %s
         """.strip(),
-        (content_hash, GITHUB_CHUNK_POLICY_ID, identifier),
+        (chunk_content_hash, identifier),
         access_mode='read',
     )
     stats = rows[0] if rows else {}
@@ -911,14 +918,14 @@ async def get_github_document_chunk_readiness(
     return {
         'exists': True,
         'ready': bool(
-            content_hash
+            chunk_content_hash
             and matching_count > 0
             and total_count == matching_count
         ),
         'total_count': total_count,
         'matching_count': matching_count,
         'content_hash': content_hash,
-        'chunk_policy_id': GITHUB_CHUNK_POLICY_ID,
+        'chunk_content_hash': chunk_content_hash,
         'row': row,
     }
 
@@ -1011,8 +1018,9 @@ async def list_github_documents_needing_chunks(
                       'GitHub:' || repo.owner || '/' || repo.repo
                       || '@' || repo.branch || ':' || doc.path
                   )
-                    AND chunk.content_hash = doc.content_hash
-                    AND chunk.chunk_policy_id = %s
+                    AND chunk.content_hash = (
+                        'github_chunk:' || %s::text || ':' || doc.content_hash
+                    )
                   LIMIT 1
               )
               OR EXISTS (
@@ -1023,8 +1031,10 @@ async def list_github_documents_needing_chunks(
                       || '@' || repo.branch || ':' || doc.path
                   )
                     AND (
-                        chunk.content_hash <> doc.content_hash
-                        OR chunk.chunk_policy_id <> %s
+                        chunk.content_hash <> (
+                            'github_chunk:' || %s::text || ':'
+                            || doc.content_hash
+                        )
                     )
                   LIMIT 1
               )
@@ -1065,8 +1075,9 @@ async def count_github_documents_needing_chunks(
                       'GitHub:' || repo.owner || '/' || repo.repo
                       || '@' || repo.branch || ':' || doc.path
                   )
-                    AND chunk.content_hash = doc.content_hash
-                    AND chunk.chunk_policy_id = %s
+                    AND chunk.content_hash = (
+                        'github_chunk:' || %s::text || ':' || doc.content_hash
+                    )
                   LIMIT 1
               )
               OR EXISTS (
@@ -1077,8 +1088,10 @@ async def count_github_documents_needing_chunks(
                       || '@' || repo.branch || ':' || doc.path
                   )
                     AND (
-                        chunk.content_hash <> doc.content_hash
-                        OR chunk.chunk_policy_id <> %s
+                        chunk.content_hash <> (
+                            'github_chunk:' || %s::text || ':'
+                            || doc.content_hash
+                        )
                     )
                   LIMIT 1
               )
@@ -1313,8 +1326,9 @@ async def query_github_documents(
               'GitHub:' || repo.owner || '/' || repo.repo
               || '@' || repo.branch || ':' || doc.path
           )
-         AND chunk.content_hash = doc.content_hash
-         AND chunk.chunk_policy_id = %s
+         AND chunk.content_hash = (
+             'github_chunk:' || %s::text || ':' || doc.content_hash
+         )
         WHERE doc.active = TRUE
           {repo_filter_sql}
     ),

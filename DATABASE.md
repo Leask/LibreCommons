@@ -130,10 +130,9 @@ There are three kinds of tables:
 - `commons.sys_chunks`
   - used for arXiv, PubMed, and GitHub on-the-fly analysis preparation
   - chunk rows are ephemeral operational state
-  - GitHub rows carry the source file Git blob id in `content_hash` so stale
-    chunks can be detected and rebuilt after file updates
-  - GitHub rows also carry `chunk_policy_id` so a chunking policy change can
-    be detected and repaired without globally clearing all chunks
+  - GitHub rows carry a policy-derived `content_hash` based on the source file
+    Git blob id and `GITHUB_CHUNK_POLICY_ID` so stale chunks can be detected
+    and rebuilt after file or chunking policy updates
   - invariant: `vector rabitq8(256) NOT NULL`
 
 ### Upstream rate-limiting / gate state

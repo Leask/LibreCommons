@@ -1515,7 +1515,6 @@ def build_sys_chunks_storage_statements(
             document_id TEXT NOT NULL,
             chunk_id INTEGER NOT NULL,
             content_hash TEXT NOT NULL DEFAULT '',
-            chunk_policy_id TEXT NOT NULL DEFAULT '',
             content TEXT NOT NULL,
             updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
         )
@@ -1555,17 +1554,12 @@ def build_sys_chunks_storage_statements(
 def build_get_chunk_readiness_stats_sql(
     *,
     table_name: str,
-    include_chunk_policy_id: bool = False,
 ) -> str:
-    filters = ['(%s::text IS NULL OR content_hash = %s::text)']
-    if include_chunk_policy_id:
-        filters.append('(%s::text IS NULL OR chunk_policy_id = %s::text)')
-    matching_filter = '\n                  AND '.join(filters)
     return f"""
         SELECT
             COUNT(*)::int AS total_count,
             COUNT(*) FILTER (
-                WHERE {matching_filter}
+                WHERE (%s::text IS NULL OR content_hash = %s::text)
             )::int AS matching_count
         FROM {table_name}
         WHERE document_id = %s::text
@@ -1575,13 +1569,9 @@ def build_get_chunk_readiness_stats_sql(
 def build_upsert_document_chunk_sql(
     *,
     table_name: str,
-    include_chunk_policy_id: bool = False,
 ) -> str:
     columns = ['document_id', 'chunk_id', 'content_hash']
     updates = ['content_hash = EXCLUDED.content_hash']
-    if include_chunk_policy_id:
-        columns.append('chunk_policy_id')
-        updates.append('chunk_policy_id = EXCLUDED.chunk_policy_id')
     columns.extend(['content', 'vector'])
     updates.extend([
         'content = EXCLUDED.content',
@@ -1606,15 +1596,11 @@ def build_replace_document_chunks_sql(
     *,
     table_name: str,
     chunk_count: int,
-    include_chunk_policy_id: bool = False,
 ) -> str:
     if chunk_count < 1:
         raise ValueError('chunk_count must be positive')
     columns = ['document_id', 'chunk_id', 'content_hash']
     updates = ['content_hash = EXCLUDED.content_hash']
-    if include_chunk_policy_id:
-        columns.append('chunk_policy_id')
-        updates.append('chunk_policy_id = EXCLUDED.chunk_policy_id')
     columns.extend(['content', 'vector'])
     updates.extend([
         'content = EXCLUDED.content',

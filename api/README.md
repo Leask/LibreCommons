@@ -148,10 +148,10 @@ For the full schema summary, see
 - arXiv and PubMed document analysis may trigger on-the-fly markdown and chunk
   preparation.
 - GitHub query is chunk-first: it searches `commons.sys_chunks`, validates
-  chunk rows against the source file Git blob id in `content_hash` and the
-  configured `chunk_policy_id`, and aggregates matching chunks back to
-  file-level results. GitHub chunk rows are prepared during `github-sync`, not
-  in the foreground query path.
+  chunk rows against a policy-derived `content_hash` based on the source file
+  Git blob id and `GITHUB_CHUNK_POLICY_ID`, and aggregates matching chunks
+  back to file-level results. GitHub chunk rows are prepared during
+  `github-sync`, not in the foreground query path.
 - PubMed XML markdown cache misses are concurrency-limited by
   `PUBMED_XML_FETCH_CONCURRENCY` (default `4`) so a page of uncached PMCID
   cards cannot exhaust the API database pool while each request checks rate

@@ -1010,20 +1010,14 @@ async def _get_chunk_readiness_stats(
     document_id: str,
     *,
     content_hash: str | None = None,
-    chunk_policy_id: str | None = None,
 ) -> dict:
     rows = await execute_query(
         build_get_chunk_readiness_stats_sql(
             table_name=DOCUMENT_CHUNKS_TABLE,
-            include_chunk_policy_id=chunk_policy_id is not None,
         ),
         (
             content_hash,
             content_hash,
-            *(
-                (chunk_policy_id, chunk_policy_id)
-                if chunk_policy_id is not None else ()
-            ),
             document_id,
         ),
         access_mode='read',
@@ -1038,17 +1032,12 @@ async def _upsert_document_chunk(
     vector: list[float],
     *,
     content_hash: str = '',
-    chunk_policy_id: str = '',
     dry_run: bool = False,
 ) -> None:
     sql = build_upsert_document_chunk_sql(
         table_name=DOCUMENT_CHUNKS_TABLE,
-        include_chunk_policy_id=bool(chunk_policy_id),
     )
-    values = (document_id, chunk_id, content_hash)
-    if chunk_policy_id:
-        values += (chunk_policy_id,)
-    values += (content, vector)
+    values = (document_id, chunk_id, content_hash, content, vector)
 
     if dry_run:
         logger.info(
@@ -1067,7 +1056,6 @@ async def _embed_and_store_chunk(
     content: str,
     *,
     content_hash: str = '',
-    chunk_policy_id: str = '',
     dry_run: bool = False,
 ) -> None:
     vector = await text_encode(content)
@@ -1082,7 +1070,6 @@ async def _embed_and_store_chunk(
         content,
         vector,
         content_hash=content_hash,
-        chunk_policy_id=chunk_policy_id,
         dry_run=dry_run,
     )
 
@@ -1105,7 +1092,6 @@ async def _prepare_document_chunks(
     chunks: list[str],
     *,
     content_hash: str = '',
-    chunk_policy_id: str = '',
     dry_run: bool = False,
 ) -> None:
     if dry_run:
@@ -1133,7 +1119,6 @@ async def _prepare_document_chunks(
                 chunk_id,
                 content,
                 content_hash=content_hash,
-                chunk_policy_id=chunk_policy_id,
                 dry_run=dry_run,
             )
 
@@ -1175,7 +1160,6 @@ async def _prepare_document_chunks_atomic_replace(
     chunks: list[str],
     *,
     content_hash: str = '',
-    chunk_policy_id: str = '',
     dry_run: bool = False,
 ) -> None:
     if dry_run:
@@ -1217,14 +1201,11 @@ async def _prepare_document_chunks_atomic_replace(
     values = [document_id]
     for chunk_id, content, vector in chunk_rows:
         values.extend([document_id, chunk_id, content_hash])
-        if chunk_policy_id:
-            values.append(chunk_policy_id)
         values.extend([content, vector])
     await execute_query(
         build_replace_document_chunks_sql(
             table_name=DOCUMENT_CHUNKS_TABLE,
             chunk_count=len(chunk_rows),
-            include_chunk_policy_id=bool(chunk_policy_id),
         ),
         tuple(values),
         access_mode='primary',
@@ -1246,7 +1227,6 @@ async def prepare_document_chunks_for_markdown(
     markdown: str,
     *,
     content_hash: str = '',
-    chunk_policy_id: str = '',
     chunk_size: int | None = None,
     chunk_overlap: int | None = None,
     chunks: list[str] | None = None,
@@ -1270,7 +1250,7 @@ async def prepare_document_chunks_for_markdown(
     logger.info(
         'Preparing sys_chunks for %s: chunks=%s markdown_chars=%s '
         'content_hash=%s chunk_size=%s chunk_overlap=%s atomic_replace=%s '
-        'chunk_policy_id=%s chunk_elapsed=%.3fs',
+        'chunk_elapsed=%.3fs',
         document_id,
         len(chunks),
         len(markdown),
@@ -1278,7 +1258,6 @@ async def prepare_document_chunks_for_markdown(
         chunk_size,
         chunk_overlap,
         atomic_replace,
-        chunk_policy_id,
         chunk_elapsed,
     )
     if atomic_replace:
@@ -1286,7 +1265,6 @@ async def prepare_document_chunks_for_markdown(
             document_id,
             chunks,
             content_hash=content_hash,
-            chunk_policy_id=chunk_policy_id,
             dry_run=dry_run,
         )
         return True
@@ -1294,7 +1272,6 @@ async def prepare_document_chunks_for_markdown(
         document_id,
         chunks,
         content_hash=content_hash,
-        chunk_policy_id=chunk_policy_id,
         dry_run=dry_run,
     )
     return True
@@ -1422,7 +1399,11 @@ async def query_chunks_in_document(
         )
         document_filter_values = (
             document_id,
-            str(readiness.get('content_hash') or ''),
+            str(
+                readiness.get('chunk_content_hash')
+                or readiness.get('content_hash')
+                or ''
+            ),
         )
     else:
         ready = await get_chunks_ready(document_id)

@@ -153,8 +153,9 @@ batch size. GitHub markdown chunking uses a Markdown-aware heading policy with
 UTF-8 byte budgets (`GITHUB_DOCUMENT_CHUNK_TARGET_BYTES`,
 `GITHUB_DOCUMENT_CHUNK_MAX_BYTES`, and
 `GITHUB_DOCUMENT_CHUNK_OVERLAP_BLOCKS`). Each chunk row stores
-`GITHUB_CHUNK_POLICY_ID`; when that policy changes, `github-sync` gradually
-rebuilds affected documents through the normal repair queue.
+a policy-derived `content_hash`; when `GITHUB_CHUNK_POLICY_ID` changes,
+`github-sync` gradually rebuilds affected documents through the normal repair
+queue.
 
 Preview GitHub chunking without writing rows:
 
@@ -341,10 +342,11 @@ Convenience scripts:
   `github-sync`; query reads only ready chunks and returns a readiness message
   when synced GitHub documents are still waiting for background chunk
   preparation.
-- GitHub chunk rows are versioned by the source file Git blob id stored in
-  `content_hash` plus `chunk_policy_id`. They are rebuilt when the tracked
-  file content changes, when the configured chunk policy changes, or when the
-  background worker finds an existing synced document without matching chunks.
+- GitHub chunk rows are versioned by a policy-derived `content_hash` based on
+  the source file Git blob id and `GITHUB_CHUNK_POLICY_ID`. They are rebuilt
+  when the tracked file content changes, when the configured chunk policy
+  changes, or when the background worker finds an existing synced document
+  without matching chunks.
 - Policy chunks are precomputed in the per-jurisdiction
   `commons.data_policy_*_chunks` tables.
 - Legacy schema migrations are no longer part of the supported runtime.

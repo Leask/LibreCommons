@@ -427,8 +427,7 @@ def test_github_chunk_readiness_rejects_stale_mixed_chunks(monkeypatch):
             }]
         if f'FROM {github_repo.SYS_CHUNKS_TABLE}' in sql:
             assert params == (
-                'hash-current',
-                github_repo.GITHUB_CHUNK_POLICY_ID,
+                github_repo.build_github_chunk_content_hash('hash-current'),
                 'GitHub:ii/docs@main:guide.md',
             )
             return [{
@@ -478,7 +477,6 @@ def test_ensure_github_chunks_uses_atomic_replace(monkeypatch):
         markdown,
         *,
         content_hash='',
-        chunk_policy_id='',
         chunks=None,
         atomic_replace=False,
         dry_run=False,
@@ -487,7 +485,6 @@ def test_ensure_github_chunks_uses_atomic_replace(monkeypatch):
             'identifier': identifier,
             'markdown': markdown,
             'content_hash': content_hash,
-            'chunk_policy_id': chunk_policy_id,
             'chunks': chunks,
             'atomic_replace': atomic_replace,
             'dry_run': dry_run,
@@ -519,10 +516,12 @@ def test_ensure_github_chunks_uses_atomic_replace(monkeypatch):
     assert bool(result) is True
     assert captured['identifier'] == 'GitHub:ii/docs@main:guide.md'
     assert captured['atomic_replace'] is True
-    assert captured['chunk_policy_id'] == github_repo.GITHUB_CHUNK_POLICY_ID
     assert captured['chunks'] == ['# Guide']
-    assert captured['content_hash'] == github_repo.hash_github_document_content(
+    source_hash = github_repo.hash_github_document_content(
         '# Guide\n'
+    )
+    assert captured['content_hash'] == (
+        github_repo.build_github_chunk_content_hash(source_hash)
     )
 
 
@@ -544,8 +543,8 @@ def test_list_github_documents_needing_chunks_includes_stale_chunks():
 
     assert captured['kwargs'] == {'access_mode': 'read'}
     assert 'NOT EXISTS' in captured['sql']
-    assert 'chunk.content_hash <> doc.content_hash' in captured['sql']
-    assert 'chunk.chunk_policy_id <> %s' in captured['sql']
+    assert "'github_chunk:' || %s::text || ':'" in captured['sql']
+    assert 'chunk.chunk_policy_id' not in captured['sql']
     assert captured['params'] == (
         github_repo.GITHUB_CHUNK_POLICY_ID,
         github_repo.GITHUB_CHUNK_POLICY_ID,
