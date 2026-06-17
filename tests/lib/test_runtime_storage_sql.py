@@ -1,3 +1,5 @@
+from pathlib import Path
+
 from lib.sql import (
     build_api_key_storage_statements,
     build_get_chunk_readiness_stats_sql,
@@ -9,6 +11,9 @@ from lib.sql import (
     build_usage_storage_statements,
     build_worker_claim_storage_statements,
 )
+
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
 
 
 def test_upstream_gate_storage_declares_conflict_key():
@@ -104,6 +109,15 @@ def test_sys_chunks_runtime_storage_does_not_apply_hash_or_policy_migration():
     assert 'ADD COLUMN IF NOT EXISTS content_hash' not in joined
     assert 'ADD COLUMN IF NOT EXISTS chunk_policy_id' not in joined
     assert 'sys_chunks__document_id_content_hash__idx' not in joined
+
+
+def test_sys_chunks_bootstrap_does_not_add_policy_specific_index():
+    sql = (
+        REPO_ROOT / 'scripts' / 'bootstrap_commons_indexes.sql'
+    ).read_text(encoding='utf-8')
+
+    assert 'sys_chunks__document_id_content_hash__idx' in sql
+    assert 'sys_chunks__document_id_content_hash_policy__idx' not in sql
 
 
 def test_replace_document_chunks_sql_is_single_atomic_statement():
