@@ -794,7 +794,7 @@ CREATE TABLE commons.data_github_repo (
     repo text NOT NULL,
     branch text DEFAULT 'main'::text NOT NULL,
     enabled boolean DEFAULT true NOT NULL,
-    include_globs text[] DEFAULT ARRAY['*.md'::text, '*.markdown'::text, '*.mdx'::text] NOT NULL,
+    include_globs text[] DEFAULT ARRAY['*.md'::text, '*.markdown'::text, '*.mdx'::text, '*.txt'::text] NOT NULL,
     exclude_globs text[] DEFAULT ARRAY[]::text[] NOT NULL,
     last_seen_head_sha text,
     last_synced_head_sha text,

@@ -8,11 +8,27 @@ def test_should_track_github_path_respects_include_and_exclude():
     assert github_repo.should_track_github_path('README.md') is True
     assert github_repo.should_track_github_path('docs/guide.markdown') is True
     assert github_repo.should_track_github_path('docs/page.mdx') is True
+    assert github_repo.should_track_github_path('docs/notes.txt') is True
     assert github_repo.should_track_github_path('docs/image.png') is False
     assert github_repo.should_track_github_path(
         'docs/draft.md',
         include_globs=['*.md'],
         exclude_globs=['docs/*'],
+    ) is False
+
+
+def test_github_blob_size_allowed_enforces_max_bytes():
+    assert github_repo.github_blob_size_allowed(
+        github_repo.GitHubTreeBlob('notes.txt', 'blob', size=None),
+        max_bytes=10,
+    ) is True
+    assert github_repo.github_blob_size_allowed(
+        github_repo.GitHubTreeBlob('notes.txt', 'blob', size=10),
+        max_bytes=10,
+    ) is True
+    assert github_repo.github_blob_size_allowed(
+        github_repo.GitHubTreeBlob('notes.txt', 'blob', size=11),
+        max_bytes=10,
     ) is False
 
 
@@ -70,6 +86,8 @@ def test_register_github_repo_source_normalizes_inputs(monkeypatch):
     sql, params, kwargs = query_calls[0]
     assert 'INSERT INTO commons.data_github_repo' in sql
     assert 'ON CONFLICT (owner, repo, branch) DO UPDATE' in sql
+    assert 'last_synced_head_sha = CASE' in sql
+    assert 'last_synced_at = CASE' in sql
     assert params == (
         'intelligent-internet',
         'ii-commons-dev',
@@ -1043,6 +1061,7 @@ def test_github_sync_worker_noops_when_head_unchanged(monkeypatch):
             'docs_inserted': 0,
             'docs_updated': 0,
             'docs_unchanged': 0,
+            'docs_skipped': 0,
             'docs_removed': 0,
             'chunks_prepared': 0,
             'chunks_repaired': 0,
@@ -1063,6 +1082,7 @@ def test_github_sync_worker_noops_when_head_unchanged(monkeypatch):
                 'docs_inserted': 0,
                 'docs_updated': 0,
                 'docs_unchanged': 0,
+                'docs_skipped': 0,
                 'docs_removed': 0,
                 'chunks_prepared': 0,
                 'chunks_repaired': 0,
@@ -1293,6 +1313,7 @@ def test_github_sync_worker_skips_unchanged_fetch_and_deactivates_removed(
         'docs_inserted': 1,
         'docs_updated': 1,
         'docs_unchanged': 1,
+        'docs_skipped': 0,
         'docs_removed': 1,
         'chunks_prepared': 2,
         'chunks_repaired': 1,
@@ -1361,3 +1382,87 @@ def test_github_sync_worker_skips_unchanged_fetch_and_deactivates_removed(
             False,
         ),
     ]
+
+
+def test_github_sync_worker_skips_oversized_default_text_candidate(
+    monkeypatch,
+):
+    query_calls = []
+    execute_calls = []
+    document_fetches = []
+    content = '# Keep\nsmall doc'
+    blob_sha = github_repo.hash_github_document_content(content)
+
+    class FakeClient:
+        async def fetch_branch_head(self, owner, repo, branch):
+            assert (owner, repo, branch) == ('ii', 'docs', 'main')
+            return 'head-2'
+
+        async def fetch_repo_tree(self, owner, repo, head_sha):
+            assert (owner, repo, head_sha) == ('ii', 'docs', 'head-2')
+            return [
+                github_repo.GitHubTreeBlob('keep.md', blob_sha, size=20),
+                github_repo.GitHubTreeBlob(
+                    'large.txt',
+                    'large-blob',
+                    size=github_repo.GITHUB_DOCUMENT_MAX_BYTES + 1,
+                ),
+            ]
+
+        async def fetch_raw_text(self, owner, repo, ref, path):
+            document_fetches.append((owner, repo, ref, path))
+            return content
+
+    async def fake_query(sql, params=None, **kwargs):
+        query_calls.append((sql, params, kwargs))
+        if f'FROM {github_repo.GITHUB_DOCUMENT_TABLE}' in sql:
+            return []
+        if sql.startswith(f'UPDATE {github_repo.GITHUB_DOCUMENT_TABLE}') and 'RETURNING path' in sql:
+            return []
+        raise AssertionError(sql)
+
+    async def fake_execute(sql, params=None, **kwargs):
+        execute_calls.append((sql, params, kwargs))
+        return []
+
+    async def fake_prepare_chunks(
+        identifier,
+        *,
+        markdown=None,
+        content_hash='',
+        dry_run=False,
+    ):
+        return True
+
+    monkeypatch.setattr('lib.github_repo.GlobalConfig.DRYRUN', False)
+
+    worker = github_repo.GitHubRepoSyncWorker(
+        query_fn=fake_query,
+        execute_fn=fake_execute,
+        client=FakeClient(),
+        prepare_chunks_fn=fake_prepare_chunks,
+    )
+
+    result = asyncio.run(worker.sync_source({
+        'id': 'repo-1',
+        'owner': 'ii',
+        'repo': 'docs',
+        'branch': 'main',
+        'enabled': True,
+        'include_globs': [],
+        'exclude_globs': [],
+        'last_seen_head_sha': 'head-1',
+        'last_synced_head_sha': 'head-1',
+    }))
+
+    assert result['docs_seen'] == 2
+    assert result['docs_skipped'] == 1
+    assert result['docs_inserted'] == 1
+    assert document_fetches == [('ii', 'docs', 'head-2', 'keep.md')]
+    deactivations = [
+        params
+        for sql, params, _kwargs in query_calls
+        if sql.startswith(f'UPDATE {github_repo.GITHUB_DOCUMENT_TABLE}')
+        and 'NOT (path = ANY' in sql
+    ]
+    assert deactivations == [('repo-1', ['keep.md'])]

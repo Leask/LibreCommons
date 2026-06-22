@@ -149,16 +149,17 @@ index bootstrap before registering repos or starting `github-sync`.
 
 Set `GITHUB_TOKEN` for authenticated GitHub API limits when syncing private
 repos or larger public repos. Without a token, keep sync intervals conservative
-to stay within GitHub's unauthenticated API limits. `github-sync` also repairs
-previously synced GitHub documents whose current `content_hash` is missing from
-`commons.sys_chunks`; `GITHUB_CHUNK_REPAIR_LIMIT` controls the per-cycle repair
-batch size. GitHub markdown chunking uses a Markdown-aware heading policy with
-UTF-8 byte budgets (`GITHUB_DOCUMENT_CHUNK_TARGET_BYTES`,
-`GITHUB_DOCUMENT_CHUNK_MAX_BYTES`, and
-`GITHUB_DOCUMENT_CHUNK_OVERLAP_BLOCKS`). Each chunk row stores
-a policy-derived `content_hash`; when `GITHUB_CHUNK_POLICY_ID` changes,
-`github-sync` gradually rebuilds affected documents through the normal repair
-queue.
+to stay within GitHub's unauthenticated API limits. By default, GitHub sync
+tracks `.md`, `.markdown`, `.mdx`, and `.txt` files, skips blobs larger than
+`GITHUB_DOCUMENT_MAX_BYTES`, and only ingests text content that can be decoded
+as UTF-8. `github-sync` also repairs previously synced GitHub documents whose
+current `content_hash` is missing from `commons.sys_chunks`;
+`GITHUB_CHUNK_REPAIR_LIMIT` controls the per-cycle repair batch size. GitHub
+markdown chunking uses a Markdown-aware heading policy with UTF-8 byte budgets
+(`GITHUB_DOCUMENT_CHUNK_TARGET_BYTES`, `GITHUB_DOCUMENT_CHUNK_MAX_BYTES`, and
+`GITHUB_DOCUMENT_CHUNK_OVERLAP_BLOCKS`). Each chunk row stores a policy-derived
+`content_hash`; when `GITHUB_CHUNK_POLICY_ID` changes, `github-sync` gradually
+rebuilds affected documents through the normal repair queue.
 
 Preview GitHub chunking without writing rows:
 

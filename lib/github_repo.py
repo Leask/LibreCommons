@@ -61,8 +61,12 @@ GITHUB_REPO_TABLE = table_name('data_github_repo')
 GITHUB_DOCUMENT_TABLE = table_name('data_github_doc')
 SYS_CHUNKS_TABLE = table_name('sys_chunks')
 GITHUB_CHUNK_BM25_INDEX = index_name('sys_chunks__content__bm25_idx')
-DEFAULT_GITHUB_INCLUDE_GLOBS = ('*.md', '*.markdown', '*.mdx')
+DEFAULT_GITHUB_INCLUDE_GLOBS = ('*.md', '*.markdown', '*.mdx', '*.txt')
 DEFAULT_GITHUB_EXCLUDE_GLOBS: tuple[str, ...] = ()
+GITHUB_DOCUMENT_MAX_BYTES = max(
+    1,
+    int(os.getenv('GITHUB_DOCUMENT_MAX_BYTES', str(1024 * 1024))),
+)
 GITHUB_API_BASE_URL = os.getenv(
     'GITHUB_API_BASE_URL',
     'https://api.github.com',
@@ -108,10 +112,15 @@ _storage_ready = False
 _storage_lock = asyncio.Lock()
 
 
+class GitHubDocumentSkippedError(RuntimeError):
+    pass
+
+
 @dataclass(frozen=True)
 class GitHubTreeBlob:
     path: str
     blob_sha: str
+    size: int | None = None
 
 
 @dataclass(frozen=True)
@@ -221,6 +230,28 @@ def should_track_github_path(
     if any(fnmatch.fnmatch(normalized_path, pattern) for pattern in excludes):
         return False
     return True
+
+
+def github_blob_size_allowed(
+    blob: GitHubTreeBlob,
+    *,
+    max_bytes: int = GITHUB_DOCUMENT_MAX_BYTES,
+) -> bool:
+    if blob.size is None:
+        return True
+    return 0 <= int(blob.size) <= max_bytes
+
+
+def is_textual_github_content_type(content_type: str) -> bool:
+    normalized = str(content_type or '').split(';', 1)[0].strip().lower()
+    if not normalized:
+        return True
+    if normalized.startswith('text/'):
+        return True
+    return normalized in {
+        'application/octet-stream',
+        'application/x-empty',
+    }
 
 
 def derive_github_document_title(path: str, content: str) -> str:
@@ -483,6 +514,18 @@ async def register_github_repo_source(
         SET enabled = EXCLUDED.enabled,
             include_globs = EXCLUDED.include_globs,
             exclude_globs = EXCLUDED.exclude_globs,
+            last_synced_head_sha = CASE
+                WHEN data_github_repo.include_globs IS DISTINCT FROM EXCLUDED.include_globs
+                  OR data_github_repo.exclude_globs IS DISTINCT FROM EXCLUDED.exclude_globs
+                THEN NULL
+                ELSE data_github_repo.last_synced_head_sha
+            END,
+            last_synced_at = CASE
+                WHEN data_github_repo.include_globs IS DISTINCT FROM EXCLUDED.include_globs
+                  OR data_github_repo.exclude_globs IS DISTINCT FROM EXCLUDED.exclude_globs
+                THEN NULL
+                ELSE data_github_repo.last_synced_at
+            END,
             updated_at = CURRENT_TIMESTAMP
         RETURNING
             id::text AS id,
@@ -1481,7 +1524,17 @@ class GitHubRepoClient:
                 message=f'GitHub raw returned 429 for {owner}/{repo}:{path}',
             )
         response.raise_for_status()
-        return response.content.decode('utf-8')
+        content_type = response.headers.get('content-type', '')
+        if not is_textual_github_content_type(content_type):
+            raise GitHubDocumentSkippedError(
+                f'non-text GitHub raw content-type: {content_type}'
+            )
+        try:
+            return response.content.decode('utf-8')
+        except UnicodeDecodeError as exc:
+            raise GitHubDocumentSkippedError(
+                'GitHub raw content is not valid UTF-8'
+            ) from exc
 
     async def fetch_branch_head(
         self,
@@ -1525,7 +1578,13 @@ class GitHubRepoClient:
             blob_sha = str(node.get('sha') or '').strip()
             if not path or not blob_sha:
                 continue
-            results.append(GitHubTreeBlob(path=path, blob_sha=blob_sha))
+            raw_size = node.get('size')
+            size = int(raw_size) if raw_size is not None else None
+            results.append(GitHubTreeBlob(
+                path=path,
+                blob_sha=blob_sha,
+                size=size,
+            ))
         return results
 
 
@@ -1807,6 +1866,7 @@ class GitHubRepoSyncWorker:
             'docs_inserted': 0,
             'docs_updated': 0,
             'docs_unchanged': 0,
+            'docs_skipped': 0,
             'docs_removed': 0,
             'chunks_prepared': 0,
             'chunks_repaired': 0,
@@ -1855,6 +1915,20 @@ class GitHubRepoSyncWorker:
         seen_paths: list[str] = []
 
         for entry in candidate_entries:
+            if not github_blob_size_allowed(entry):
+                stats['docs_skipped'] += 1
+                logger.warning(
+                    'GitHub document skipped for %s/%s@%s:%s: '
+                    'blob size %s exceeds max bytes %s',
+                    owner,
+                    repo,
+                    branch,
+                    entry.path,
+                    entry.size,
+                    GITHUB_DOCUMENT_MAX_BYTES,
+                )
+                continue
+
             seen_paths.append(entry.path)
             current = existing_by_path.get(entry.path)
             source_url, raw_url = build_github_blob_urls(
@@ -1898,12 +1972,26 @@ class GitHubRepoSyncWorker:
                         stats['chunks_repaired'] += 1
                 continue
 
-            content = await self.client.fetch_raw_text(
-                owner,
-                repo,
-                head_sha,
-                entry.path,
-            )
+            try:
+                content = await self.client.fetch_raw_text(
+                    owner,
+                    repo,
+                    head_sha,
+                    entry.path,
+                )
+            except GitHubDocumentSkippedError as exc:
+                stats['docs_skipped'] += 1
+                seen_paths.pop()
+                logger.warning(
+                    'GitHub document skipped for %s/%s@%s:%s source_url=%s: %s',
+                    owner,
+                    repo,
+                    branch,
+                    entry.path,
+                    source_url,
+                    exc,
+                )
+                continue
             title = derive_github_document_title(entry.path, content)
             content_hash = entry.blob_sha
 
@@ -2041,6 +2129,7 @@ class GitHubRepoSyncWorker:
             'docs_inserted': 0,
             'docs_updated': 0,
             'docs_unchanged': 0,
+            'docs_skipped': 0,
             'docs_removed': 0,
             'chunks_prepared': 0,
             'chunks_repaired': 0,
