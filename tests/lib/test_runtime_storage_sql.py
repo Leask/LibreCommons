@@ -3,7 +3,6 @@ from pathlib import Path
 from lib.sql import (
     build_api_key_storage_statements,
     build_get_chunk_readiness_stats_sql,
-    build_github_repo_storage_statements,
     build_markdown_priority_queue_storage_statements,
     build_replace_document_chunks_sql,
     build_sys_chunks_storage_statements,
@@ -42,17 +41,6 @@ def test_worker_claim_storage_declares_conflict_key():
     joined = '\n'.join(statements)
 
     assert 'task_key TEXT PRIMARY KEY' in joined
-
-
-def test_github_storage_declares_final_upsert_constraints():
-    statements = build_github_repo_storage_statements(
-        repo_table_name='commons.data_github_repo',
-        document_table_name='commons.data_github_doc',
-    )
-    joined = '\n'.join(statements)
-
-    assert 'UNIQUE (owner, repo, branch)' in joined
-    assert 'UNIQUE (repo_id, path)' in joined
 
 
 def test_usage_storage_declares_conflict_keys():
@@ -111,6 +99,14 @@ def test_sys_chunks_bootstrap_declares_shared_bm25_index():
     assert 'ON commons.sys_chunks USING psql_bm25s (content)' in sql
     assert 'sys_chunks__document_id_content_hash__idx' in sql
     assert 'sys_chunks__document_id_content_hash_policy__idx' not in sql
+
+
+def test_github_bootstrap_omits_unused_doc_search_index():
+    sql = (
+        REPO_ROOT / 'scripts' / 'bootstrap_commons_indexes.sql'
+    ).read_text(encoding='utf-8')
+
+    assert 'data_github_doc__search__gin_idx' not in sql
 
 
 def test_replace_document_chunks_sql_is_single_atomic_statement():

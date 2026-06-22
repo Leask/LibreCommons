@@ -144,6 +144,9 @@ Register a tracked GitHub repo source:
 .venv/bin/python -m scripts.register_github_repo owner/repo --branch main
 ```
 
+GitHub repo ingestion tables are bootstrap-managed. Run the current schema and
+index bootstrap before registering repos or starting `github-sync`.
+
 Set `GITHUB_TOKEN` for authenticated GitHub API limits when syncing private
 repos or larger public repos. Without a token, keep sync intervals conservative
 to stay within GitHub's unauthenticated API limits. `github-sync` also repairs
@@ -207,8 +210,6 @@ Runtime-managed operational tables:
   - `commons.sys_cache`
 - hamster / source workers
   - `commons.sys_oai`
-  - `commons.data_github_repo`
-  - `commons.data_github_doc`
 - lazy shared infrastructure
   - `commons.sys_chunks`
   - `commons.sys_locks`

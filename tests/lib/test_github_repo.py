@@ -2,7 +2,6 @@ import asyncio
 
 from lib.document import document_markdown_key
 from lib import github_repo
-from lib.sql import build_github_repo_storage_statements
 
 
 def test_should_track_github_path_respects_include_and_exclude():
@@ -110,20 +109,34 @@ def test_register_github_repo_sources_supports_batch(monkeypatch):
     assert calls[1][1]['enabled'] is False
 
 
-def test_github_repo_storage_statements_are_final_schema_only():
-    statements = build_github_repo_storage_statements(
-        repo_table_name='commons.data_github_repo',
-        document_table_name='commons.data_github_doc',
-    )
-    joined = '\n'.join(statements)
+def test_ensure_github_repo_storage_checks_bootstrap_without_ddl(monkeypatch):
+    calls = []
 
-    assert 'CREATE TABLE IF NOT EXISTS commons.data_github_repo' in joined
-    assert 'CREATE TABLE IF NOT EXISTS commons.data_github_doc' in joined
-    assert 'DROP COLUMN' not in joined
-    assert 'DROP INDEX' not in joined
-    assert 'ADD COLUMN IF NOT EXISTS content_preview' not in joined
-    assert 'data_github_doc__vector' not in joined
-    assert 'CREATE EXTENSION IF NOT EXISTS vchord' not in joined
+    async def fake_execute(sql, params=None, **kwargs):
+        calls.append((sql, params, kwargs))
+        return [{
+            'repo_table': github_repo.GITHUB_REPO_TABLE,
+            'document_table': github_repo.GITHUB_DOCUMENT_TABLE,
+            'chunks_table': github_repo.SYS_CHUNKS_TABLE,
+        }]
+
+    monkeypatch.setattr(github_repo, '_storage_ready', False)
+    monkeypatch.setattr(github_repo, 'execute_query', fake_execute)
+
+    asyncio.run(github_repo.ensure_github_repo_storage())
+
+    assert len(calls) == 1
+    sql, params, kwargs = calls[0]
+    assert 'to_regclass' in sql
+    assert 'CREATE TABLE' not in sql
+    assert 'CREATE INDEX' not in sql
+    assert 'ALTER TABLE' not in sql
+    assert params == (
+        github_repo.GITHUB_REPO_TABLE,
+        github_repo.GITHUB_DOCUMENT_TABLE,
+        github_repo.SYS_CHUNKS_TABLE,
+    )
+    assert kwargs == {'access_mode': 'read'}
 
 
 def test_build_github_identifier_normalizes_path():
@@ -1302,11 +1315,12 @@ def test_github_sync_worker_skips_unchanged_fetch_and_deactivates_removed(
         for sql, params, kwargs in execute_calls
         if sql.startswith(f'DELETE FROM {github_repo.SYS_CHUNKS_TABLE}')
     ]
-    assert chunk_deletes[0] == (
-        f'DELETE FROM {github_repo.SYS_CHUNKS_TABLE} WHERE document_id = %s',
-        ('GitHub:ii/docs@main:changed.md',),
+    assert chunk_deletes == [(
+        f'DELETE FROM {github_repo.SYS_CHUNKS_TABLE} '
+        f'WHERE document_id = ANY(%s::text[])',
+        (['GitHub:ii/docs@main:removed.md'],),
         {'access_mode': 'primary'},
-    )
+    )]
     upserts = [
         (sql, params, kwargs)
         for sql, params, kwargs in execute_calls

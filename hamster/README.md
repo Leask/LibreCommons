@@ -88,7 +88,8 @@ python3 -m hamster --verbose
 
 ## Database ownership
 
-Hamster assumes the corpus tables already exist in `commons`.
+Hamster assumes corpus and GitHub ingestion tables already exist in `commons`.
+Provision them through the bootstrap SQL before running `github-sync`.
 
 It writes or maintains:
 

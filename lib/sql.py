@@ -929,91 +929,6 @@ def build_markdown_priority_queue_storage_statements(
     ]
 
 
-def build_github_repo_storage_statements(
-    *,
-    repo_table_name: str,
-    document_table_name: str,
-) -> list[str]:
-    return [
-        'CREATE EXTENSION IF NOT EXISTS pgcrypto',
-        f"""
-        CREATE TABLE IF NOT EXISTS {repo_table_name} (
-            id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-            owner TEXT NOT NULL,
-            repo TEXT NOT NULL,
-            branch TEXT NOT NULL DEFAULT 'main',
-            enabled BOOLEAN NOT NULL DEFAULT TRUE,
-            include_globs TEXT[] NOT NULL DEFAULT ARRAY[
-                '*.md',
-                '*.markdown',
-                '*.mdx'
-            ]::TEXT[],
-            exclude_globs TEXT[] NOT NULL DEFAULT ARRAY[]::TEXT[],
-            last_seen_head_sha TEXT NULL,
-            last_synced_head_sha TEXT NULL,
-            last_checked_at TIMESTAMPTZ NULL,
-            last_synced_at TIMESTAMPTZ NULL,
-            last_error_at TIMESTAMPTZ NULL,
-            last_error_message TEXT NULL,
-            created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
-            updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
-            UNIQUE (owner, repo, branch),
-            CHECK (btrim(owner) <> ''),
-            CHECK (btrim(repo) <> ''),
-            CHECK (btrim(branch) <> '')
-        )
-        """.strip(),
-        f"""
-        CREATE TABLE IF NOT EXISTS {document_table_name} (
-            id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-            repo_id UUID NOT NULL REFERENCES {repo_table_name}(id)
-                ON DELETE CASCADE,
-            path TEXT NOT NULL,
-            title TEXT NOT NULL DEFAULT '',
-            content_preview TEXT NOT NULL DEFAULT '',
-            content_hash TEXT NOT NULL,
-            blob_sha TEXT NOT NULL,
-            source_url TEXT NOT NULL,
-            raw_url TEXT NOT NULL,
-            commit_sha TEXT NOT NULL,
-            active BOOLEAN NOT NULL DEFAULT TRUE,
-            synced_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
-            updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
-            UNIQUE (repo_id, path),
-            CHECK (btrim(path) <> ''),
-            CHECK (btrim(content_hash) <> ''),
-            CHECK (btrim(blob_sha) <> ''),
-            CHECK (btrim(source_url) <> ''),
-            CHECK (btrim(raw_url) <> ''),
-            CHECK (btrim(commit_sha) <> '')
-        )
-        """.strip(),
-        f"""
-        CREATE INDEX IF NOT EXISTS data_github_repo__enabled_updated_at__idx
-        ON {repo_table_name} (enabled, updated_at)
-        """.strip(),
-        f"""
-        CREATE INDEX IF NOT EXISTS data_github_doc__repo_id_active_path__idx
-        ON {document_table_name} (repo_id, active, path)
-        """.strip(),
-        f"""
-        CREATE INDEX IF NOT EXISTS data_github_doc__active_updated_at__idx
-        ON {document_table_name} (active, updated_at)
-        """.strip(),
-        f"""
-        CREATE INDEX IF NOT EXISTS data_github_doc__search__gin_idx
-        ON {document_table_name}
-        USING GIN (
-            to_tsvector(
-                'english',
-                COALESCE(title, '') || ' ' || COALESCE(content_preview, '')
-            )
-        )
-        WHERE (active = TRUE)
-        """.strip(),
-    ]
-
-
 def build_worker_claim_storage_statements(
     *,
     table_name: str,
@@ -4331,7 +4246,6 @@ __all__ = [
     'build_hybrid_search_policy_sql',
     'build_hybrid_search_pubmed_sql',
     'build_increment_usage_sql',
-    'build_github_repo_storage_statements',
     'build_insert_api_key_sql',
     'build_insert_arxiv_metadata_sql',
     'build_list_api_keys_sql',

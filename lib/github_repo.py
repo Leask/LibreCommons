@@ -42,12 +42,7 @@ from lib.retrieval import (
     pack_document_meta,
     topic_query_text,
 )
-from lib.sql import (
-    build_github_repo_storage_statements,
-    build_sys_chunks_storage_statements,
-    hybrid_bm25_component_sql,
-    hybrid_vector_component_sql,
-)
+from lib.sql import hybrid_bm25_component_sql, hybrid_vector_component_sql
 from lib.upstream import (
     BACKGROUND_PRIORITY,
     UpstreamBusyError,
@@ -419,15 +414,35 @@ async def ensure_github_repo_storage() -> None:
         if _storage_ready:
             return
 
-        for statement in build_github_repo_storage_statements(
-            repo_table_name=GITHUB_REPO_TABLE,
-            document_table_name=GITHUB_DOCUMENT_TABLE,
-        ):
-            await execute_query(statement, access_mode='primary')
-        for statement in build_sys_chunks_storage_statements(
-            table_name=SYS_CHUNKS_TABLE,
-        ):
-            await execute_query(statement, access_mode='primary')
+        rows = await execute_query(
+            """
+            SELECT
+                to_regclass(%s) AS repo_table,
+                to_regclass(%s) AS document_table,
+                to_regclass(%s) AS chunks_table
+            """.strip(),
+            (
+                GITHUB_REPO_TABLE,
+                GITHUB_DOCUMENT_TABLE,
+                SYS_CHUNKS_TABLE,
+            ),
+            access_mode='read',
+        )
+        row = rows[0] if rows else {}
+        missing = [
+            label for label, key in (
+                (GITHUB_REPO_TABLE, 'repo_table'),
+                (GITHUB_DOCUMENT_TABLE, 'document_table'),
+                (SYS_CHUNKS_TABLE, 'chunks_table'),
+            )
+            if not row.get(key)
+        ]
+        if missing:
+            raise RuntimeError(
+                'GitHub storage is not bootstrapped; missing '
+                f'{", ".join(missing)}. Run the Commons schema/bootstrap '
+                'migration before starting GitHub repo ingestion.'
+            )
         _storage_ready = True
 
 
@@ -862,17 +877,6 @@ async def ensure_github_document_chunks_ready(
             identifier,
             GITHUB_CHUNK_POLICY_ID,
             list(chunk_result.warnings),
-        )
-
-    if readiness.get('total_count', 0) > 0 and not dry_run:
-        await execute_query(
-            f'DELETE FROM {SYS_CHUNKS_TABLE} WHERE document_id = %s',
-            (identifier,),
-            access_mode='primary',
-        )
-        logger.warning(
-            'Deleted stale GitHub chunks before background repair: %s',
-            identifier,
         )
 
     await prepare_document_chunks_for_markdown(
@@ -1904,23 +1908,6 @@ class GitHubRepoSyncWorker:
             content_hash = entry.blob_sha
 
             if not GlobalConfig.DRYRUN:
-                if (
-                    current is not None
-                    and str(current.get('content_hash') or '').strip()
-                    != content_hash
-                ):
-                    await self.execute_fn(
-                        f'DELETE FROM {SYS_CHUNKS_TABLE} WHERE document_id = %s',
-                        (
-                            build_github_identifier(
-                                owner,
-                                repo,
-                                branch,
-                                entry.path,
-                            ),
-                        ),
-                        access_mode='primary',
-                    )
                 await _cache_github_markdown_best_effort(
                     standard_id,
                     content,

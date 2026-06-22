@@ -76,7 +76,7 @@ There are three kinds of tables:
     contract
   - includes `vector rabitq8(256) NOT NULL`
 
-## Runtime ingestion tables
+## Bootstrap-managed ingestion tables
 
 ### GitHub repo sources
 
@@ -99,6 +99,10 @@ There are three kinds of tables:
     vectors are intentionally not stored for GitHub documents
   - supports API lookup by canonical identifier:
     `GitHub:<owner>/<repo>@<branch>:<path>`
+
+These tables are part of the explicit bootstrap schema. Runtime GitHub API and
+hamster paths validate that they exist, but they do not create or migrate these
+tables.
 
 ## Runtime operational tables
 
@@ -210,8 +214,8 @@ Runtime initialization remains narrow:
 - `python3 -m hamster`
   - connects to PostgreSQL
   - ensures `commons.sys_oai` through the active OAI worker path
-  - ensures `commons.data_github_repo` and `commons.data_github_doc`
-    through the active GitHub sync worker path
+  - writes GitHub sync state only after `commons.data_github_repo` and
+    `commons.data_github_doc` have been provisioned by bootstrap SQL
 - runtime fetch/chunk paths
   - ensure `commons.sys_chunks` and `commons.sys_locks` lazily
 
