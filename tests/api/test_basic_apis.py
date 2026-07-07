@@ -414,5 +414,8 @@ async def test_mcp_markdown_json(api_server):
     structured = result.structuredContent or {}
     assert "markdown" in structured
     assert isinstance(structured["markdown"], str)
+    assert structured.get("_context", {}).get("profile") == "compact"
+    assert isinstance(structured.get("start_char"), int)
+    assert isinstance(structured.get("end_char"), int)
     warnings = api_server.drain_warnings()
     assert not warnings, f"Server emitted warnings/errors: {'; '.join(warnings)}"

@@ -611,6 +611,7 @@ def test_serialize_policy_tool_result_uses_template_fields():
         'publish_date': '2026-04-27',
         'journal': 'agency-source',
         'url': 'https://example.com/doc',
+        'url_source': 'https://example.com/source',
         'extended': {
             'issuing_body': 'Example Agency',
             'jurisdiction_code': 'US-CA',
