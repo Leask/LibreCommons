@@ -12,7 +12,7 @@ class _DummyCursorContext:
     async def __aenter__(self):
         return object()
 
-    async def __aexit__(self, exc_type, exc, tb):
+    async def __aexit__(self, _exc_type, _exc, _tb):
         return False
 
 
@@ -26,7 +26,7 @@ class _DummyConnectionContext:
     async def __aenter__(self):
         return _DummyConnection()
 
-    async def __aexit__(self, exc_type, exc, tb):
+    async def __aexit__(self, _exc_type, _exc, _tb):
         return False
 
 

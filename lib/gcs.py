@@ -4,20 +4,6 @@ import re
 GCS_ARXIV_BUCKET = 'arxiv-dataset'
 
 
-def get_public_blob_path_and_url(
-    bucket_name,
-    file_hash,
-    ext,
-    prefix,
-):
-    blob_path = f'{prefix}/{file_hash[:2]}/{file_hash[2:4]}/{file_hash}.{ext}'
-    if '.' in bucket_name:
-        public_url = f'https://{bucket_name}/{blob_path}'
-    else:
-        public_url = f'https://storage.googleapis.com/{bucket_name}/{blob_path}'
-    return blob_path, public_url
-
-
 def build_arxiv_pdf_url(paper_id: str, version: str = 'v1') -> str:
     if re.match(r'^\d{4}\.', paper_id):
         yymm = paper_id.split('.')[0]
@@ -45,5 +31,4 @@ def build_arxiv_pdf_url(paper_id: str, version: str = 'v1') -> str:
 __all__ = [
     'GCS_ARXIV_BUCKET',
     'build_arxiv_pdf_url',
-    'get_public_blob_path_and_url',
 ]

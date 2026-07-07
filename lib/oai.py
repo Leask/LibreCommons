@@ -279,7 +279,7 @@ class BaseOAIHarvester(ABC, Generic[RecordType]):
                 self.dataset_name,
                 self._yesterday(),
             )
-            operations = self._handle_dryrun_ops('Dryrun: no operations to execute.')
+            operations = self._handle_dryrun_ops()
             return None, operations
 
         if not GlobalConfig.DRYRUN:
@@ -295,9 +295,7 @@ class BaseOAIHarvester(ABC, Generic[RecordType]):
         try:
             stats = await self.process_task(task)
             self.log_task_complete(stats)
-            operations = self._handle_dryrun_ops(
-                'Dryrun: cycle completed (no operations recorded).'
-            )
+            operations = self._handle_dryrun_ops()
             return stats, operations
         finally:
             if not GlobalConfig.DRYRUN:
@@ -642,7 +640,7 @@ class BaseOAIHarvester(ABC, Generic[RecordType]):
                 json.dumps(self.serialize_record(record), ensure_ascii=False),
             )
 
-    def _handle_dryrun_ops(self, empty_message: str) -> List[dict]:
+    def _handle_dryrun_ops(self) -> List[dict]:
         if not GlobalConfig.DRYRUN or self.operations is None:
             return []
         had_ops = bool(self.operations)

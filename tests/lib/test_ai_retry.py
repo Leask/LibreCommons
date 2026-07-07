@@ -55,8 +55,9 @@ class _FakeResponsesStream:
         self.calls += 1
         if self.calls == 1:
             async def failing_stream():
+                for item in ():
+                    yield item
                 raise httpx.ReadTimeout('temporary overload')
-                yield None
 
             return failing_stream()
 

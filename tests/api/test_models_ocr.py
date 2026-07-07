@@ -21,7 +21,7 @@ class _FakeClient:
     async def __aenter__(self):
         return self
 
-    async def __aexit__(self, exc_type, exc, tb):
+    async def __aexit__(self, _exc_type, _exc, _tb):
         return False
 
     async def post(self, api_url, headers=None, json=None, timeout=None):

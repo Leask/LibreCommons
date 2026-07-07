@@ -111,12 +111,9 @@ lib/                # Library files
 ├── auth.ts         # Authentication
 └── utils.ts        # Utility functions
 public/             # Public assets
-├── file.svg
-├── globe.svg
-├── next.svg
-├── placeholder-image.png
-├── vercel.svg
-└── window.svg
+├── logo-default.png
+├── logo-ii-2025.png
+└── logo-sage.png
 ```
 
 ## Home Page

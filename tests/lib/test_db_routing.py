@@ -12,7 +12,7 @@ class _DummyCursorContext:
     async def __aenter__(self):
         return object()
 
-    async def __aexit__(self, exc_type, exc, tb):
+    async def __aexit__(self, _exc_type, _exc, _tb):
         return False
 
 
@@ -26,7 +26,7 @@ class _DummyConnectionContext:
     async def __aenter__(self):
         return _DummyConnection()
 
-    async def __aexit__(self, exc_type, exc, tb):
+    async def __aexit__(self, _exc_type, _exc, _tb):
         return False
 
 
@@ -64,7 +64,7 @@ class _BufferedCursorContext:
     async def __aenter__(self):
         return self.cursor
 
-    async def __aexit__(self, exc_type, exc, tb):
+    async def __aexit__(self, _exc_type, _exc, _tb):
         return False
 
 
@@ -88,7 +88,7 @@ class _BufferedConnectionContext:
         self.pool.last_connection = self.conn
         return self.conn
 
-    async def __aexit__(self, exc_type, exc, tb):
+    async def __aexit__(self, _exc_type, _exc, _tb):
         self.conn.closed = True
         return False
 
@@ -143,7 +143,7 @@ class _RecordingCursorContext:
     async def __aenter__(self):
         return self.cursor
 
-    async def __aexit__(self, exc_type, exc, tb):
+    async def __aexit__(self, _exc_type, _exc, _tb):
         return False
 
 
@@ -163,7 +163,7 @@ class _RecordingConnectionContext:
     async def __aenter__(self):
         return _RecordingConnection(self.cursor)
 
-    async def __aexit__(self, exc_type, exc, tb):
+    async def __aexit__(self, _exc_type, _exc, _tb):
         return False
 
 
