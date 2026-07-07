@@ -1,7 +1,10 @@
+import pytest
+
 from lib.disclosure import (
     bounded_markdown_response,
     compact_search_documents,
     normalize_profile,
+    source_from_tool_name,
 )
 
 
@@ -102,3 +105,11 @@ def test_normalize_profile_accepts_agent_alias():
     assert normalize_profile(None, 'full') == 'full'
     assert normalize_profile('agent', 'full') == 'compact'
     assert normalize_profile('raw', 'compact') == 'full'
+
+
+def test_unknown_disclosure_source_fails_closed():
+    with pytest.raises(ValueError, match='Unsupported disclosure source'):
+        compact_search_documents([], source='unknown')
+
+    with pytest.raises(ValueError, match='Unsupported search tool'):
+        source_from_tool_name('unknown_tool')

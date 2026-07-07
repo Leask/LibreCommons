@@ -19,6 +19,11 @@ SEARCH_TOOL_NAMES = {
     'query_pubmed_tool',
     'query_policy_tool',
 }
+TOOL_SOURCE_MAP = {
+    'query_arxiv_tool': 'arxiv',
+    'query_pubmed_tool': 'pubmed',
+    'query_policy_tool': 'policy',
+}
 
 ARXIV_COMPACT_KEYS = (
     'id',
@@ -160,11 +165,10 @@ def compact_extended_field(value: Any, source: str) -> dict[str, Any]:
 
 
 def source_from_tool_name(tool_name: str) -> str:
-    if tool_name == 'query_pubmed_tool':
-        return 'pubmed'
-    if tool_name == 'query_policy_tool':
-        return 'policy'
-    return 'arxiv'
+    try:
+        return TOOL_SOURCE_MAP[tool_name]
+    except KeyError as exc:
+        raise ValueError(f'Unsupported search tool: {tool_name}') from exc
 
 
 def compact_keys_for_source(source: str) -> tuple[str, ...]:
@@ -172,7 +176,9 @@ def compact_keys_for_source(source: str) -> tuple[str, ...]:
         return PUBMED_COMPACT_KEYS
     if source == 'policy':
         return POLICY_COMPACT_KEYS
-    return ARXIV_COMPACT_KEYS
+    if source == 'arxiv':
+        return ARXIV_COMPACT_KEYS
+    raise ValueError(f'Unsupported disclosure source: {source}')
 
 
 def compact_search_result_entry(
@@ -210,6 +216,7 @@ def compact_search_documents(
         MAX_COMPACT_ITEMS,
     )
     char_limit = normalize_text_chars(text_chars, DEFAULT_COMPACT_TEXT_CHARS)
+    compact_keys_for_source(source)
     compact_documents: list[Any] = []
     for item in documents[:item_limit]:
         if isinstance(item, Mapping):
