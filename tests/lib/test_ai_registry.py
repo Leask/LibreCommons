@@ -119,6 +119,7 @@ def test_query_arxiv_tool_schema_exposes_compact_filter_fields():
             'organizations',
             'date_range_start',
             'date_range_end',
+            'fields',
         ]
         assert parameters['required'] == ['topic', 'max_results']
         assert parameters['properties']['topic']['type'] == 'array'
@@ -126,12 +127,16 @@ def test_query_arxiv_tool_schema_exposes_compact_filter_fields():
         assert parameters['properties']['organizations']['default'] is None
         assert parameters['properties']['date_range_start']['default'] is None
         assert parameters['properties']['date_range_end']['default'] is None
+        assert parameters['properties']['fields']['default'] is None
         assert 'cs.AI' in function_tool['description']
         assert 'Computer Vision and Pattern Recognition' in (
             function_tool['description']
         )
         assert 'Use carefully' in (
             parameters['properties']['categories']['description']
+        )
+        assert 'specific metadata' in (
+            parameters['properties']['fields']['description']
         )
     finally:
         tools[:] = original_tools
@@ -157,10 +162,12 @@ def test_query_policy_tool_schema_exposes_jurisdiction_filter():
             'topic',
             'max_results',
             'jurisdictions',
+            'fields',
         ]
         assert parameters['required'] == ['topic', 'max_results']
         assert parameters['properties']['topic']['type'] == 'array'
         assert parameters['properties']['jurisdictions']['default'] is None
+        assert parameters['properties']['fields']['default'] is None
         jurisdiction_schema = parameters['properties']['jurisdictions']
         jurisdiction_items = jurisdiction_schema['anyOf'][0]['items']
         assert jurisdiction_items['$ref'] == '#/$defs/PolicyJurisdiction'

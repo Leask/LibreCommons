@@ -189,7 +189,7 @@ def api_server() -> Iterator[APIServerHandle]:
     print("\n[SETUP] Starting API server process...")
     with log_path.open("w", encoding="utf-8") as stdout_file:
         proc = subprocess.Popen(
-            ["python3", str(SERVER_ENTRYPOINT)],
+            [sys.executable, str(SERVER_ENTRYPOINT)],
             cwd=str(REPO_ROOT),
             env=env,
             stdout=stdout_file,

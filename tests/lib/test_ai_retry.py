@@ -7,6 +7,7 @@ from types import SimpleNamespace
 
 import httpx
 
+from lib.disclosure import SearchToolDocuments
 import lib.llm as shared_llm
 
 
@@ -534,6 +535,35 @@ def test_serialize_tool_result_compacts_search_documents():
     assert parsed[0]['abstract'].endswith('...[truncated]')
 
 
+def test_serialize_tool_result_uses_requested_fields():
+    documents = SearchToolDocuments(
+        [{
+            'id': 'arXiv:1234.56789',
+            'title': 'Test title',
+            'abstract': 'summary',
+            'introduction': 'b' * 3000,
+            'citation_count': 9,
+            'license': 'CC BY',
+        }],
+        fields=['citation_count', 'license', 'introduction'],
+    )
+
+    payload = shared_llm._serialize_tool_result(  # type: ignore[attr-defined]
+        documents,
+        tool_name='query_arxiv_tool',
+    )
+    parsed = json.loads(payload)
+
+    assert list(parsed[0].keys()) == [
+        'id',
+        'title',
+        'citation_count',
+        'license',
+        'introduction',
+    ]
+    assert parsed[0]['introduction'].endswith('...[truncated]')
+
+
 def test_serialize_pubmed_tool_result_uses_template_fields():
     payload = shared_llm._serialize_tool_result(  # type: ignore[attr-defined]
         [{
@@ -611,6 +641,7 @@ def test_serialize_policy_tool_result_uses_template_fields():
         'publish_date': '2026-04-27',
         'journal': 'agency-source',
         'url': 'https://example.com/doc',
+        'url_source': 'https://example.com/source',
         'extended': {
             'issuing_body': 'Example Agency',
             'jurisdiction_code': 'US-CA',

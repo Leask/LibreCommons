@@ -59,12 +59,18 @@ from lib.policy import (
 from api.lifecycle import clean, init
 from fastmcp import FastMCP
 from fastapi.responses import PlainTextResponse, RedirectResponse
-from fastapi import Depends, FastAPI, HTTPException, Request, Response
+from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response
 from contextlib import AsyncExitStack, asynccontextmanager
 from api.auth.usage import UsageLimitExceeded, record_search_usage
 from api.auth.llm import LLMTokenBypassMiddleware
 from api.auth.a2a_api_key_middleware import A2ABearerAuthMiddleware
 from api.auth.service import AuthLevel, AuthManager, setup_auth
+from lib.disclosure import (
+    DEFAULT_MARKDOWN_MAX_CHARS,
+    compact_search_documents,
+    bounded_markdown_response,
+    normalize_profile,
+)
 
 import warnings
 import logging
@@ -341,6 +347,10 @@ def _default_policy_options() -> QueryConfigurationPolicy:
 class TextRequestArxiv(BaseModel):
     topic: str
     max_results: int = 20
+    profile: Optional[str] = None
+    max_items: Optional[int] = None
+    abstract_chars: Optional[int] = None
+    fields: Optional[List[str]] = None
     options: QueryConfigurationArxiv = Field(
         default_factory=_default_arxiv_options
     )
@@ -366,6 +376,10 @@ class TextRequestArxiv(BaseModel):
 class TextRequestPubMed(BaseModel):
     topic: str
     max_results: int = 20
+    profile: Optional[str] = None
+    max_items: Optional[int] = None
+    abstract_chars: Optional[int] = None
+    fields: Optional[List[str]] = None
     options: QueryConfigurationPubMed = Field(
         default_factory=_default_pubmed_options
     )
@@ -391,6 +405,10 @@ class TextRequestPubMed(BaseModel):
 class TextRequestPolicy(BaseModel):
     topic: str
     max_results: int = 20
+    profile: Optional[str] = None
+    max_items: Optional[int] = None
+    abstract_chars: Optional[int] = None
+    fields: Optional[List[str]] = None
     options: QueryConfigurationPolicy = Field(
         default_factory=_default_policy_options
     )
@@ -411,75 +429,89 @@ class TextRequestPolicy(BaseModel):
     )
 
 
-class SearchPaperResultItem(BaseModel):
-    id: str
-    doi: str
-    title: str
-    abstract: str
-    introduction: str
-    authors: List[str]
-    organizations: List[str]
-    categories: List[str]
-    publish_date: Optional[str]
-    journal: str
-    license: str
-    url: str
-    url_source: str
-    url_markdown: str
-    extended: Dict[str, Any]
+class SearchDocumentItem(BaseModel):
+    id: Optional[str] = None
+    doi: Optional[str] = None
+    title: Optional[str] = None
+    abstract: Optional[str] = None
+    introduction: Optional[str] = None
+    authors: Optional[List[str]] = None
+    organizations: Optional[List[str]] = None
+    categories: Optional[List[str]] = None
+    publish_date: Optional[str] = None
+    journal: Optional[str] = None
+    license: Optional[str] = None
+    url: Optional[str] = None
+    url_source: Optional[str] = None
+    url_markdown: Optional[str] = None
+    citation_count: Optional[int] = None
+    extended: Optional[Dict[str, Any]] = None
     model_config = ConfigDict(extra='allow')
 
 
 class SearchDocumentsResp(BaseModel):
-    documents: List[SearchPaperResultItem]
+    documents: List[SearchDocumentItem]
+    context: Optional[Dict[str, Any]] = Field(default=None, alias='_context')
     model_config = ConfigDict(
+        populate_by_name=True,
+        extra='allow',
         json_schema_extra={
-            "example": {
-                "documents": [
+            'example': {
+                'documents': [
                     {
-                        "id": "arXiv:2209.00001",
-                        "doi": "10.48550/arXiv.2209.XXXXX",
-                        "title": "Example Title",
-                        "abstract": "Example abstract describing the paper.",
-                        "introduction": "Example introduction text...",
-                        "authors": [
-                            "Example Author 1",
-                            "Example Author 2"
-                        ],
-                        "organizations": ["Example Lab"],
-                        "categories": ["cs.AI", "cs.LG"],
-                        "publish_date": "2024-05-00",
-                        "journal": "Example Journal",
-                        "license": "http://creativecommons.org/licenses/by/4.0/",
-                        "url": "https://commons.ii.inc/documents/arXiv:2209.00001",
-                        "url_source": "https://arxiv.org/abs/2209.00001",
-                        "url_markdown": (
-                            "https://example/api/markdown/plain/"
-                            "arXiv:2209.00001"
+                        'id': 'arXiv:2209.00001',
+                        'title': 'Example Title',
+                        'abstract': 'Example abstract describing the paper.',
+                        'authors': ['Example Author 1', 'Example Author 2'],
+                        'organizations': ['Example Lab'],
+                        'categories': ['cs.AI', 'cs.LG'],
+                        'publish_date': '2024-05-01',
+                        'citation_count': 12,
+                        'doi': '10.48550/arXiv.2209.00001',
+                        'url_source': 'https://arxiv.org/abs/2209.00001',
+                        'url_markdown': (
+                            'https://example/api/markdown/plain/'
+                            'arXiv:2209.00001'
                         ),
-                        "extended": {
-                            "submitter": "Example Submitter",
-                            "citation_count": 12,
-                            "report_no": "",
-                            "versions": ["v1", "v2"],
-                            "url_pdf": "https://arxiv.org/pdf/2209.XXXXX",
-                            "comments": "Example comments",
-                            "title_bm25_score": 0.42,
-                            "abstract_bm25_score": 0.55,
-                            "introduction_bm25_score": 0.37,
-                            "abstract_vector_distance": 0.12,
-                            "abstract_vector_similarity": 0.88,
-                            "introduction_vector_distance": 0.33,
-                            "introduction_vector_similarity": 0.67,
-                            "citation_score": 0.64,
-                            "date_score": 0.91,
-                            "fusion_score": 0.82,
-                            "rank_score": 0.8
-                        }
                     }
-                ]
+                ],
+                '_context': {
+                    'profile': 'compact',
+                    'truncated': False,
+                    'returned_fields': [
+                        'id',
+                        'title',
+                        'abstract',
+                        'authors',
+                        'organizations',
+                        'categories',
+                        'publish_date',
+                        'citation_count',
+                        'doi',
+                        'url',
+                        'url_source',
+                        'url_markdown',
+                    ],
+                    'available_fields': [
+                        'id',
+                        'title',
+                        'abstract',
+                        'authors',
+                        'organizations',
+                        'categories',
+                        'publish_date',
+                        'citation_count',
+                        'doi',
+                        'url',
+                        'url_source',
+                        'url_markdown',
+                        'introduction',
+                        'license',
+                    ],
+                    'full_available': True,
+                },
             }
-        }
+        },
     )
 
 
@@ -516,8 +548,14 @@ class KnowledgeCutoffResponse(BaseModel):
     )
 
 
-class GetMarkdown(BaseModel):
+class BoundedMarkdownResponse(BaseModel):
     markdown: str
+    start_char: Optional[int] = None
+    end_char: Optional[int] = None
+    truncated: Optional[bool] = None
+    next_start_char: Optional[int] = None
+    context: Optional[Dict[str, Any]] = Field(default=None, alias='_context')
+    model_config = ConfigDict(populate_by_name=True, extra='allow')
 
 
 class MetaResponse(BaseModel):
@@ -545,6 +583,63 @@ def _join_path_prefix(base_path: str, child_path: str) -> str:
     if child == '/':
         return base
     return f'{base}{child}'
+
+
+def _format_search_response(
+    *,
+    source: str,
+    documents: list[Any],
+    request: Any,
+    default_profile: str,
+):
+    profile = normalize_profile(getattr(request, 'profile', None), default_profile)
+    fields = getattr(request, 'fields', None)
+    if profile == 'full':
+        if fields:
+            raise ValueError('fields is only supported with compact profile')
+        return {'documents': documents}
+
+    payload = compact_search_documents(
+        documents,
+        source=source,
+        max_items=getattr(request, 'max_items', None),
+        text_chars=getattr(request, 'abstract_chars', None),
+        fields=fields,
+        include_context=True,
+    )
+    return payload
+
+
+def _format_markdown_response(
+    *,
+    markdown: str,
+    profile: Optional[str],
+    default_profile: str,
+    start_char: int,
+    max_chars: Optional[int],
+    full: bool,
+):
+    if full:
+        effective_profile = 'full'
+    else:
+        effective_profile = normalize_profile(profile, default_profile)
+
+    if (
+        effective_profile == 'full'
+        and profile is None
+        and not full
+        and not start_char
+        and max_chars is None
+    ):
+        return {'markdown': markdown}
+
+    payload = bounded_markdown_response(
+        markdown,
+        start_char=start_char,
+        max_chars=max_chars or DEFAULT_MARKDOWN_MAX_CHARS,
+        profile=effective_profile,
+    )
+    return payload
 
 
 @asynccontextmanager
@@ -905,6 +1000,7 @@ async def preview_document(document_id: str, refresh: bool = False):
 @app.post(
     "/api/query/arxiv",
     response_model=SearchDocumentsResp,
+    response_model_exclude_none=True,
     tags=["query", "arxiv", "paper", "search", "topic"],
     operation_id="query_arxiv_papers",
 )
@@ -924,6 +1020,19 @@ async def query_arxiv(
     Raises:
         HTTPException: If services are not initialized or search fails
     """
+    return await _query_arxiv_endpoint(
+        request,
+        auth_user,
+        default_profile='full',
+    )
+
+
+async def _query_arxiv_endpoint(
+    request: TextRequestArxiv,
+    auth_user: dict,
+    *,
+    default_profile: str,
+):
     try:
         auth_level = _resolve_auth_level(auth_user)
 
@@ -948,7 +1057,14 @@ async def query_arxiv(
                 )
             except UsageLimitExceeded as exc:
                 _raise_quota_exception(exc)
-        return {"documents": papers}
+        return _format_search_response(
+            source='arxiv',
+            documents=papers,
+            request=request,
+            default_profile=default_profile,
+        )
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
     except HTTPException:
         raise
     except Exception as e:
@@ -962,6 +1078,7 @@ async def query_arxiv(
 @app.post(
     "/api/query/pubmed",
     response_model=SearchDocumentsResp,
+    response_model_exclude_none=True,
     tags=["query", "pubmed", "paper", "search", "topic"],
     operation_id="query_pubmed_articles",
 )
@@ -981,6 +1098,19 @@ async def query_pubmed(
     Raises:
         HTTPException: If services are not initialized or search fails
     """
+    return await _query_pubmed_endpoint(
+        request,
+        auth_user,
+        default_profile='full',
+    )
+
+
+async def _query_pubmed_endpoint(
+    request: TextRequestPubMed,
+    auth_user: dict,
+    *,
+    default_profile: str,
+):
     try:
         auth_level = _resolve_auth_level(auth_user)
 
@@ -1008,8 +1138,15 @@ async def query_pubmed(
             except UsageLimitExceeded as exc:
                 _raise_quota_exception(exc)
 
-        return {"documents": articles}
+        return _format_search_response(
+            source='pubmed',
+            documents=articles,
+            request=request,
+            default_profile=default_profile,
+        )
 
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
     except HTTPException:
         raise
     except Exception as e:
@@ -1023,6 +1160,7 @@ async def query_pubmed(
 @app.post(
     "/api/query/policy",
     response_model=SearchDocumentsResp,
+    response_model_exclude_none=True,
     tags=["query", "policy", "legal", "search", "topic"],
     operation_id="query_policy_documents",
 )
@@ -1042,6 +1180,8 @@ async def query_policy(
 async def _query_policy_endpoint(
     request: TextRequestPolicy,
     auth_user: dict,
+    *,
+    default_profile: str = 'full',
 ):
     options = request.options.model_copy(deep=True)
     try:
@@ -1071,8 +1211,15 @@ async def _query_policy_endpoint(
             except UsageLimitExceeded as exc:
                 _raise_quota_exception(exc)
 
-        return {"documents": documents}
+        return _format_search_response(
+            source='policy',
+            documents=documents,
+            request=request,
+            default_profile=default_profile,
+        )
 
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
     except HTTPException:
         raise
     except Exception as e:
@@ -1192,9 +1339,16 @@ async def get_md_plain(identifier: str):
     "/api/markdown/json/{identifier:path}",
     tags=["get", "markdown", "arxiv", "pubmed", "policy", "json"],
     operation_id="get_markdown_json",
-    response_model=GetMarkdown,
+    response_model=BoundedMarkdownResponse,
+    response_model_exclude_none=True,
 )
-async def get_md_json(identifier: str):
+async def get_md_json(
+    identifier: str,
+    profile: Optional[str] = Query(default=None),
+    start_char: int = Query(default=0, ge=0),
+    max_chars: Optional[int] = Query(default=None, ge=1),
+    full: bool = Query(default=False),
+):
     """
     Get an article's markdown as JSON by its unified identifier.
     Format examples: 'DOI:10.xxxx/yyyy', 'arXiv:2501.01234',
@@ -1203,6 +1357,25 @@ async def get_md_json(identifier: str):
     'Policy:US-WA:<document_id>'.
     Returns a JSON object with the markdown content.
     """
+    return await _get_md_json_endpoint(
+        identifier,
+        profile=profile,
+        start_char=start_char,
+        max_chars=max_chars,
+        full=full,
+        default_profile='full',
+    )
+
+
+async def _get_md_json_endpoint(
+    identifier: str,
+    *,
+    profile: Optional[str],
+    start_char: int,
+    max_chars: Optional[int],
+    full: bool,
+    default_profile: str,
+):
     try:
         _, markdown = await get_markdown_by_id(identifier, return_content=True)
         if markdown is None:
@@ -1210,7 +1383,14 @@ async def get_md_json(identifier: str):
                 status_code=404,
                 detail=f"Content not found for identifier: {identifier}",
             )
-        return {"markdown": markdown}
+        return _format_markdown_response(
+            markdown=markdown,
+            profile=profile,
+            default_profile=default_profile,
+            start_char=start_char,
+            max_chars=max_chars,
+            full=full,
+        )
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
     except HTTPException:
@@ -1242,33 +1422,89 @@ async def get_session_with_history(session_id: str, limit: int = 300):
         raise HTTPException(status_code=500, detail=str(e))
 
 
-# A separate FastAPI app for MCP so we can control which endpoints
-# are exposed as MCP tools (exclude markdown endpoints).
+# A separate FastAPI app for MCP so we can control tool defaults independently
+# from REST, especially for agent-safe compact/bounded responses.
+async def mcp_query_arxiv(
+    request: TextRequestArxiv,
+    auth_user: dict = Depends(auth_manager.auth_dependency(QUERY_AUTH_METHODS)),
+):
+    return await _query_arxiv_endpoint(
+        request,
+        auth_user,
+        default_profile='compact',
+    )
+
+
+async def mcp_query_pubmed(
+    request: TextRequestPubMed,
+    auth_user: dict = Depends(auth_manager.auth_dependency(QUERY_AUTH_METHODS)),
+):
+    return await _query_pubmed_endpoint(
+        request,
+        auth_user,
+        default_profile='compact',
+    )
+
+
+async def mcp_query_policy(
+    request: TextRequestPolicy,
+    auth_user: dict = Depends(auth_manager.auth_dependency(QUERY_AUTH_METHODS)),
+):
+    return await _query_policy_endpoint(
+        request,
+        auth_user,
+        default_profile='compact',
+    )
+
+
+async def mcp_get_md_json(
+    identifier: str,
+    profile: Optional[str] = Query(default=None),
+    start_char: int = Query(default=0, ge=0),
+    max_chars: Optional[int] = Query(
+        default=DEFAULT_MARKDOWN_MAX_CHARS,
+        ge=1,
+    ),
+    full: bool = Query(default=False),
+):
+    return await _get_md_json_endpoint(
+        identifier,
+        profile=profile,
+        start_char=start_char,
+        max_chars=max_chars,
+        full=full,
+        default_profile='compact',
+    )
+
+
 mcp_app = FastAPI(
     title="II-Commons MCP tools",
     version="1.0.0",
 )
 mcp_app.add_api_route(
     "/query/arxiv",
-    query_arxiv,
+    mcp_query_arxiv,
     methods=["POST"],
     response_model=SearchDocumentsResp,
+    response_model_exclude_none=True,
     tags=["query", "arxiv", "paper", "search", "topic"],
     name="query_arxiv_papers",
 )
 mcp_app.add_api_route(
     "/query/pubmed",
-    query_pubmed,
+    mcp_query_pubmed,
     methods=["POST"],
     response_model=SearchDocumentsResp,
+    response_model_exclude_none=True,
     tags=["query", "pubmed", "article", "search", "topic"],
     name="query_pubmed_articles",
 )
 mcp_app.add_api_route(
     "/query/policy",
-    query_policy,
+    mcp_query_policy,
     methods=["POST"],
     response_model=SearchDocumentsResp,
+    response_model_exclude_none=True,
     tags=["query", "policy", "legal", "search", "topic"],
     name="query_policy_documents",
 )
@@ -1282,13 +1518,14 @@ mcp_app.add_api_route(
 )
 mcp_app.add_api_route(
     "/markdown/json/{identifier:path}",
-    get_md_json,
+    mcp_get_md_json,
     methods=["GET"],
-    response_model=GetMarkdown,
+    response_model=BoundedMarkdownResponse,
+    response_model_exclude_none=True,
     tags=["get", "arxiv", "pubmed", "policy", "markdown", "json"],
     name="get_document_markdown",
 )
-# Generate an MCP server from the separate mcp_app (markdown endpoints hidden from MCP)
+# Generate an MCP server from the separate mcp_app.
 mcp_server = FastMCP.from_fastapi(mcp_app)
 
 

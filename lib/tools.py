@@ -6,6 +6,7 @@ import re
 from datetime import datetime, timezone
 from typing import List, Optional
 
+from lib.disclosure import SearchToolDocuments, compact_fields_for_source
 from lib.embedding import text_encode
 from lib.db import execute_query
 from lib.document import chunk, normalize_standard_document_id
@@ -465,7 +466,10 @@ async def query_arxiv_tool(
     organizations: list[str] | None = None,
     date_range_start: int | None = None,
     date_range_end: int | None = None,
+    fields: list[str] | None = None,
 ):
+    if fields is not None:
+        compact_fields_for_source('arxiv', fields)
     config_kwargs = {
         'refine_query': False,
         'rerank': True,
@@ -482,12 +486,13 @@ async def query_arxiv_tool(
         )
     config = QueryConfigurationArxiv(**config_kwargs)
     try:
-        return await query_arxiv(
+        documents = await query_arxiv(
             topic,
             max_results=max_results,
             config=config,
             agent_request=True,
         )
+        return SearchToolDocuments(documents, fields=fields)
     except Exception as exc:
         import traceback
         print(f'⚠️  Error querying arXiv: {exc}')
@@ -514,6 +519,9 @@ query_arxiv_tool.__doc__ = (
     'YYYYMMDD form, such as 20260428.\n'
     '    date_range_end: Optional hard end date filter as an integer in '
     'YYYYMMDD form, such as 20260428.\n'
+    '    fields: Optional compact fields to return. Use this when the task '
+    'needs specific metadata such as `citation_count`, `organizations`, '
+    '`license`, or `introduction` without requesting a full document payload.\n'
 )
 
 
@@ -524,6 +532,7 @@ async def query_pubmed_tool(
     journal: list[str] | None = None,
     date_range_start: int | None = None,
     date_range_end: int | None = None,
+    fields: list[str] | None = None,
 ):
     """
 Search PubMed articles using query topics prepared by the agent.
@@ -541,7 +550,13 @@ Args:
         YYYYMMDD form, such as 20260428.
     date_range_end: Optional hard end date filter as an integer in YYYYMMDD
         form, such as 20260428.
+    fields: Optional compact fields to return. Use this when the task needs
+        specific metadata such as `citation_count`, `journal`, `organizations`,
+        `license`, or `introduction` without requesting a full document
+        payload.
     """
+    if fields is not None:
+        compact_fields_for_source('pubmed', fields)
     config_kwargs = {
         'refine_query': False,
         'rerank': True,
@@ -558,12 +573,13 @@ Args:
         )
     config = QueryConfigurationPubMed(**config_kwargs)
     try:
-        return await query_pubmed(
+        documents = await query_pubmed(
             topic,
             max_results=max_results,
             config=config,
             agent_request=True,
         )
+        return SearchToolDocuments(documents, fields=fields)
     except Exception as exc:
         import traceback
         print(f'⚠️  Error querying PubMed: {exc}')
@@ -576,6 +592,7 @@ async def query_policy_tool(
     topic: list[str],
     max_results: int,
     jurisdictions: Optional[list[PolicyJurisdiction]] = None,
+    fields: Optional[list[str]] = None,
 ):
     """
 Search US state policy documents using query topics prepared by the agent.
@@ -586,10 +603,16 @@ Args:
     jurisdictions: Optional jurisdiction filters. Use only when the user
         explicitly asks for a state. Supported values are `US-CA`, `US-TX`,
         and `US-WA`.
+    fields: Optional compact fields to return. Use this when the task needs
+        specific metadata such as `journal`, `extended`, `organizations`,
+        `license`, or `introduction` without requesting a full document
+        payload.
 
-Returns:
-    List of unified policy document metadata.
+    Returns:
+        List of unified policy document metadata.
     """
+    if fields is not None:
+        compact_fields_for_source('policy', fields)
     config = QueryConfigurationPolicy(
         refine_query=False,
         rerank=True,
@@ -597,12 +620,13 @@ Returns:
     )
 
     try:
-        return await query_policy(
+        documents = await query_policy(
             topic,
             max_results=max_results,
             config=config,
             agent_request=True,
         )
+        return SearchToolDocuments(documents, fields=fields)
     except Exception as exc:
         import traceback
         print(f'⚠️  Error querying policy: {exc}')

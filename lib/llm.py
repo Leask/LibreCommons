@@ -17,6 +17,12 @@ from openai import AsyncAzureOpenAI
 from pydantic import Field, create_model
 
 from lib.prompts import build_refine_query_prompt
+from lib.disclosure import (
+    DEFAULT_COMPACT_TEXT_CHARS,
+    SEARCH_TOOL_NAMES,
+    compact_search_documents,
+    source_from_tool_name,
+)
 from lib.retrieval import MAX_AUTHORS_AND_ORGS, normalize_topic_items
 
 
@@ -125,53 +131,11 @@ MAX_TOOL_RESULT_ITEMS = max(
 )
 MAX_TOOL_RESULT_TEXT_CHARS = max(
     256,
-    int(os.getenv('LLM_TOOL_RESULT_TEXT_CHARS', '1200')),
+    int(os.getenv('LLM_TOOL_RESULT_TEXT_CHARS', str(DEFAULT_COMPACT_TEXT_CHARS))),
 )
-MAX_TOOL_AUTHOR_ORG_ITEMS = MAX_AUTHORS_AND_ORGS + 1
 MAX_PROGRESS_ARG_CHARS = max(
     120,
     int(os.getenv('LLM_PROGRESS_ARG_CHARS', '500')),
-)
-SEARCH_TOOL_NAMES = {
-    'query_arxiv_tool',
-    'query_pubmed_tool',
-    'query_policy_tool',
-}
-ARXIV_TOOL_RESULT_KEYS = (
-    'id',
-    'title',
-    'abstract',
-    'authors',
-    'organizations',
-    'categories',
-    'publish_date',
-    'citation_count',
-    'extended',
-    'url',
-    'url_source',
-)
-PUBMED_TOOL_RESULT_KEYS = (
-    'id',
-    'title',
-    'abstract',
-    'authors',
-    'journal',
-    'doi',
-    'categories',
-    'publish_date',
-    'citation_count',
-    'extended',
-    'url',
-    'url_source',
-)
-POLICY_TOOL_RESULT_KEYS = (
-    'id',
-    'title',
-    'abstract',
-    'publish_date',
-    'journal',
-    'extended',
-    'url',
 )
 
 tools: list[Callable[..., Any]] = []
@@ -585,108 +549,18 @@ def _build_responses_tool_specs() -> tuple[list[Any], dict[str, Callable[..., An
     return tool_specs, tool_map
 
 
-def _truncate_text(value: str, limit: int) -> str:
-    if len(value) <= limit:
-        return value
-    return f'{value[:limit].rstrip()}\n...[truncated]'
-
-
-def _compact_list_field(key: str, value: list[Any]) -> list[Any]:
-    if key in {'authors', 'organizations'}:
-        return value[:MAX_TOOL_AUTHOR_ORG_ITEMS]
-    if key == 'categories':
-        return value[:8]
-    return value
-
-
-def _compact_field_value(key: str, value: Any) -> Any:
-    if isinstance(value, str) and key == 'abstract':
-        return _truncate_text(value, MAX_TOOL_RESULT_TEXT_CHARS)
-    if isinstance(value, list):
-        return _compact_list_field(key, value)
-    return value
-
-
-def _compact_extended_field(value: Any, tool_name: str) -> dict[str, Any]:
-    if not isinstance(value, Mapping):
-        return {}
-    if tool_name == 'query_policy_tool':
-        keep_keys = {
-            'issuing_body',
-            'jurisdiction_code',
-            'jurisdiction_name',
-            'instrument',
-            'bindingness',
-            'binding_scope',
-            'doc_status',
-        }
-    elif tool_name == 'query_pubmed_tool':
-        keep_keys = {
-            'citation_score',
-            'impact_score',
-            'pmid',
-        }
-    else:
-        keep_keys = set()
-    compact = {
-        key: value.get(key)
-        for key in keep_keys
-        if _has_template_value(value.get(key))
-    }
-    return compact
-
-
-def _has_template_value(value: Any) -> bool:
-    if value is None:
-        return False
-    if isinstance(value, str):
-        return bool(value.strip())
-    if isinstance(value, (list, tuple, set, dict)):
-        return bool(value)
-    if isinstance(value, (int, float)) and value == 0:
-        return False
-    return True
-
-
-def _compact_search_result_entry(
-    result: Mapping[str, Any],
-    tool_name: str,
-) -> dict[str, Any]:
-    if tool_name == 'query_pubmed_tool':
-        template_keys = PUBMED_TOOL_RESULT_KEYS
-    elif tool_name == 'query_policy_tool':
-        template_keys = POLICY_TOOL_RESULT_KEYS
-    else:
-        template_keys = ARXIV_TOOL_RESULT_KEYS
-
-    compact: dict[str, Any] = {}
-    for key in template_keys:
-        if key not in result:
-            continue
-        value = result[key]
-        if key == 'extended':
-            value = _compact_extended_field(value, tool_name)
-        else:
-            value = _compact_field_value(key, value)
-        if not _has_template_value(value):
-            continue
-        compact[key] = value
-    return compact
-
-
 def _compact_tool_result(result: Any, tool_name: str) -> Any:
     if result is None:
         return ''
     if tool_name in SEARCH_TOOL_NAMES and isinstance(result, list):
-        compact_results: list[Any] = []
-        for item in result[:MAX_TOOL_RESULT_ITEMS]:
-            if isinstance(item, Mapping):
-                compact_results.append(
-                    _compact_search_result_entry(item, tool_name)
-                )
-            else:
-                compact_results.append(item)
-        return compact_results
+        return compact_search_documents(
+            result,
+            source=source_from_tool_name(tool_name),
+            max_items=MAX_TOOL_RESULT_ITEMS,
+            text_chars=MAX_TOOL_RESULT_TEXT_CHARS,
+            fields=getattr(result, 'fields', None),
+            include_context=False,
+        )
     return result
 
 
