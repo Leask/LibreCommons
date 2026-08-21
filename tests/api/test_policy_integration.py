@@ -48,7 +48,7 @@ def policy_state_samples() -> dict[str, dict]:
 
 
 @pytest.mark.anyio
-async def test_query_policy_chunks_in_document_vector_path(policy_sample):
+async def test_query_policy_chunks_in_document_ii42_scope_path(policy_sample):
     doc_identifier = f"policy:us-ca:{policy_sample['doc_id']}"
     topic = build_topic_from_content(policy_sample['content'])
     chunks = await query_policy_chunks_in_document(
@@ -87,7 +87,7 @@ async def test_query_policy_chunks_in_document_not_found():
 
 
 @pytest.mark.anyio
-async def test_query_policy_vector_only_real(policy_sample):
+async def test_query_policy_ii42_real(policy_sample):
     topic = build_topic_from_content(policy_sample['content'])
     config = QueryConfigurationPolicy(
         refine_query=False,
@@ -99,14 +99,14 @@ async def test_query_policy_vector_only_real(policy_sample):
         max_results=1,
         config=config,
     )
-    assert result, 'Vector-only policy query returned no rows.'
+    assert result, 'II42 policy query returned no rows.'
     first = result[0]
     assert first['id'].startswith('Policy:US-CA:')
 
 
 @pytest.mark.anyio
 @pytest.mark.parametrize('jurisdiction', ['US-CA', 'US-TX', 'US-WA'])
-async def test_query_policy_state_vector_only_real(
+async def test_query_policy_state_ii42_real(
     policy_state_samples,
     jurisdiction,
 ):

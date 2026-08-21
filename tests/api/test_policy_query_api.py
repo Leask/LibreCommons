@@ -206,7 +206,7 @@ def test_policy_meta_invalid_doc_id_returns_400(api_server):
     assert response.status_code == 400, response.text
 
 
-def test_policy_query_vector_only(api_server, policy_sample):
+def test_policy_query_ii42(api_server, policy_sample):
     token = llm_api_key(api_server)
     payload = _build_policy_payload(policy_sample, jurisdictions=['US-CA'])
     payload['options'].update({'rerank': False})
@@ -220,7 +220,7 @@ def test_policy_query_vector_only(api_server, policy_sample):
     assert response.status_code == 200, response.text
 
     documents = (response.json() or {}).get('documents') or []
-    assert documents, 'Vector-only policy CA query returned no documents.'
+    assert documents, 'II42 policy CA query returned no documents.'
     assert documents[0].get('id', '').startswith('Policy:US-CA:')
 
 

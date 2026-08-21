@@ -6,7 +6,7 @@ import os
 from api.session import init_session_schema
 from api.auth.api_keys import ensure_api_key_storage
 from api.auth.usage import ensure_usage_storage
-from lib.db import clean_db, init_db, prewarm_vector_indexes
+from lib.db import clean_db, init_db
 from lib.embedding import close_tei_client
 from lib.reranker import ensure_reranker_ready
 from lib.retrieval import ensure_query_cache_storage
@@ -23,8 +23,6 @@ async def init() -> None:
     await initialize_upstream_egress_identity()
     logger.info('Initializing PostgreSQL connection pools...')
     await init_db(application_name=f'api@{os.getpid()}')
-    logger.info('Prewarming vector indexes...')
-    await prewarm_vector_indexes()
     logger.info('Ensuring API session schema...')
     await init_session_schema()
     logger.info('Ensuring API key storage...')

@@ -11,7 +11,6 @@ import xml.etree.ElementTree as ET
 from lib.env import GlobalConfig
 from lib.db import SUB_QUERY_COUNT, execute_query, query
 from lib.jats import jats_to_markdown
-from lib.embedding import text_encode
 from lib.llm import refine_query
 from lib.reranker import (
     MAX_RERANK_INPUT_LEN,
@@ -37,10 +36,7 @@ from lib.retrieval import (
     DEFAULT_RESULTS,
     MAX_RESULTS, MAX_SUBQUERY_COUNT,
     download_resource, get_public_base_url,
-    HYBRID_BM25_WEIGHT,
     HYBRID_SEMANTIC_SCORE_MAX,
-    HYBRID_VECTOR_CONF_FULL_DISTANCE,
-    HYBRID_VECTOR_CONF_ZERO_DISTANCE,
     normalize_doi,
     normalize_topic_items,
     normalize_identifier, pack_max_score, pack_resp_for_agent,
@@ -59,8 +55,6 @@ from lib.sql import (
     build_upsert_pubmed_article_sql,
     build_upsert_pubmed_citations_sql,
     build_upsert_pubmed_journal_sql,
-    hybrid_bm25_component_sql,
-    hybrid_vector_component_sql,
 )
 from lib.markdown_queue import request_markdown_priority_for_documents_soon
 from lib.upstream import (
@@ -72,47 +66,17 @@ from lib.upstream import (
 PUBMED_ARTICLE_TABLE = table_name('data_pubmed')
 PUBMED_CITATION_TABLE = table_name('data_pubmed_citation')
 PUBMED_JOURNALS_TABLE = table_name('data_pubmed_journals')
-PUBMED_VECTOR_COLUMN = "vector"
 PUBMED_TITLE_ABSTRACT_BM25_INDEX = index_name(
     'data_pubmed__title_abstract__field_aware_bm25_idx'
 )
 PUBMED_HYBRID_BM25_FIELDS = ['title', 'abstract']
 PUBMED_HYBRID_BM25_FIELD_WEIGHTS = [2.0, 1.0]
-PUBMED_HYBRID_VECTOR_CANDIDATE_K = 300
-PUBMED_HYBRID_BM25_CANDIDATE_K = 300
+PUBMED_HYBRID_BM25_CANDIDATE_K = MAX_RERANK_INPUT_LEN
 # PubMed gets a weaker recency prior than arXiv because older landmark
 # papers still remain highly relevant in medical search.
 PUBMED_SEMANTIC_WEIGHT = 0.95
 PUBMED_RECENCY_WEIGHT = 0.05
 PUBMED_RECENCY_WINDOW_DAYS = max(30, 365 * SCORING_YEAR_RANGE)
-PUBMED_HYBRID_VECTOR_COMPONENT_SQL = hybrid_vector_component_sql(
-    'scored.vector_distance',
-    'scored.vector_sim',
-    full_distance=HYBRID_VECTOR_CONF_FULL_DISTANCE,
-    zero_distance=HYBRID_VECTOR_CONF_ZERO_DISTANCE,
-)
-PUBMED_HYBRID_BM25_COMPONENT_SQL = hybrid_bm25_component_sql(
-    'scored.bm25_norm',
-    weight=HYBRID_BM25_WEIGHT,
-)
-PUBMED_VECTOR_ONLY_SIM_SQL = (
-    'GREATEST(\n'
-    '                0.0::double precision,\n'
-    '                1.0::double precision\n'
-    '                    - (\n'
-    '                        (\n'
-    '                            docs.vector_distance::double precision\n'
-    '                            * docs.vector_distance::double precision\n'
-    '                        ) / 2.0::double precision\n'
-    '                    )\n'
-    '            )'
-)
-PUBMED_VECTOR_ONLY_COMPONENT_SQL = hybrid_vector_component_sql(
-    'docs.vector_distance',
-    PUBMED_VECTOR_ONLY_SIM_SQL,
-    full_distance=HYBRID_VECTOR_CONF_FULL_DISTANCE,
-    zero_distance=HYBRID_VECTOR_CONF_ZERO_DISTANCE,
-)
 IGNORED_CATEGORY_FILTERS = {
     'biomedical literature',
     'life science literature',
@@ -250,7 +214,6 @@ def _build_pubmed_recency_date_sql(publish_date_expr: str) -> str:
 
 def template_hybrid_search_pubmed(
     table_name: str,
-    vector: Optional[str],
     keywords: Sequence[str],
     categories: Optional[list[str]] = None,
     journal: Optional[list[str]] = None,
@@ -262,16 +225,10 @@ def template_hybrid_search_pubmed(
 ) -> tuple:
     hybrid_sql, hybrid_values = build_hybrid_search_pubmed_sql(
         table_name=table_name,
-        vector_column=PUBMED_VECTOR_COLUMN,
         bm25_index_name=PUBMED_TITLE_ABSTRACT_BM25_INDEX,
         bm25_fields=PUBMED_HYBRID_BM25_FIELDS,
         bm25_field_weights=PUBMED_HYBRID_BM25_FIELD_WEIGHTS,
-        vector_candidate_k=PUBMED_HYBRID_VECTOR_CANDIDATE_K,
         bm25_candidate_k=PUBMED_HYBRID_BM25_CANDIDATE_K,
-        hybrid_vector_component_sql=PUBMED_HYBRID_VECTOR_COMPONENT_SQL,
-        hybrid_bm25_component_sql=PUBMED_HYBRID_BM25_COMPONENT_SQL,
-        vector_only_sim_sql=PUBMED_VECTOR_ONLY_SIM_SQL,
-        vector_only_component_sql=PUBMED_VECTOR_ONLY_COMPONENT_SQL,
         semantic_score_max=HYBRID_SEMANTIC_SCORE_MAX,
         semantic_weight=PUBMED_SEMANTIC_WEIGHT,
         recency_weight=PUBMED_RECENCY_WEIGHT,
@@ -281,7 +238,6 @@ def template_hybrid_search_pubmed(
         publish_date_day_sql=publish_date_day_sql,
         publish_date_start_sql=publish_date_start_sql,
         publish_date_end_sql=publish_date_end_sql,
-        vector=vector,
         keywords=keywords,
         categories=normalize_categories(categories),
         journals=assert_journal(journal),
@@ -935,14 +891,6 @@ async def query_pubmed(
         "items": topic_items,
         "query_text": query_text,
     })
-    query_vector = None
-    try:
-        query_vector = await text_encode(query_text, query=True)
-    except Exception as exc:
-        print(
-            '⚠️ PubMed vector embedding unavailable, '
-            f'continuing with lexical retrieval only: {exc}'
-        )
     if debug:
         print("[DEBUG] Parsed query payload:")
         print(json.dumps({
@@ -952,7 +900,6 @@ async def query_pubmed(
     rerank_input_limit = get_rerank_input_limit(max_results)
     sql, values = template_hybrid_search_pubmed(
         PUBMED_ARTICLE_TABLE,
-        query_vector,
         bm25_keywords,
         categories=config.categories,
         journal=config.journal,
@@ -2580,7 +2527,6 @@ __all__ = [
     "MAX_SUBQUERY_COUNT",
     "MIN_DATE_RANGE",
     "PUBMED_ARTICLE_TABLE",
-    "PUBMED_VECTOR_COLUMN",
     "QueryConfigurationPubMed",
     "PubMedOAIHarvester",
     "PubMedPMCOAIHarvester",

@@ -27,7 +27,6 @@ from lib.db import (
     query,
 )
 from lib.env import GlobalConfig
-from lib.embedding import text_encode
 from lib.ocr import ocr
 from lib.llm import refine_query
 from lib.reranker import (
@@ -54,10 +53,7 @@ from lib.document import (
 from lib.oai import BaseOAIHarvester, get_request_rate_limiter
 from lib.retrieval import (
     DEFAULT_RESULTS,
-    HYBRID_BM25_WEIGHT,
     HYBRID_SEMANTIC_SCORE_MAX,
-    HYBRID_VECTOR_CONF_FULL_DISTANCE,
-    HYBRID_VECTOR_CONF_ZERO_DISTANCE,
     MAX_RESULTS,
     MAX_SUBQUERY_COUNT,
     SCORING_YEAR_RANGE,
@@ -88,8 +84,6 @@ from lib.sql import (
     build_hybrid_search_arxiv_sql,
     build_insert_arxiv_metadata_sql,
     build_upsert_arxiv_metadata_sql,
-    hybrid_bm25_component_sql,
-    hybrid_vector_component_sql,
 )
 from lib.utilitas import (
     HEADERS,
@@ -109,36 +103,6 @@ def print(*parts, sep=' ', end='', flush=False):  # type: ignore[override]
 
 ARXIV_TABLE_NAME = table_name('data_arxiv')
 ARXIV_ORGANIZATION_TABLE_NAME = table_name('data_arxiv_organizations')
-ARXIV_HYBRID_VECTOR_COMPONENT_SQL = hybrid_vector_component_sql(
-    'scored.vector_distance',
-    'scored.vector_sim',
-    full_distance=HYBRID_VECTOR_CONF_FULL_DISTANCE,
-    zero_distance=HYBRID_VECTOR_CONF_ZERO_DISTANCE,
-)
-ARXIV_HYBRID_BM25_COMPONENT_SQL = hybrid_bm25_component_sql(
-    'scored.bm25_norm',
-    weight=HYBRID_BM25_WEIGHT,
-)
-ARXIV_VECTOR_ONLY_SIM_SQL = (
-    'GREATEST(\n'
-    '                0.0::double precision,\n'
-    '                1.0::double precision\n'
-    '                    - (\n'
-    '                        (\n'
-    '                            docs.vector_distance::double precision\n'
-    '                            * docs.vector_distance::double precision\n'
-    '                        ) / 2.0::double precision\n'
-    '                    )\n'
-    '            )'
-)
-ARXIV_VECTOR_ONLY_COMPONENT_SQL = hybrid_vector_component_sql(
-    'docs.vector_distance',
-    ARXIV_VECTOR_ONLY_SIM_SQL,
-    full_distance=HYBRID_VECTOR_CONF_FULL_DISTANCE,
-    zero_distance=HYBRID_VECTOR_CONF_ZERO_DISTANCE,
-)
-
-
 def normalize_arxiv_paper_id(paper_id: str) -> str:
     _, _, normalized = parse_identifier(f'arxiv:{paper_id}')
     return str(normalized)
@@ -1170,14 +1134,12 @@ class ArxivOAIHarvester(BaseOAIHarvester[ArxivRecord]):
 # ArXiv retrieval and document access
 
 ARXIV_SCHEMA = SCHEMA
-ARXIV_VECTOR_COLUMN = "vector"
 ARXIV_TITLE_ABSTRACT_BM25_INDEX_NAME = index_name(
     'data_arxiv__title_abstract__field_aware_bm25_idx'
 )
 ARXIV_HYBRID_BM25_FIELDS = ['title', 'abstract']
 ARXIV_HYBRID_BM25_FIELD_WEIGHTS = [2.0, 1.0]
-ARXIV_HYBRID_VECTOR_CANDIDATE_K = 300
-ARXIV_HYBRID_BM25_CANDIDATE_K = 300
+ARXIV_HYBRID_BM25_CANDIDATE_K = MAX_RERANK_INPUT_LEN
 # arXiv benefits from a slightly stronger recency prior because new
 # preprints often supersede earlier drafts and discussions quickly.
 ARXIV_SEMANTIC_WEIGHT = 0.9
@@ -1208,7 +1170,6 @@ def template_filter(
 
 def template_hybrid_search_arxiv(
     table_name: str,
-    vector: Optional[str],
     keywords: Sequence[str],
     categories: Optional[list[str]] = None,
     organizations: Optional[list[str]] = None,
@@ -1218,21 +1179,14 @@ def template_hybrid_search_arxiv(
 ) -> tuple:
     hybrid_sql, hybrid_values = build_hybrid_search_arxiv_sql(
         table_name=table_name,
-        vector_column=ARXIV_VECTOR_COLUMN,
         bm25_index_name=ARXIV_TITLE_ABSTRACT_BM25_INDEX_NAME,
         bm25_fields=ARXIV_HYBRID_BM25_FIELDS,
         bm25_field_weights=ARXIV_HYBRID_BM25_FIELD_WEIGHTS,
-        vector_candidate_k=ARXIV_HYBRID_VECTOR_CANDIDATE_K,
         bm25_candidate_k=ARXIV_HYBRID_BM25_CANDIDATE_K,
-        hybrid_vector_component_sql=ARXIV_HYBRID_VECTOR_COMPONENT_SQL,
-        hybrid_bm25_component_sql=ARXIV_HYBRID_BM25_COMPONENT_SQL,
-        vector_only_sim_sql=ARXIV_VECTOR_ONLY_SIM_SQL,
-        vector_only_component_sql=ARXIV_VECTOR_ONLY_COMPONENT_SQL,
         semantic_score_max=HYBRID_SEMANTIC_SCORE_MAX,
         semantic_weight=ARXIV_SEMANTIC_WEIGHT,
         recency_weight=ARXIV_RECENCY_WEIGHT,
         recency_window_days=ARXIV_RECENCY_WINDOW_DAYS,
-        vector=vector,
         keywords=keywords,
         categories=assert_categories(categories),
         organizations=assert_organizations(organizations),
@@ -1720,18 +1674,9 @@ async def query_arxiv(
         'items': topic_items,
         'query_text': query_text,
     })
-    query_vector = None
-    try:
-        query_vector = await text_encode(query_text, query=True)
-    except Exception as exc:
-        print(
-            '⚠️ arXiv vector embedding unavailable, '
-            f'continuing with lexical retrieval only: {exc}'
-        )
     rerank_input_limit = get_rerank_input_limit(max_results)
     sql, values = template_hybrid_search_arxiv(
         ARXIV_TABLE_NAME,
-        query_vector,
         bm25_keywords,
         categories=config.categories,
         organizations=config.organizations,
@@ -2257,7 +2202,6 @@ async def get_arxiv_markdown_content(
 
 __all__ = [
     'ARXIV_TABLE_NAME',
-    'ARXIV_VECTOR_COLUMN',
     'ArxivOAIHarvester',
     'ArxivRSSWorker',
     'ArxivRecord',

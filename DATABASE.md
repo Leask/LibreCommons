@@ -125,29 +125,21 @@ There are three kinds of tables:
 
 ## Extension expectations
 
-The runtime assumes the database environment already supports:
+The query runtime requires II42. arXiv, PubMed, policy documents, and chunks
+all use the same `ii42_search(...)` product entry point. Field-aware indexes
+score title/abstract or title/description fields; metadata `INCLUDE` columns
+provide exact filtered top-k without a separate search lifecycle.
 
-- VectorChord `rabitq8` vector storage/indexing used by the corpus tables.
-  `vchordrq` indexes should carry source-specific `probes` relation options
-  so query behavior does not depend on per-connection GUC state.
-- BM25 indexes used by `psql_bm25s`
+Existing `rabitq8` columns are retained as ingestion compatibility data, but
+fresh deployments do not build VectorChord query indexes. Query-time semantic
+encoding is owned by II42 and its shared runtime.
 
-Current Commons VectorChord `probes` policy, applied on AWS and elm as of
-2026-05-10:
+The scope contract is:
 
-| Index | Lists | Probes |
-| --- | ---: | ---: |
-| `commons.data_arxiv__vector__vchord_idx` | 8000 | 256 |
-| `commons.data_pubmed__vector__vchord_idx` | 15000 | 128 |
-| `commons.data_policy_ca_chunks__vector__vchord_idx` | 9000 | 128 |
-| `commons.data_policy_wa_chunks__vector__vchord_idx` | 6000 | 128 |
-| `commons.data_policy_tx_chunks__vector__vchord_idx` | 1000 | 128 |
-| `commons.sys_chunks__vector__vchord_idx` | 512 | 128 |
-
-Only arXiv remains at `256`: earlier hybrid-result checks showed `128` changed
-the arXiv top-20 candidate tail. PubMed and all chunk-level vector indexes use
-`128`, which keeps the vector leg cheaper while preserving the current observed
-search behavior.
+- arXiv: `publish_date`, `categories`, and `organizations`
+- PubMed: raw and normalized publication-date bounds, `categories`,
+  `journal_title`, and `nlm_ta`
+- system and policy chunks: the corpus-specific document ID
 
 The runtime also ensures smaller operational dependencies when possible:
 
@@ -164,14 +156,14 @@ For a fresh database, provision the current schema shape directly:
 2. Load corpus data.
 3. Run
    [scripts/bootstrap_commons_indexes.sql](/Users/leask/Documents/II/commons-dev/scripts/bootstrap_commons_indexes.sql)
-   to create constraints, foreign keys, BM25 indexes, trigram indexes, and
-   VectorChord indexes.
+   to create constraints, foreign keys, metadata indexes, trigram indexes,
+   and II42 unified posting indexes.
 4. Run `ANALYZE`, or for full restores use
    `vacuumdb --analyze-in-stages --dbname="$POSTGRES_DB"`.
 
 For an empty test database without corpus data, run only the schema file. The
-`psql_bm25s` indexes in the indexes file are intended to be built after data
-loading; building them on completely empty tables can fail.
+Semantic II42 indexes in the indexes file are intended to be built after data
+loading.
 
 Runtime initialization remains narrow:
 

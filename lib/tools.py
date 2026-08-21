@@ -18,9 +18,6 @@ from lib.reranker import get_rerank_input_limit, rerank
 from lib.retrieval import (
     cached_public_markdown_preview_url,
     generate_markdown_preview,
-    HYBRID_BM25_WEIGHT,
-    HYBRID_VECTOR_CONF_FULL_DISTANCE,
-    HYBRID_VECTOR_CONF_ZERO_DISTANCE,
     normalize_tool_end_date,
     normalize_tool_start_date,
     normalize_topic_items,
@@ -1118,10 +1115,6 @@ async def query_chunks_in_document(
     if not ready:
         raise Exception('Error analyzing document.')
 
-    query_vectors = await text_encode([query_text], query=True)
-    if not query_vectors:
-        raise Exception('Error querying document.')
-    query_vector = query_vectors[0]
     rerank_input_limit = get_rerank_input_limit(limit)
     candidates = await query_hybrid_chunks_in_document(
         table_name=DOCUMENT_CHUNKS_TABLE,
@@ -1129,15 +1122,9 @@ async def query_chunks_in_document(
         document_filter_sql='{alias}.document_id = %s',
         candidate_id_column='id',
         order_column='chunk_id',
-        query_vector=query_vector,
         topic_or_keyword=query_text,
         document_id_value=document_id,
         limit=rerank_input_limit,
-        vector_candidate_k=rerank_input_limit,
-        bm25_candidate_k=rerank_input_limit,
-        vector_conf_full_distance=HYBRID_VECTOR_CONF_FULL_DISTANCE,
-        vector_conf_zero_distance=HYBRID_VECTOR_CONF_ZERO_DISTANCE,
-        bm25_weight=HYBRID_BM25_WEIGHT,
     )
     if len(candidates) <= 1:
         return candidates[:limit]

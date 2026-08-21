@@ -9,18 +9,14 @@ from pydantic import BaseModel, ConfigDict
 from pydantic.json_schema import SkipJsonSchema
 
 from lib.db import SUB_QUERY_COUNT, execute_query
-from lib.embedding import text_encode
 from lib.llm import refine_query
 from lib.reranker import (
+    MAX_RERANK_INPUT_LEN,
     get_rerank_input_limit,
     rerank,
 )
 from lib.retrieval import (
     DEFAULT_RESULTS,
-    HYBRID_BM25_WEIGHT,
-    HYBRID_VECTOR_CONF_FULL_DISTANCE,
-    HYBRID_VECTOR_CONF_ZERO_DISTANCE,
-    hybrid_vector_component,
     MAX_RESULTS,
     get_public_base_url,
     normalize_topic_items,
@@ -40,8 +36,6 @@ from lib.sql import (
     build_policy_document_prior_penalty_sql,
     build_policy_publish_date_as_date_sql,
     build_resolve_policy_doc_id_sql,
-    hybrid_bm25_component_sql,
-    hybrid_vector_component_sql,
     query_hybrid_chunks_in_document,
 )
 
@@ -147,36 +141,8 @@ class PolicyJurisdiction(StrEnum):
 
 POLICY_HYBRID_BM25_FIELDS = ['title', 'description']
 POLICY_HYBRID_BM25_FIELD_WEIGHTS = [2.0, 1.0]
-POLICY_HYBRID_VECTOR_CHUNK_CANDIDATE_K = 300
-POLICY_HYBRID_BM25_CANDIDATE_K = 100
-POLICY_HYBRID_VECTOR_COMPONENT_SQL = hybrid_vector_component_sql(
-    'scored.vector_distance',
-    'scored.vector_sim',
-    full_distance=HYBRID_VECTOR_CONF_FULL_DISTANCE,
-    zero_distance=HYBRID_VECTOR_CONF_ZERO_DISTANCE,
-)
-POLICY_HYBRID_BM25_COMPONENT_SQL = hybrid_bm25_component_sql(
-    'scored.bm25_norm',
-    weight=HYBRID_BM25_WEIGHT,
-)
-POLICY_VECTOR_ONLY_SIM_SQL = (
-    'GREATEST(\n'
-    '                0.0::double precision,\n'
-    '                1.0::double precision\n'
-    '                    - (\n'
-    '                        (\n'
-    '                            docs.vector_distance::double precision\n'
-    '                            * docs.vector_distance::double precision\n'
-    '                        ) / 2.0::double precision\n'
-    '                    )\n'
-    '            )'
-)
-POLICY_VECTOR_ONLY_COMPONENT_SQL = hybrid_vector_component_sql(
-    'docs.vector_distance',
-    POLICY_VECTOR_ONLY_SIM_SQL,
-    full_distance=HYBRID_VECTOR_CONF_FULL_DISTANCE,
-    zero_distance=HYBRID_VECTOR_CONF_ZERO_DISTANCE,
-)
+POLICY_HYBRID_CHUNK_CANDIDATE_K = MAX_RERANK_INPUT_LEN
+POLICY_HYBRID_BM25_CANDIDATE_K = MAX_RERANK_INPUT_LEN
 
 logger = logging.getLogger(__name__)
 
@@ -290,7 +256,6 @@ def _policy_document_prior_penalty_sql(alias: str = 'docs') -> str:
 
 def template_hybrid_search_policy(
     table_name: str,
-    vector: Optional[str],
     keywords: list[str],
     final_k: int = SUB_QUERY_COUNT,
     *,
@@ -305,19 +270,15 @@ def template_hybrid_search_policy(
         issuing_body_table=POLICY_ISSUING_BODY_TABLE,
         source_table=POLICY_SOURCE_TABLE,
         doc_bm25_index=corpus.doc_bm25_index,
+        chunk_bm25_index=corpus.chunk_bm25_index,
         bm25_fields=POLICY_HYBRID_BM25_FIELDS,
         bm25_field_weights=POLICY_HYBRID_BM25_FIELD_WEIGHTS,
-        vector_chunk_candidate_k=POLICY_HYBRID_VECTOR_CHUNK_CANDIDATE_K,
+        chunk_candidate_k=POLICY_HYBRID_CHUNK_CANDIDATE_K,
         bm25_candidate_k=POLICY_HYBRID_BM25_CANDIDATE_K,
-        hybrid_vector_component_sql=POLICY_HYBRID_VECTOR_COMPONENT_SQL,
-        hybrid_bm25_component_sql=POLICY_HYBRID_BM25_COMPONENT_SQL,
-        vector_only_sim_sql=POLICY_VECTOR_ONLY_SIM_SQL,
-        vector_only_component_sql=POLICY_VECTOR_ONLY_COMPONENT_SQL,
         published_at_sql=_publish_date_as_date_sql('d'),
         document_prior_penalty_sql=_policy_document_prior_penalty_sql(
             'docs'
         ),
-        vector=vector,
         keywords=keywords,
         final_k=final_k,
     )
@@ -698,23 +659,12 @@ async def query_policy(
         'query_text': query_text,
     })
 
-    query_vector = None
-    try:
-        query_vector = await text_encode(query_text, query=True)
-    except Exception as exc:
-        print(
-            '⚠️ policy vector embedding unavailable, '
-            f'continuing with lexical retrieval only: {exc}'
-        )
-        query_vector = None
-
     rerank_input_limit = get_rerank_input_limit(max_results)
     corpora = _selected_policy_corpora(config.jurisdictions)
 
     async def _query_corpus(corpus: PolicyCorpusConfig) -> list[dict[str, Any]]:
         sql, values = template_hybrid_search_policy(
             corpus.doc_table,
-            query_vector,
             bm25_keywords,
             final_k=rerank_input_limit,
             corpus=corpus,
@@ -831,14 +781,6 @@ async def query_policy_chunks_in_document(
 
     topic_items = normalize_topic_items(topic)
     query_text = topic_query_text(topic_items)
-    query_embeddings = None
-    try:
-        query_embeddings = await text_encode([query_text], query=True)
-    except Exception as exc:
-        print(
-            '⚠️ policy in-document vector lookup unavailable, '
-            f'continuing with lexical scoring only: {exc}'
-        )
     rerank_input_limit = get_rerank_input_limit(limit)
     rows = await query_hybrid_chunks_in_document(
         table_name=corpus.chunk_table,
@@ -848,15 +790,9 @@ async def query_policy_chunks_in_document(
         ),
         candidate_id_column='id',
         order_column='ordinal',
-        query_vector=query_embeddings[0] if query_embeddings else None,
         topic_or_keyword=query_text,
         document_id_value=doc_id,
         limit=rerank_input_limit,
-        vector_candidate_k=rerank_input_limit,
-        bm25_candidate_k=rerank_input_limit,
-        vector_conf_full_distance=HYBRID_VECTOR_CONF_FULL_DISTANCE,
-        vector_conf_zero_distance=HYBRID_VECTOR_CONF_ZERO_DISTANCE,
-        bm25_weight=HYBRID_BM25_WEIGHT,
     )
     print(f'> policy chunk search hybrid hits: {len(rows)}')
     if len(rows) <= 1:

@@ -10,7 +10,7 @@ CREATE EXTENSION IF NOT EXISTS pgcrypto;
 CREATE EXTENSION IF NOT EXISTS pg_trgm;
 CREATE EXTENSION IF NOT EXISTS vector;
 CREATE EXTENSION IF NOT EXISTS vchord CASCADE;
-CREATE EXTENSION IF NOT EXISTS psql_bm25s;
+CREATE EXTENSION IF NOT EXISTS ii42;
 
 --
 -- PostgreSQL database dump
@@ -820,6 +820,27 @@ CREATE TABLE commons.data_pubmed (
     reference_count integer DEFAULT 0 NOT NULL,
     authors text[] DEFAULT ARRAY[]::text[] NOT NULL,
     publish_date integer NOT NULL,
+    publish_date_start_bound integer GENERATED ALWAYS AS (
+        CASE
+            WHEN ((publish_date / 100) % 100) = 0
+                THEN (publish_date / 10000) * 10000 + 101
+            WHEN (publish_date % 100) = 0
+                THEN (publish_date / 100) * 100 + 1
+            ELSE publish_date
+        END
+    ) STORED,
+    publish_date_end_bound integer GENERATED ALWAYS AS (
+        CASE
+            WHEN ((publish_date / 100) % 100) = 0
+                THEN (publish_date / 10000) * 10000 + 1231
+            WHEN (publish_date % 100) = 0
+                THEN (publish_date / 100) * 100 + 31
+            ELSE publish_date
+        END
+    ) STORED,
+    publish_date_has_day boolean GENERATED ALWAYS AS (
+        (publish_date % 100) <> 0
+    ) STORED,
     nlm_ta public.citext,
     journal_title public.citext,
     categories text[] DEFAULT ARRAY[]::text[] NOT NULL,

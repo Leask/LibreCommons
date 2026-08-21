@@ -68,9 +68,9 @@ prefer the PMCID-based identifier when it is available.
 ## Prerequisites
 
 - Python 3.14
-- PostgreSQL with the required vector and BM25 extensions installed for the
-  corpus tables already loaded in `commons`
-- A reachable TEI endpoint for embeddings
+- PostgreSQL 18 with II42 installed for the corpus tables already loaded in
+  `commons`
+- A reachable TEI endpoint for ingestion-time embedding compatibility
 - Azure OpenAI / OpenAI-compatible deployment for the live agent path
 - A fast Azure OpenAI deployment for lightweight refine calls
 - S3-compatible object storage for document cache objects
@@ -190,12 +190,22 @@ Bootstrap SQL for a fresh database lives in:
 
 - [scripts/bootstrap_commons_schema.sql](/Users/leask/Documents/II/commons-dev/scripts/bootstrap_commons_schema.sql)
 - [scripts/bootstrap_commons_indexes.sql](/Users/leask/Documents/II/commons-dev/scripts/bootstrap_commons_indexes.sql)
+- [scripts/prepare_commons_ii42_scope_indexes.sql](/Users/leask/Documents/II/commons-dev/scripts/prepare_commons_ii42_scope_indexes.sql)
 
 Run the schema file first, load corpus data, then run the indexes file to
-build constraints, foreign keys, BM25 indexes, and VectorChord indexes. For an
-empty test database without corpus data, run only the schema file; the
-`psql_bm25s` indexes in the indexes file are intended to be built after data
-loading.
+build constraints, foreign keys, metadata indexes, and the II42 unified
+posting indexes. For an empty test database without corpus data, run only the
+schema file; semantic II42 indexes should be built after data loading.
+
+arXiv and PubMed metadata filters are pushed into `ii42_search(...)`. PubMed
+partial dates use generated start/end bounds so interval-overlap semantics
+remain exact. Document chunk indexes include their document ID as an II42
+scope column; this is required for fast in-document top-k on large documents.
+The preparation script creates versioned candidate indexes only; it never
+swaps or drops a production index.
+
+The complete request and rollout contract is documented in
+[docs/ii42-query-contract.md](/Users/leask/Documents/II/commons-dev/docs/ii42-query-contract.md).
 
 PubMed citation-derived maintenance is documented in
 [docs/pubmed-impact-maintenance.md](/Users/leask/Documents/II/commons-dev/docs/pubmed-impact-maintenance.md).

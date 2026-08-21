@@ -1,3 +1,5 @@
+import json
+
 import pytest
 
 import lib.arxiv as arxiv
@@ -115,18 +117,12 @@ async def test_query_arxiv_list_topic_skips_refine_and_splits_query_paths(
     async def fake_refine_query(_topic):
         raise AssertionError('list topic should not be refined')
 
-    async def fake_text_encode(value, query=False):
-        captured['embedding'] = (value, query)
-        return [0.1, 0.2]
-
     def fake_template_hybrid_search_arxiv(
         table_name,
-        vector,
         keywords,
         **kwargs,
     ):
         del table_name, kwargs
-        captured['vector'] = vector
         captured['keywords'] = keywords
         return 'SELECT 1 WHERE false', ()
 
@@ -134,7 +130,6 @@ async def test_query_arxiv_list_topic_skips_refine_and_splits_query_paths(
         return []
 
     monkeypatch.setattr(arxiv, 'refine_query', fake_refine_query)
-    monkeypatch.setattr(arxiv, 'text_encode', fake_text_encode)
     monkeypatch.setattr(
         arxiv,
         'template_hybrid_search_arxiv',
@@ -154,35 +149,27 @@ async def test_query_arxiv_list_topic_skips_refine_and_splits_query_paths(
     )
 
     assert result == []
-    assert captured['embedding'] == ('cuda kernels, gpu memory', True)
     assert captured['keywords'] == ['cuda kernels', 'gpu memory']
 
 
 @pytest.mark.anyio
-async def test_query_arxiv_embedding_failure_falls_back_to_bm25(
+async def test_query_arxiv_does_not_require_query_embedding(
     monkeypatch,
 ):
     captured: dict = {}
 
-    async def fake_text_encode(_value, query=False):
-        del query
-        raise RuntimeError('tei unavailable')
-
     def fake_template_hybrid_search_arxiv(
         table_name,
-        vector,
         keywords,
         **kwargs,
     ):
         del table_name, kwargs
-        captured['vector'] = vector
         captured['keywords'] = keywords
         return 'SELECT 1 WHERE false', ()
 
     async def fake_execute_query(*_args, **_kwargs):
         return []
 
-    monkeypatch.setattr(arxiv, 'text_encode', fake_text_encode)
     monkeypatch.setattr(
         arxiv,
         'template_hybrid_search_arxiv',
@@ -201,7 +188,6 @@ async def test_query_arxiv_embedding_failure_falls_back_to_bm25(
     )
 
     assert result == []
-    assert captured['vector'] is None
     assert captured['keywords'] == ['cuda kernels', 'gpu memory']
 
 
@@ -213,17 +199,12 @@ async def test_query_arxiv_string_topic_refines_to_list(monkeypatch):
         captured['refine_topic'] = topic
         return ['cuda kernels', 'gpu memory']
 
-    async def fake_text_encode(value, query=False):
-        captured['embedding'] = (value, query)
-        return [0.1, 0.2]
-
     def fake_template_hybrid_search_arxiv(
         table_name,
-        vector,
         keywords,
         **kwargs,
     ):
-        del table_name, vector, kwargs
+        del table_name, kwargs
         captured['keywords'] = keywords
         return 'SELECT 1 WHERE false', ()
 
@@ -231,7 +212,6 @@ async def test_query_arxiv_string_topic_refines_to_list(monkeypatch):
         return []
 
     monkeypatch.setattr(arxiv, 'refine_query', fake_refine_query)
-    monkeypatch.setattr(arxiv, 'text_encode', fake_text_encode)
     monkeypatch.setattr(
         arxiv,
         'template_hybrid_search_arxiv',
@@ -252,17 +232,12 @@ async def test_query_arxiv_string_topic_refines_to_list(monkeypatch):
 
     assert result == []
     assert captured['refine_topic'] == 'cuda papers'
-    assert captured['embedding'] == ('cuda kernels, gpu memory', True)
     assert captured['keywords'] == ['cuda kernels', 'gpu memory']
 
 
 @pytest.mark.anyio
 async def test_query_arxiv_uses_enriched_search_rows(monkeypatch):
     enqueue_calls = []
-
-    async def fake_text_encode(_value, query=False):
-        del query
-        return [0.1, 0.2]
 
     def fake_template_hybrid_search_arxiv(*_args, **_kwargs):
         return 'SELECT enriched arxiv row', ()
@@ -298,7 +273,6 @@ async def test_query_arxiv_uses_enriched_search_rows(monkeypatch):
     async def fake_upsert_cache(*_args, **_kwargs):
         return None
 
-    monkeypatch.setattr(arxiv, 'text_encode', fake_text_encode)
     monkeypatch.setattr(
         arxiv,
         'template_hybrid_search_arxiv',
@@ -389,19 +363,13 @@ def test_pubmed_category_filter_uses_fuzzy_matching():
     assert values == [['%Review%']]
 
 
-def test_pubmed_hybrid_search_filters_after_candidate_lookup():
-    generated_sql, _values = sql.build_hybrid_search_pubmed_sql(
+def test_pubmed_hybrid_search_pushes_filter_into_ii42():
+    generated_sql, values = sql.build_hybrid_search_pubmed_sql(
         table_name='commons.data_pubmed',
-        vector_column='vector',
         bm25_index_name='commons.data_pubmed__title_abstract__bm25_idx',
         bm25_fields=['title', 'abstract'],
         bm25_field_weights=[2.0, 1.0],
-        vector_candidate_k=300,
-        bm25_candidate_k=300,
-        hybrid_vector_component_sql='0.0::double precision',
-        hybrid_bm25_component_sql='0.0::double precision',
-        vector_only_sim_sql='0.0::double precision',
-        vector_only_component_sql='0.0::double precision',
+        bm25_candidate_k=50,
         semantic_score_max=1.6,
         semantic_weight=0.95,
         recency_weight=0.05,
@@ -411,7 +379,6 @@ def test_pubmed_hybrid_search_filters_after_candidate_lookup():
         publish_date_day_sql=lambda expr: f'({expr} % 100)',
         publish_date_start_sql=lambda expr: expr,
         publish_date_end_sql=lambda expr: expr,
-        vector='[0,0,0]',
         keywords=['ai cancer diagnosis'],
         categories=['Review'],
         journals=[],
@@ -421,18 +388,13 @@ def test_pubmed_hybrid_search_filters_after_candidate_lookup():
         date_range_end_precision=None,
         final_k=20,
     )
-    compact_sql = ' '.join(generated_sql.split())
+    filters = json.loads(values[-1])
 
-    assert 'candidate_pool AS MATERIALIZED' in generated_sql
+    assert 'ii42_search(' in generated_sql
+    assert 'allowed_tids' not in generated_sql
     assert 'filtered_docs AS MATERIALIZED' in generated_sql
     assert 'pool_max AS MATERIALIZED' in generated_sql
-    assert 'JOIN LATERAL' in generated_sql
-    assert 'art.pmcid = pool.id' in generated_sql
-    assert 'OFFSET 0' in generated_sql
-    assert (
-        'JOIN commons.data_pubmed AS art ON art.pmcid = pool.id'
-        not in compact_sql
-    )
+    assert filters == {'categories': {'ilike_any': ['%Review%']}}
 
 
 def test_arxiv_category_filter_uses_fuzzy_matching():
@@ -513,17 +475,12 @@ async def test_query_pubmed_list_topic_skips_refine_and_splits_query_paths(
     async def fake_refine_query(_topic):
         raise AssertionError('list topic should not be refined')
 
-    async def fake_text_encode(value, query=False):
-        captured['embedding'] = (value, query)
-        return [0.1, 0.2]
-
     def fake_template_hybrid_search_pubmed(
         table_name,
-        vector,
         keywords,
         **kwargs,
     ):
-        del table_name, vector, kwargs
+        del table_name, kwargs
         captured['keywords'] = keywords
         return 'SELECT 1 WHERE false', ()
 
@@ -531,7 +488,6 @@ async def test_query_pubmed_list_topic_skips_refine_and_splits_query_paths(
         return []
 
     monkeypatch.setattr(pubmed, 'refine_query', fake_refine_query)
-    monkeypatch.setattr(pubmed, 'text_encode', fake_text_encode)
     monkeypatch.setattr(
         pubmed,
         'template_hybrid_search_pubmed',
@@ -551,38 +507,27 @@ async def test_query_pubmed_list_topic_skips_refine_and_splits_query_paths(
     )
 
     assert result == []
-    assert captured['embedding'] == (
-        'glp-1 agonists, diabetes treatment',
-        True,
-    )
     assert captured['keywords'] == ['glp-1 agonists', 'diabetes treatment']
 
 
 @pytest.mark.anyio
-async def test_query_pubmed_embedding_failure_falls_back_to_bm25(
+async def test_query_pubmed_does_not_require_query_embedding(
     monkeypatch,
 ):
     captured: dict = {}
 
-    async def fake_text_encode(_value, query=False):
-        del query
-        raise RuntimeError('tei unavailable')
-
     def fake_template_hybrid_search_pubmed(
         table_name,
-        vector,
         keywords,
         **kwargs,
     ):
         del table_name, kwargs
-        captured['vector'] = vector
         captured['keywords'] = keywords
         return 'SELECT 1 WHERE false', ()
 
     async def fake_execute_query(*_args, **_kwargs):
         return []
 
-    monkeypatch.setattr(pubmed, 'text_encode', fake_text_encode)
     monkeypatch.setattr(
         pubmed,
         'template_hybrid_search_pubmed',
@@ -601,17 +546,12 @@ async def test_query_pubmed_embedding_failure_falls_back_to_bm25(
     )
 
     assert result == []
-    assert captured['vector'] is None
     assert captured['keywords'] == ['glp-1 agonists', 'diabetes treatment']
 
 
 @pytest.mark.anyio
 async def test_query_pubmed_uses_enriched_search_rows(monkeypatch):
     enqueue_calls = []
-
-    async def fake_text_encode(_value, query=False):
-        del query
-        return [0.1, 0.2]
 
     def fake_template_hybrid_search_pubmed(*_args, **_kwargs):
         return 'SELECT enriched pubmed row', ()
@@ -652,7 +592,6 @@ async def test_query_pubmed_uses_enriched_search_rows(monkeypatch):
     async def fake_upsert_cache(*_args, **_kwargs):
         return None
 
-    monkeypatch.setattr(pubmed, 'text_encode', fake_text_encode)
     monkeypatch.setattr(
         pubmed,
         'template_hybrid_search_pubmed',
@@ -724,17 +663,12 @@ async def test_query_policy_list_topic_skips_refine_and_splits_query_paths(
     async def fake_refine_query(_topic):
         raise AssertionError('list topic should not be refined')
 
-    async def fake_text_encode(value, query=False):
-        captured['embedding'] = (value, query)
-        return [0.1, 0.2]
-
     def fake_template_hybrid_search_policy(
         table_name,
-        vector,
         keywords,
         **kwargs,
     ):
-        del table_name, vector, kwargs
+        del table_name, kwargs
         captured['keywords'] = keywords
         return 'SELECT 1 WHERE false', ()
 
@@ -742,7 +676,6 @@ async def test_query_policy_list_topic_skips_refine_and_splits_query_paths(
         return []
 
     monkeypatch.setattr(policy, 'refine_query', fake_refine_query)
-    monkeypatch.setattr(policy, 'text_encode', fake_text_encode)
     monkeypatch.setattr(
         policy,
         'template_hybrid_search_policy',
@@ -762,38 +695,27 @@ async def test_query_policy_list_topic_skips_refine_and_splits_query_paths(
     )
 
     assert result == []
-    assert captured['embedding'] == (
-        'overtime rules, agricultural workers',
-        True,
-    )
     assert captured['keywords'] == ['overtime rules', 'agricultural workers']
 
 
 @pytest.mark.anyio
-async def test_query_policy_embedding_failure_falls_back_to_bm25(
+async def test_query_policy_does_not_require_query_embedding(
     monkeypatch,
 ):
     captured: dict = {}
 
-    async def fake_text_encode(_value, query=False):
-        del query
-        raise RuntimeError('tei unavailable')
-
     def fake_template_hybrid_search_policy(
         table_name,
-        vector,
         keywords,
         **kwargs,
     ):
         del table_name, kwargs
-        captured['vector'] = vector
         captured['keywords'] = keywords
         return 'SELECT 1 WHERE false', ()
 
     async def fake_execute_query(*_args, **_kwargs):
         return []
 
-    monkeypatch.setattr(policy, 'text_encode', fake_text_encode)
     monkeypatch.setattr(
         policy,
         'template_hybrid_search_policy',
@@ -812,7 +734,6 @@ async def test_query_policy_embedding_failure_falls_back_to_bm25(
     )
 
     assert result == []
-    assert captured['vector'] is None
     assert captured['keywords'] == ['overtime rules', 'agricultural workers']
 
 
@@ -852,17 +773,12 @@ async def test_query_policy_normalizes_each_corpus_before_rerank(
         ),
     }
 
-    async def fake_text_encode(value, query=False):
-        captured['embedding'] = (value, query)
-        return [0.1, 0.2]
-
     def fake_template_hybrid_search_policy(
         table_name,
-        vector,
         keywords,
         **kwargs,
     ):
-        del table_name, vector, keywords
+        del table_name, keywords
         return kwargs['corpus'].public_code, ()
 
     async def fake_execute_query(sql, values, access_mode='read'):
@@ -877,7 +793,6 @@ async def test_query_policy_normalizes_each_corpus_before_rerank(
     async def fake_upsert_cache_async(*_args, **_kwargs):
         return None
 
-    monkeypatch.setattr(policy, 'text_encode', fake_text_encode)
     monkeypatch.setattr(
         policy,
         'template_hybrid_search_policy',
@@ -899,7 +814,6 @@ async def test_query_policy_normalizes_each_corpus_before_rerank(
     )
 
     assert len(result) == 3
-    assert captured['embedding'] == ('water rights, agency guidance', True)
     assert captured['rerank_query_text'] == 'water rights, agency guidance'
     assert len(captured['rerank_documents']) == 20
     assert any('US-CA' in doc for doc in captured['rerank_documents'])
@@ -926,17 +840,12 @@ async def test_query_policy_without_rerank_uses_normalized_corpus_scores(
         ),
     }
 
-    async def fake_text_encode(_value, query=False):
-        del query
-        return [0.1, 0.2]
-
     def fake_template_hybrid_search_policy(
         table_name,
-        vector,
         keywords,
         **kwargs,
     ):
-        del table_name, vector, keywords
+        del table_name, keywords
         return kwargs['corpus'].public_code, ()
 
     async def fake_execute_query(sql, values, access_mode='read'):
@@ -949,7 +858,6 @@ async def test_query_policy_without_rerank_uses_normalized_corpus_scores(
     async def fake_upsert_cache_async(*_args, **_kwargs):
         return None
 
-    monkeypatch.setattr(policy, 'text_encode', fake_text_encode)
     monkeypatch.setattr(
         policy,
         'template_hybrid_search_policy',
@@ -984,16 +892,11 @@ async def test_query_chunks_in_document_uses_hybrid_topic_list(monkeypatch):
     async def fake_get_chunks_ready(_document_id):
         return True
 
-    async def fake_text_encode(value, query=False):
-        captured['embedding'] = (value, query)
-        return [[0.1, 0.2]]
-
     async def fake_query_hybrid_chunks_in_document(**kwargs):
         captured['hybrid_kwargs'] = kwargs
         return ['chunk text']
 
     monkeypatch.setattr(tools, 'get_chunks_ready', fake_get_chunks_ready)
-    monkeypatch.setattr(tools, 'text_encode', fake_text_encode)
     monkeypatch.setattr(
         tools,
         'query_hybrid_chunks_in_document',
@@ -1007,7 +910,6 @@ async def test_query_chunks_in_document_uses_hybrid_topic_list(monkeypatch):
     )
 
     assert result == ['chunk text']
-    assert captured['embedding'] == (['cuda kernels, gpu memory'], True)
     assert captured['hybrid_kwargs']['topic_or_keyword'] == (
         'cuda kernels, gpu memory'
     )

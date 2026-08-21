@@ -2,7 +2,7 @@
 -- II-Commons PostgreSQL schema.
 -- Generated from AWS production ii_dev on 2026-04-24.
 -- Run scripts/bootstrap_commons_schema.sql first, load data, then run this
--- file. The psql_bm25s indexes require loaded corpus rows and should not be
+-- file. The II42 indexes require loaded corpus rows and should not be
 -- built on a completely empty bootstrap database.
 -- These statements intentionally use regular CREATE INDEX output from
 -- pg_dump, not CONCURRENTLY, because this file is for initialization.
@@ -364,7 +364,7 @@ CREATE INDEX data_arxiv__publish_date__idx ON commons.data_arxiv USING btree (pu
 -- Name: data_arxiv__title_abstract__field_aware_bm25_idx; Type: INDEX; Schema: commons; Owner: -
 --
 
-CREATE INDEX data_arxiv__title_abstract__field_aware_bm25_idx ON commons.data_arxiv USING psql_bm25s (title, abstract) WITH (field_aware='true', consistency=eventual) WHERE ((btrim(COALESCE(title, ''::text)) <> ''::text) OR (btrim(COALESCE(abstract, ''::text)) <> ''::text));
+CREATE INDEX data_arxiv__title_abstract__field_aware_bm25_idx ON commons.data_arxiv USING ii42 (title, abstract) INCLUDE (publish_date, categories, organizations) WITH (sae='true', field_aware='true', consistency=eventual) WHERE ((btrim(COALESCE(title, ''::text)) <> ''::text) OR (btrim(COALESCE(abstract, ''::text)) <> ''::text));
 
 
 --
@@ -372,18 +372,6 @@ CREATE INDEX data_arxiv__title_abstract__field_aware_bm25_idx ON commons.data_ar
 --
 
 CREATE INDEX data_arxiv__updated_at__idx ON commons.data_arxiv USING btree (updated_at);
-
-
---
--- Name: data_arxiv__vector__vchord_idx; Type: INDEX; Schema: commons; Owner: -
---
-
-CREATE INDEX data_arxiv__vector__vchord_idx ON commons.data_arxiv USING vchordrq (vector public.rabitq8_l2_ops) WITH (options='
-    [build.internal]
-    lists = [8000]
-    build_threads = 4
-    spherical_centroids = false
-', probes='256') WHERE (vector IS NOT NULL);
 
 
 --
@@ -457,14 +445,14 @@ CREATE INDEX data_policy_ca__publish_date__idx ON commons.data_policy_ca USING b
 -- Name: data_policy_ca__title_description__field_aware_bm25_idx; Type: INDEX; Schema: commons; Owner: -
 --
 
-CREATE INDEX data_policy_ca__title_description__field_aware_bm25_idx ON commons.data_policy_ca USING psql_bm25s (title, description) WITH (field_aware='true', consistency=eventual) WHERE ((btrim(COALESCE(title, ''::text)) <> ''::text) OR (btrim(COALESCE(description, ''::text)) <> ''::text));
+CREATE INDEX data_policy_ca__title_description__field_aware_bm25_idx ON commons.data_policy_ca USING ii42 (title, description) WITH (sae='true', field_aware='true', consistency=eventual) WHERE ((btrim(COALESCE(title, ''::text)) <> ''::text) OR (btrim(COALESCE(description, ''::text)) <> ''::text));
 
 
 --
 -- Name: data_policy_ca_chunks__content__bm25_idx; Type: INDEX; Schema: commons; Owner: -
 --
 
-CREATE INDEX data_policy_ca_chunks__content__bm25_idx ON commons.data_policy_ca_chunks USING psql_bm25s (content) WITH (consistency=eventual, text_lowercase='true', text_stem_english='false', text_fold_diacritics='true') WHERE (btrim(COALESCE(content, ''::text)) <> ''::text);
+CREATE INDEX data_policy_ca_chunks__content__bm25_idx ON commons.data_policy_ca_chunks USING ii42 (content) INCLUDE (policy_ca_doc_id) WITH (sae='true', consistency=eventual, text_lowercase='true', text_stem_english='false', text_fold_diacritics='true') WHERE (btrim(COALESCE(content, ''::text)) <> ''::text);
 
 
 --
@@ -486,18 +474,6 @@ CREATE INDEX data_policy_ca_chunks__policy_ca_doc_id__idx ON commons.data_policy
 --
 
 CREATE INDEX data_policy_ca_chunks__source_slug_id__idx ON commons.data_policy_ca_chunks USING btree (source_slug, id);
-
-
---
--- Name: data_policy_ca_chunks__vector__vchord_idx; Type: INDEX; Schema: commons; Owner: -
---
-
-CREATE INDEX data_policy_ca_chunks__vector__vchord_idx ON commons.data_policy_ca_chunks USING vchordrq (vector public.rabitq8_l2_ops) WITH (options='
-    [build.internal]
-    lists = [9000]
-    build_threads = 4
-    spherical_centroids = false
-', probes='128');
 
 
 --
@@ -583,12 +559,16 @@ CREATE INDEX data_pubmed__publish_date__idx ON commons.data_pubmed USING btree (
 
 CREATE INDEX data_pubmed__publish_date__pmcid__include_updated_at__idx ON commons.data_pubmed USING btree (publish_date, pmcid) INCLUDE (updated_at) WHERE (publish_date > 0);
 
+CREATE INDEX data_pubmed__publish_date_start_bound__idx ON commons.data_pubmed USING btree (publish_date_start_bound);
+
+CREATE INDEX data_pubmed__publish_date_end_bound__idx ON commons.data_pubmed USING btree (publish_date_end_bound);
+
 
 --
 -- Name: data_pubmed__title_abstract__field_aware_bm25_idx; Type: INDEX; Schema: commons; Owner: -
 --
 
-CREATE INDEX data_pubmed__title_abstract__field_aware_bm25_idx ON commons.data_pubmed USING psql_bm25s (title, abstract) WITH (field_aware='true', consistency=eventual) WHERE ((btrim(COALESCE(title, ''::text)) <> ''::text) OR (btrim(COALESCE(abstract, ''::text)) <> ''::text));
+CREATE INDEX data_pubmed__title_abstract__field_aware_bm25_idx ON commons.data_pubmed USING ii42 (title, abstract) INCLUDE (publish_date, publish_date_start_bound, publish_date_end_bound, publish_date_has_day, categories, journal_title, nlm_ta) WITH (sae='true', field_aware='true', consistency=eventual) WHERE ((btrim(COALESCE(title, ''::text)) <> ''::text) OR (btrim(COALESCE(abstract, ''::text)) <> ''::text));
 
 
 --
@@ -596,18 +576,6 @@ CREATE INDEX data_pubmed__title_abstract__field_aware_bm25_idx ON commons.data_p
 --
 
 CREATE INDEX data_pubmed__updated_at__idx ON commons.data_pubmed USING btree (updated_at);
-
-
---
--- Name: data_pubmed__vector__vchord_idx; Type: INDEX; Schema: commons; Owner: -
---
-
-CREATE INDEX data_pubmed__vector__vchord_idx ON commons.data_pubmed USING vchordrq (vector public.rabitq8_l2_ops) WITH (options='
-    [build.internal]
-    lists = [15000]
-    build_threads = 4
-    spherical_centroids = false
-', probes='128') WHERE (vector IS NOT NULL);
 
 
 --
@@ -684,7 +652,7 @@ CREATE INDEX sys_chunks__chunk_id__idx ON commons.sys_chunks USING btree (chunk_
 -- Name: sys_chunks__content__bm25_idx; Type: INDEX; Schema: commons; Owner: -
 --
 
-CREATE INDEX sys_chunks__content__bm25_idx ON commons.sys_chunks USING psql_bm25s (content) WITH (consistency=eventual, text_lowercase='true', text_stem_english='false', text_fold_diacritics='true') WHERE (btrim(COALESCE(content, ''::text)) <> ''::text);
+CREATE INDEX sys_chunks__content__bm25_idx ON commons.sys_chunks USING ii42 (content) INCLUDE (document_id) WITH (sae='true', consistency=eventual, text_lowercase='true', text_stem_english='false', text_fold_diacritics='true') WHERE (btrim(COALESCE(content, ''::text)) <> ''::text);
 
 
 --
@@ -706,18 +674,6 @@ CREATE UNIQUE INDEX sys_chunks__document_id_chunk_id__uidx ON commons.sys_chunks
 --
 
 CREATE INDEX sys_chunks__updated_at__idx ON commons.sys_chunks USING btree (updated_at);
-
-
---
--- Name: sys_chunks__vector__vchord_idx; Type: INDEX; Schema: commons; Owner: -
---
-
-CREATE INDEX sys_chunks__vector__vchord_idx ON commons.sys_chunks USING vchordrq (vector public.rabitq8_l2_ops) WITH (options='
-    [build.internal]
-    lists = [512]
-    build_threads = 4
-    spherical_centroids = false
-', probes='128');
 
 
 --

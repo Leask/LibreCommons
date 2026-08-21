@@ -9,7 +9,7 @@ def anyio_backend():
 
 
 @pytest.mark.anyio
-async def test_api_lifecycle_prewarms_vectors_before_schema_setup(monkeypatch):
+async def test_api_lifecycle_initializes_shared_resources(monkeypatch):
     calls: list[str] = []
 
     def fake_ensure_reranker_ready():
@@ -18,9 +18,6 @@ async def test_api_lifecycle_prewarms_vectors_before_schema_setup(monkeypatch):
     async def fake_init_db(**kwargs):
         del kwargs
         calls.append('init_db')
-
-    async def fake_prewarm_vector_indexes():
-        calls.append('prewarm')
 
     async def fake_init_session_schema():
         calls.append('session')
@@ -40,11 +37,6 @@ async def test_api_lifecycle_prewarms_vectors_before_schema_setup(monkeypatch):
         fake_ensure_reranker_ready,
     )
     monkeypatch.setattr(lifecycle, 'init_db', fake_init_db)
-    monkeypatch.setattr(
-        lifecycle,
-        'prewarm_vector_indexes',
-        fake_prewarm_vector_indexes,
-    )
     monkeypatch.setattr(
         lifecycle,
         'init_session_schema',
@@ -71,7 +63,6 @@ async def test_api_lifecycle_prewarms_vectors_before_schema_setup(monkeypatch):
     assert calls == [
         'reranker',
         'init_db',
-        'prewarm',
         'session',
         'api_keys',
         'usage',
