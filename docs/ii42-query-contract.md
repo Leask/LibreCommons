@@ -25,8 +25,16 @@ filtered-top-k semantics.
 
 ## Deployment gate
 
-Run \`scripts/prepare_commons_ii42_scope_indexes.sql\` before enabling this query
-contract on an existing database. The script creates candidate indexes and
+On an existing database, first run
+\`scripts/prepare_commons_ii42_filter_schema.sql\` during a declared maintenance
+window. It installs the generated PubMed bounds and their planner indexes but
+does not create or alter an II42 index. Adding stored generated columns may
+rewrite an older PubMed table; all three columns share one \`ALTER TABLE\` so the
+operation performs at most one rewrite when they are all missing.
+
+After that schema gate completes, run
+\`scripts/prepare_commons_ii42_scope_indexes.sql\` to create the versioned II42
+candidates. The latter includes the schema preparation idempotently, but it
 does not swap or drop production indexes.
 
 For every read node:

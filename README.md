@@ -190,6 +190,7 @@ Bootstrap SQL for a fresh database lives in:
 
 - [scripts/bootstrap_commons_schema.sql](/Users/leask/Documents/II/commons-dev/scripts/bootstrap_commons_schema.sql)
 - [scripts/bootstrap_commons_indexes.sql](/Users/leask/Documents/II/commons-dev/scripts/bootstrap_commons_indexes.sql)
+- [scripts/prepare_commons_ii42_filter_schema.sql](/Users/leask/Documents/II/commons-dev/scripts/prepare_commons_ii42_filter_schema.sql)
 - [scripts/prepare_commons_ii42_scope_indexes.sql](/Users/leask/Documents/II/commons-dev/scripts/prepare_commons_ii42_scope_indexes.sql)
 
 Run the schema file first, load corpus data, then run the indexes file to
@@ -201,8 +202,10 @@ arXiv and PubMed metadata filters are pushed into `ii42_search(...)`. PubMed
 partial dates use generated start/end bounds so interval-overlap semantics
 remain exact. Document chunk indexes include their document ID as an II42
 scope column; this is required for fast in-document top-k on large documents.
-The preparation script creates versioned candidate indexes only; it never
-swaps or drops a production index.
+For an existing large database, run the filter-schema preparation separately
+in a maintenance window before starting the II42 candidate builds. The scope
+preparation creates versioned candidate indexes only; it never swaps or drops
+a production index.
 
 The complete request and rollout contract is documented in
 [docs/ii42-query-contract.md](/Users/leask/Documents/II/commons-dev/docs/ii42-query-contract.md).

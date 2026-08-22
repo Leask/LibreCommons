@@ -5,41 +5,7 @@
 -- candidate with ii42_index_status(), request-level correctness checks, and
 -- latency gates before performing a short transactional name swap.
 
-ALTER TABLE commons.data_pubmed
-    ADD COLUMN IF NOT EXISTS publish_date_start_bound integer
-    GENERATED ALWAYS AS (
-        CASE
-            WHEN ((publish_date / 100) % 100) = 0
-                THEN (publish_date / 10000) * 10000 + 101
-            WHEN (publish_date % 100) = 0
-                THEN (publish_date / 100) * 100 + 1
-            ELSE publish_date
-        END
-    ) STORED;
-
-ALTER TABLE commons.data_pubmed
-    ADD COLUMN IF NOT EXISTS publish_date_end_bound integer
-    GENERATED ALWAYS AS (
-        CASE
-            WHEN ((publish_date / 100) % 100) = 0
-                THEN (publish_date / 10000) * 10000 + 1231
-            WHEN (publish_date % 100) = 0
-                THEN (publish_date / 100) * 100 + 31
-            ELSE publish_date
-        END
-    ) STORED;
-
-ALTER TABLE commons.data_pubmed
-    ADD COLUMN IF NOT EXISTS publish_date_has_day boolean
-    GENERATED ALWAYS AS ((publish_date % 100) <> 0) STORED;
-
-CREATE INDEX CONCURRENTLY IF NOT EXISTS
-    data_pubmed__publish_date_start_bound__idx
-ON commons.data_pubmed (publish_date_start_bound);
-
-CREATE INDEX CONCURRENTLY IF NOT EXISTS
-    data_pubmed__publish_date_end_bound__idx
-ON commons.data_pubmed (publish_date_end_bound);
+\ir prepare_commons_ii42_filter_schema.sql
 
 CREATE INDEX CONCURRENTLY IF NOT EXISTS
     data_arxiv__title_abstract__ii42_scope_v2_next_idx
