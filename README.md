@@ -42,10 +42,10 @@ The current runtime is intentionally simplified:
 
 Additional component docs:
 
-- [api/README.md](/Users/leask/Documents/II/commons-dev/api/README.md)
-- [hamster/README.md](/Users/leask/Documents/II/commons-dev/hamster/README.md)
-- [tests/api/README.md](/Users/leask/Documents/II/commons-dev/tests/api/README.md)
-- [DATABASE.md](/Users/leask/Documents/II/commons-dev/DATABASE.md)
+- [api/README.md](api/README.md)
+- [hamster/README.md](hamster/README.md)
+- [tests/api/README.md](tests/api/README.md)
+- [DATABASE.md](DATABASE.md)
 
 ## Current identifiers
 
@@ -183,23 +183,25 @@ Primary corpus tables:
 - `commons.data_policy_jurisdiction`
 - `commons.data_policy_source`
 
-See [DATABASE.md](/Users/leask/Documents/II/commons-dev/DATABASE.md) for the
-current table layout and ownership model.
+See [DATABASE.md](DATABASE.md) for the current table layout and ownership
+model.
 
 Bootstrap SQL for a fresh database lives in:
 
-- [scripts/bootstrap_commons_schema.sql](/Users/leask/Documents/II/commons-dev/scripts/bootstrap_commons_schema.sql)
-- [scripts/bootstrap_commons_indexes.sql](/Users/leask/Documents/II/commons-dev/scripts/bootstrap_commons_indexes.sql)
-- [scripts/prepare_commons_ii42_filter_schema.sql](/Users/leask/Documents/II/commons-dev/scripts/prepare_commons_ii42_filter_schema.sql)
-- [scripts/prepare_commons_ii42_scope_indexes.sql](/Users/leask/Documents/II/commons-dev/scripts/prepare_commons_ii42_scope_indexes.sql)
+- [scripts/bootstrap_commons_schema.sql](scripts/bootstrap_commons_schema.sql)
+- [scripts/bootstrap_commons_indexes.sql](scripts/bootstrap_commons_indexes.sql)
+- [scripts/prepare_commons_ii42_filter_schema.sql](scripts/prepare_commons_ii42_filter_schema.sql)
+- [scripts/prepare_commons_ii42_scope_indexes.sql](scripts/prepare_commons_ii42_scope_indexes.sql)
 
 Run the schema file first, load corpus data, then run the indexes file to
 build constraints, foreign keys, metadata indexes, and the II42 unified
 posting indexes. For an empty test database without corpus data, run only the
 schema file; semantic II42 indexes should be built after data loading.
 
-arXiv and PubMed metadata filters are expressed as ordinary SQL predicates on
-the base table and ranked with planner-native scalar `ii42_search(...)`.
+Unfiltered arXiv and PubMed retrieval uses planner-native scalar
+`ii42_query(...)`. Filtered retrieval uses the structured-predicate overload
+so II42 computes top-k inside the exact metadata scope; PostgreSQL remains the
+MVCC predicate resolver when a same-root scope posting cannot answer it.
 PubMed partial dates use generated start/end bounds so interval-overlap
 semantics remain exact. Document chunk search intentionally keeps a
 statement-local `tid[]` scope because it ranks only inside one known document.
@@ -210,13 +212,13 @@ names are not an application contract, and the script never swaps or drops a
 production index.
 
 The complete request and rollout contract is documented in
-[docs/ii42-query-contract.md](/Users/leask/Documents/II/commons-dev/docs/ii42-query-contract.md).
+[docs/ii42-query-contract.md](docs/ii42-query-contract.md).
 
 Application processes use stable II42 index names only. Candidate roots must
 be validated and renamed before an application node is started against them.
 
 PubMed citation-derived maintenance is documented in
-[docs/pubmed-impact-maintenance.md](/Users/leask/Documents/II/commons-dev/docs/pubmed-impact-maintenance.md).
+[docs/pubmed-impact-maintenance.md](docs/pubmed-impact-maintenance.md).
 
 ## PostgreSQL planner statistics
 

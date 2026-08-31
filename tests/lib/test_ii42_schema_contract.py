@@ -10,6 +10,18 @@ MIGRATION = (
 FILTER_SCHEMA = (
     ROOT / 'scripts' / 'prepare_commons_ii42_filter_schema.sql'
 ).read_text()
+CURRENT_QUERY_CONTRACT_PATHS = (
+    ROOT / 'lib' / 'sql.py',
+    ROOT / 'api' / 'lifecycle.py',
+    ROOT / 'README.md',
+    ROOT / 'DATABASE.md',
+    ROOT / 'docs' / 'ii42-query-contract.md',
+)
+PORTABLE_DOC_PATHS = (
+    ROOT / 'README.md',
+    ROOT / 'DATABASE.md',
+    ROOT / 'api' / 'README.md',
+)
 
 
 def test_bootstrap_installs_ii42():
@@ -18,6 +30,17 @@ def test_bootstrap_installs_ii42():
     assert 'CREATE EXTENSION IF NOT EXISTS vector;' not in SCHEMA
     assert 'CREATE EXTENSION IF NOT EXISTS vchord' not in SCHEMA
     assert 'rabitq8' not in SCHEMA
+
+
+def test_current_contract_does_not_use_retired_ii42_search_api():
+    for path in CURRENT_QUERY_CONTRACT_PATHS:
+        assert 'ii42_search' not in path.read_text(), path
+
+
+def test_public_docs_do_not_embed_developer_checkout_paths():
+    for path in PORTABLE_DOC_PATHS:
+        content = path.read_text()
+        assert '/Users/leask/Documents/II/commons-dev' not in content, path
 
 
 def test_pubmed_exposes_normalized_partial_date_bounds():

@@ -1727,7 +1727,7 @@ def build_hybrid_search_arxiv_sql(
                 arxiv.publish_date,
                 hits.score AS ii42_score
             FROM params
-            CROSS JOIN LATERAL ii42_search(
+            CROSS JOIN LATERAL ii42_query(
                 '{ii42_index_name}'::regclass,
                 params.query_text,
                 params.field_names,
@@ -1748,7 +1748,7 @@ def build_hybrid_search_arxiv_sql(
             SELECT
                 arxiv.id,
                 arxiv.publish_date,
-                ii42_search(
+                ii42_query(
                     '{ii42_index_name}'::regclass,
                     %s::text,
                     %s::text[],
@@ -2269,7 +2269,7 @@ def build_hybrid_search_pubmed_sql(
                 art.publish_date,
                 hits.score AS ii42_score
             FROM params
-            CROSS JOIN LATERAL ii42_search(
+            CROSS JOIN LATERAL ii42_query(
                 '{ii42_index_name}'::regclass,
                 params.query_text,
                 params.field_names,
@@ -2290,7 +2290,7 @@ def build_hybrid_search_pubmed_sql(
             SELECT
                 art.pmcid AS id,
                 art.publish_date,
-                ii42_search(
+                ii42_query(
                     '{ii42_index_name}'::regclass,
                     %s::text,
                     %s::text[],
@@ -2448,7 +2448,7 @@ def build_hybrid_search_policy_sql(
         sql = f"""WITH doc_candidate_probe AS MATERIALIZED (
             SELECT
                 d.id AS doc_id,
-                ii42_search(
+                ii42_query(
                     '{doc_ii42_index}'::regclass,
                     %s::text,
                     %s::text[],
@@ -2472,7 +2472,7 @@ def build_hybrid_search_policy_sql(
                 c.content,
                 COALESCE(c.content_chars, length(c.content)) AS content_chars,
                 c.ordinal,
-                ii42_search(
+                ii42_query(
                     '{chunk_ii42_index}'::regclass,
                     %s::text
                 ) AS chunk_ii42_score
@@ -2816,7 +2816,7 @@ hits AS (
         h.score AS ii42_score
     FROM params AS p
     CROSS JOIN filter_scope AS scope
-    CROSS JOIN LATERAL ii42_search(
+    CROSS JOIN LATERAL ii42_query(
         '{ii42_index_name}'::regclass,
         p.query_text,
         scope.allowed_tids,

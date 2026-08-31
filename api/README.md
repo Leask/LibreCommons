@@ -52,8 +52,8 @@ Unified public identifiers:
 
 Use the repository root `.env` file. Start from:
 
-- [.env.example](/Users/leask/Documents/II/commons-dev/.env.example)
-- [sample.env](/Users/leask/Documents/II/commons-dev/sample.env)
+- [.env.example](../.env.example)
+- [sample.env](../sample.env)
 
 Minimum practical configuration:
 
@@ -68,8 +68,8 @@ Optional:
 - Preview-specific S3 bucket / endpoint overrides
 
 The API validates reranker credentials during startup and exits immediately if
-they are missing or invalid. It also validates all required II42 search indexes
-on every configured read node, so a mixed or half-upgraded read pool fails
+they are missing or invalid. It also validates the required `ii42_query` API
+and all II42 indexes on every configured read node, so a mixed or half-upgraded read pool fails
 before receiving traffic.
 
 Configure `AZURE_OPENAI_DEPLOYMENT` for the main agent model and
@@ -133,7 +133,7 @@ The API does not recreate the corpus tables:
 - related dimension / chunk tables
 
 For the full schema summary, see
-[DATABASE.md](/Users/leask/Documents/II/commons-dev/DATABASE.md).
+[DATABASE.md](../DATABASE.md).
 
 ## Behavior notes
 
@@ -192,7 +192,7 @@ Common entrypoints:
 ```
 
 More test-layer detail lives in
-[tests/api/README.md](/Users/leask/Documents/II/commons-dev/tests/api/README.md).
+[tests/api/README.md](../tests/api/README.md).
 
 ## Legacy note
 

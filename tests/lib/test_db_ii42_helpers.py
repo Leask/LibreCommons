@@ -75,7 +75,7 @@ def test_arxiv_search_uses_structured_filtered_topk():
         date_range_end=20241231,
     )
 
-    assert 'ii42_search(' in generated_sql
+    assert 'ii42_query(' in generated_sql
     assert '%s::jsonb AS filters' in generated_sql
     assert 'params.filters' in generated_sql
     assert '50::int4' in generated_sql
@@ -99,7 +99,7 @@ def test_arxiv_search_uses_structured_filtered_topk():
 def test_arxiv_search_without_filter_uses_unified_index():
     generated_sql, values = _arxiv_search()
 
-    assert 'ii42_search(' in generated_sql
+    assert 'ii42_query(' in generated_sql
     assert '%s::jsonb AS filters' not in generated_sql
     assert 'scope.allowed_tids' not in generated_sql
     assert values == (
@@ -147,7 +147,7 @@ def test_pubmed_search_uses_structured_filtered_topk():
         date_range_end_precision='day',
     )
 
-    assert 'ii42_search(' in generated_sql
+    assert 'ii42_query(' in generated_sql
     assert '%s::jsonb AS filters' in generated_sql
     assert 'params.filters' in generated_sql
     assert '50::int4' in generated_sql
@@ -255,7 +255,7 @@ def test_pubmed_month_sql_filter_keeps_interval_semantics():
 def test_pubmed_search_without_filter_uses_unified_index():
     generated_sql, values = _pubmed_search()
 
-    assert 'ii42_search(' in generated_sql
+    assert 'ii42_query(' in generated_sql
     assert '%s::jsonb AS filters' not in generated_sql
     assert 'scope.allowed_tids' not in generated_sql
     assert values == (
@@ -287,7 +287,7 @@ def test_policy_search_uses_document_and_chunk_unified_indexes():
         final_k=20,
     )
 
-    assert generated_sql.count('ii42_search(') == 2
+    assert generated_sql.count('ii42_query(') == 2
     assert 'ORDER BY doc_ii42_score DESC' in generated_sql
     assert 'ORDER BY chunk_ii42_score DESC' in generated_sql
     assert generated_sql.count('LIMIT 51') == 2

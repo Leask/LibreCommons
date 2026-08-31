@@ -19,7 +19,7 @@ results from a second search lifecycle.
 | Search inside a policy document | SQL-scoped chunk search | the corpus-specific policy document ID |
 
 Unfiltered arXiv and PubMed text queries use scalar planner-native
-`ii42_search(...)`. Filtered text queries use the structured JSON overload so
+`ii42_query(...)`. Filtered text queries use the structured JSON overload so
 II42 computes top-k inside the exact predicate set. This path is intentional:
 current category and organization matching is fuzzy, and PubMed partial dates
 are interval-overlap predicates. The relevant columns are declared with
@@ -33,7 +33,7 @@ integer start/end bounds rather than rebuilding dates for every heap row.
 
 Document-local chunk search is the intentional exception. The application
 already owns an exact per-document row set, so it builds a statement-local
-`tid[]` scope and calls `ii42_search(..., allowed_tids, ...)` to rank only
+`tid[]` scope and calls `ii42_query(..., allowed_tids, ...)` to rank only
 inside that document.
 
 ## Deployment gate
@@ -77,17 +77,21 @@ A candidate must pass the rollout gates and be renamed to the stable product
 name before application startup. A missing stable root fails readiness instead
 of silently changing retrieval semantics.
 
-Application readiness enforces only the cross-environment serving contract:
-II42 0.2.5, valid/ready/query-ready roots, scoring fields, predicates,
+Application readiness enforces the cross-environment serving contract: II42
+0.2.5, every required `ii42_query(...)` signature with application-role
+`EXECUTE`, valid/ready/query-ready roots, scoring fields, predicates,
 field-aware mode where required, and fp16/U8/A0.50. `INCLUDE` metadata and
 `auto_preload` remain rollout gates because they affect performance and
-deployment capacity rather than result correctness; Shadow, Elm, and Mac may
+deployment capacity rather than result correctness; environments may
 legitimately use different preload priorities.
 
 ## Candidate budget
 
 Application candidate counts must remain within the II42 ranked-prefix fast
-path. arXiv, PubMed, and each Policy document/chunk leg currently use at most
-the reranker input limit of 50. Increasing the request to 300 does not improve
-the 50-document reranker input and can force a materially more expensive exact
-path.
+path. arXiv and PubMed use at most the reranker input limit of 50. Policy late
+fusion starts each document/chunk leg at K=100 and asks for K+1 evidence. It
+accepts the result only when the kth fused score exceeds the maximum possible
+score of any unseen document. If that certificate fails, it expands both legs
+through 200, 400, 800, 1600, and 3200; failure at 3200 raises an error instead
+of returning an unproven ranking. Increasing unrelated reranker input does not
+improve this recall certificate and can force a more expensive exact path.

@@ -380,7 +380,7 @@ def test_pubmed_hybrid_search_uses_structured_filter():
         date_range_end_precision=None,
         final_k=20,
     )
-    assert 'ii42_search(' in generated_sql
+    assert 'ii42_query(' in generated_sql
     assert 'scope.allowed_tids' not in generated_sql
     assert '%s::jsonb AS filters' in generated_sql
     assert 'filter_fallback AS MATERIALIZED' not in generated_sql

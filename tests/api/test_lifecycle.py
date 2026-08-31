@@ -78,6 +78,7 @@ async def test_ii42_readiness_checks_every_read_node(monkeypatch):
 
     async def fake_execute_query_on_all_read_pools(sql, values=None):
         assert 'ii42_index_status' in sql
+        assert 'HAS_FUNCTION_PRIVILEGE' in sql
         captured_values.append(values)
         return [
             {
@@ -90,6 +91,8 @@ async def test_ii42_readiness_checks_every_read_node(monkeypatch):
                     'query_ready': True,
                     'blocker': 'none',
                     'extension_version': '0.2.5',
+                    'query_api_ready': True,
+                    'missing_query_signatures': [],
                     'reloptions': ['sae=true'],
                     'index_definition': 'USING ii42 (content)',
                     'predicate': "btrim(COALESCE(content, '')) <> ''",
@@ -105,6 +108,8 @@ async def test_ii42_readiness_checks_every_read_node(monkeypatch):
                     'query_ready': True,
                     'blocker': 'none',
                     'extension_version': '0.2.5',
+                    'query_api_ready': True,
+                    'missing_query_signatures': [],
                     'reloptions': ['sae=true'],
                     'index_definition': 'USING ii42 (content)',
                     'predicate': "btrim(COALESCE(content, '')) <> ''",
@@ -120,7 +125,10 @@ async def test_ii42_readiness_checks_every_read_node(monkeypatch):
 
     await lifecycle.ensure_ii42_indexes_ready()
 
-    assert captured_values == [(['commons.ready_idx'],)]
+    assert captured_values == [(
+        ['commons.ready_idx'],
+        list(lifecycle.REQUIRED_II42_QUERY_SIGNATURES),
+    )]
 
 
 @pytest.mark.anyio
@@ -143,6 +151,8 @@ async def test_ii42_readiness_fails_closed(monkeypatch):
             'rows': [{
                 'index_name': 'commons.missing_idx',
                 'exists': False,
+                'query_api_ready': True,
+                'missing_query_signatures': [],
                 'query_ready': None,
                 'blocker': None,
             }],
@@ -154,8 +164,58 @@ async def test_ii42_readiness_fails_closed(monkeypatch):
         fake_execute_query_on_all_read_pools,
     )
 
-    with pytest.raises(RuntimeError, match='II42 search indexes are not ready'):
+    with pytest.raises(
+        RuntimeError,
+        match='II42 query contract or indexes are not ready',
+    ):
         await lifecycle.ensure_ii42_indexes_ready()
+
+
+@pytest.mark.anyio
+async def test_ii42_readiness_rejects_missing_query_api(monkeypatch):
+    contract = lifecycle.II42IndexContract(
+        definition_fragment='USING ii42 (content)',
+        predicate_columns=('content',),
+        reloptions={'sae': 'true'},
+    )
+    monkeypatch.setattr(
+        lifecycle,
+        'required_ii42_contracts',
+        lambda: {'commons.ready_idx': contract},
+    )
+
+    missing_signature = 'ii42_query(regclass,text,tid[],integer)'
+
+    async def fake_execute_query_on_all_read_pools(sql, values=None):
+        del sql, values
+        return [{
+            'node_label': '0 (primary:5432)',
+            'rows': [{
+                'index_name': 'commons.ready_idx',
+                'exists': True,
+                'valid': True,
+                'ready': True,
+                'query_ready': True,
+                'blocker': 'none',
+                'extension_version': '0.2.5',
+                'query_api_ready': False,
+                'missing_query_signatures': [missing_signature],
+                'reloptions': ['sae=true'],
+                'index_definition': 'USING ii42 (content)',
+                'predicate': "btrim(COALESCE(content, '')) <> ''",
+            }],
+        }]
+
+    monkeypatch.setattr(
+        lifecycle,
+        'execute_query_on_all_read_pools',
+        fake_execute_query_on_all_read_pools,
+    )
+
+    with pytest.raises(RuntimeError) as exc_info:
+        await lifecycle.ensure_ii42_indexes_ready()
+
+    assert missing_signature in str(exc_info.value)
 
 
 @pytest.mark.anyio
@@ -189,6 +249,8 @@ async def test_ii42_readiness_rejects_wrong_profile(monkeypatch):
                 'query_ready': True,
                 'blocker': 'none',
                 'extension_version': '0.2.5',
+                'query_api_ready': True,
+                'missing_query_signatures': [],
                 'reloptions': [
                     'runtime_precision=fp16',
                     'semantic_impact_precision=f32',

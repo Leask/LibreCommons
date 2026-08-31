@@ -26,6 +26,12 @@ II42_BASE_RELOPTIONS = {
     'semantic_impact_precision': 'u8',
     'semantic_alpha_mass': '0.5',
 }
+REQUIRED_II42_QUERY_SIGNATURES = (
+    'ii42_query(regclass,text)',
+    'ii42_query(regclass,text,text[],real[])',
+    'ii42_query(regclass,text,text[],real[],jsonb,integer)',
+    'ii42_query(regclass,text,tid[],integer)',
+)
 
 
 @dataclass(frozen=True)
@@ -73,6 +79,32 @@ II42_READINESS_SQL = """
 WITH required(index_name) AS (
     SELECT UNNEST(%s::text[])
 ),
+query_api AS MATERIALIZED (
+    SELECT
+        COALESCE(
+            BOOL_AND(
+                function_oid IS NOT NULL
+                AND HAS_FUNCTION_PRIVILEGE(function_oid, 'EXECUTE')
+            ),
+            FALSE
+        ) AS ready,
+        COALESCE(
+            ARRAY_AGG(signature ORDER BY signature) FILTER (
+                WHERE function_oid IS NULL
+                   OR NOT COALESCE(
+                       HAS_FUNCTION_PRIVILEGE(function_oid, 'EXECUTE'),
+                       FALSE
+                   )
+            ),
+            ARRAY[]::text[]
+        ) AS missing_signatures
+    FROM (
+        SELECT
+            signature,
+            TO_REGPROCEDURE(signature) AS function_oid
+        FROM UNNEST(%s::text[]) AS required_api(signature)
+    ) AS resolved_api
+),
 resolved AS (
     SELECT index_name, to_regclass(index_name) AS index_oid
     FROM required
@@ -90,9 +122,12 @@ SELECT
         FROM pg_extension
         WHERE extname = 'ii42'
     ) AS extension_version,
+    query_api.ready AS query_api_ready,
+    query_api.missing_signatures AS missing_query_signatures,
     (status.payload->>'query_ready')::boolean AS query_ready,
     status.payload->>'blocker' AS blocker
 FROM resolved
+CROSS JOIN query_api
 LEFT JOIN pg_class AS index_class
     ON index_class.oid = resolved.index_oid
 LEFT JOIN pg_index AS index_meta
@@ -213,13 +248,21 @@ async def ensure_ii42_indexes_ready() -> None:
     indexes = sorted(contracts)
     node_results = await execute_query_on_all_read_pools(
         II42_READINESS_SQL,
-        (indexes,),
+        (indexes, list(REQUIRED_II42_QUERY_SIGNATURES)),
     )
     problems: list[str] = []
     for node in node_results:
         node_label = node['node_label']
+        rows = node['rows']
+        if rows and not rows[0].get('query_api_ready'):
+            missing = rows[0].get('missing_query_signatures') or []
+            problems.append(
+                f'{node_label} query-api('
+                + ','.join(str(signature) for signature in missing)
+                + ')'
+            )
         seen_indexes: set[str] = set()
-        for row in node['rows']:
+        for row in rows:
             current_index = row.get('index_name')
             seen_indexes.add(current_index)
             exists = row.get('exists')
@@ -238,7 +281,9 @@ async def ensure_ii42_indexes_ready() -> None:
             problems.append(f'{node_label} {missing_index} missing-result')
     if problems:
         detail = '; '.join(problems)
-        raise RuntimeError(f'II42 search indexes are not ready: {detail}')
+        raise RuntimeError(
+            f'II42 query contract or indexes are not ready: {detail}'
+        )
 
 
 async def verify_api_runtime_schema() -> None:
@@ -256,7 +301,7 @@ async def init() -> None:
     await initialize_upstream_egress_identity()
     logger.info('Initializing PostgreSQL connection pools...')
     await init_db(application_name=f'api@{os.getpid()}')
-    logger.info('Validating II42 search indexes...')
+    logger.info('Validating II42 query contract and indexes...')
     await ensure_ii42_indexes_ready()
     logger.info('Validating API runtime schema...')
     await verify_api_runtime_schema()

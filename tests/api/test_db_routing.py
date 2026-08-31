@@ -49,9 +49,9 @@ def test_explicit_reads_use_read_pool():
     assert db._should_use_read_pool(sql, 'read') is True
 
 
-def test_ii42_search_reads_use_read_pool():
+def test_ii42_query_reads_use_read_pool():
     sql = (
-        'SELECT * FROM ii42_search('
+        'SELECT * FROM ii42_query('
         "'commons.idx'::regclass, %s, %s)"
     )
 
@@ -89,7 +89,7 @@ async def test_execute_query_keeps_ii42_reads_on_read_pool(monkeypatch):
     monkeypatch.setattr(db, 'query_db', fake_query_db)
 
     result = await db.execute_query(
-        'SELECT * FROM ii42_search('
+        'SELECT * FROM ii42_query('
         "'commons.idx'::regclass, %s, %s)",
         ('smoke-free campuses', 10),
         access_mode='read',

@@ -121,12 +121,13 @@ There are three kinds of tables:
 ## Extension expectations
 
 The query runtime requires II42. arXiv, PubMed, policy documents, and chunks
-all use the same `ii42_search(...)` product entry point. Field-aware indexes
-score title/abstract or title/description fields. Metadata filters stay as
-ordinary PostgreSQL SQL predicates on the same base table query that orders by
-planner-native scalar `ii42_search(...)`. Document-local chunk search uses a
-statement-local `tid[]` scope because it already starts from one exact document
-row set.
+all use the same `ii42_query(...)` product entry point. Field-aware indexes
+score title/abstract or title/description fields. Unfiltered arXiv and PubMed
+retrieval uses the planner-native scalar overload. Filtered retrieval uses the
+structured-predicate overload so II42 ranks inside the exact metadata scope;
+PostgreSQL remains the MVCC predicate resolver for unsupported same-root
+scopes. Document-local chunk search uses a statement-local `tid[]` scope
+because it already starts from one exact document row set.
 
 Query-time semantic matching is owned by II42 and its shared runtime. Fresh
 deployments do not need separate vector columns or VectorChord retrieval
@@ -149,11 +150,11 @@ The runtime also ensures smaller operational dependencies when possible:
 For a fresh database, provision the current schema shape directly:
 
 1. Run
-   [scripts/bootstrap_commons_schema.sql](/Users/leask/Documents/II/commons-dev/scripts/bootstrap_commons_schema.sql)
+   [scripts/bootstrap_commons_schema.sql](scripts/bootstrap_commons_schema.sql)
    to create extensions, `commons`, types, tables, defaults, and sequences.
 2. Load corpus data.
 3. Run
-   [scripts/bootstrap_commons_indexes.sql](/Users/leask/Documents/II/commons-dev/scripts/bootstrap_commons_indexes.sql)
+   [scripts/bootstrap_commons_indexes.sql](scripts/bootstrap_commons_indexes.sql)
    to create constraints, foreign keys, metadata indexes, trigram indexes,
    and II42 unified posting indexes.
 4. Run `ANALYZE`, or for full restores use
