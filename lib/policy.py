@@ -58,8 +58,8 @@ class PolicyCorpusConfig:
     doc_table: str
     chunk_table: str
     chunk_doc_id_column: str
-    chunk_bm25_index: str
-    doc_bm25_index: str
+    chunk_ii42_index: str
+    doc_ii42_index: str
 
 
 POLICY_CA_CONFIG = PolicyCorpusConfig(
@@ -69,8 +69,8 @@ POLICY_CA_CONFIG = PolicyCorpusConfig(
     doc_table=policy_table_name('data_policy_ca'),
     chunk_table=policy_table_name('data_policy_ca_chunks'),
     chunk_doc_id_column='policy_ca_doc_id',
-    chunk_bm25_index=index_name('data_policy_ca_chunks__content__bm25_idx'),
-    doc_bm25_index=index_name(
+    chunk_ii42_index=index_name('data_policy_ca_chunks__content__bm25_idx'),
+    doc_ii42_index=index_name(
         'data_policy_ca__title_description__field_aware_bm25_idx'
     ),
 )
@@ -81,8 +81,8 @@ POLICY_TX_CONFIG = PolicyCorpusConfig(
     doc_table=policy_table_name('data_policy_tx'),
     chunk_table=policy_table_name('data_policy_tx_chunks'),
     chunk_doc_id_column='policy_tx_doc_id',
-    chunk_bm25_index=index_name('data_policy_tx_chunks__content__bm25_idx'),
-    doc_bm25_index=index_name(
+    chunk_ii42_index=index_name('data_policy_tx_chunks__content__bm25_idx'),
+    doc_ii42_index=index_name(
         'data_policy_tx__title_description__field_aware_bm25_idx'
     ),
 )
@@ -93,8 +93,8 @@ POLICY_WA_CONFIG = PolicyCorpusConfig(
     doc_table=policy_table_name('data_policy_wa'),
     chunk_table=policy_table_name('data_policy_wa_chunks'),
     chunk_doc_id_column='policy_wa_doc_id',
-    chunk_bm25_index=index_name('data_policy_wa_chunks__content__bm25_idx'),
-    doc_bm25_index=index_name(
+    chunk_ii42_index=index_name('data_policy_wa_chunks__content__bm25_idx'),
+    doc_ii42_index=index_name(
         'data_policy_wa__title_description__field_aware_bm25_idx'
     ),
 )
@@ -139,10 +139,21 @@ class PolicyJurisdiction(StrEnum):
         }.get(key)
 
 
-POLICY_HYBRID_BM25_FIELDS = ['title', 'description']
-POLICY_HYBRID_BM25_FIELD_WEIGHTS = [2.0, 1.0]
+POLICY_II42_FIELDS = ['title', 'description']
+POLICY_II42_FIELD_WEIGHTS = [2.0, 1.0]
 POLICY_HYBRID_CHUNK_CANDIDATE_K = MAX_RERANK_INPUT_LEN
-POLICY_HYBRID_BM25_CANDIDATE_K = MAX_RERANK_INPUT_LEN
+POLICY_II42_CANDIDATE_K = MAX_RERANK_INPUT_LEN
+POLICY_FUSION_INITIAL_CANDIDATE_K = 100
+POLICY_FUSION_MAX_CANDIDATE_K = 3200
+_POLICY_FUSION_DIAGNOSTIC_FIELDS = (
+    'policy_doc_candidate_k',
+    'policy_chunk_candidate_k',
+    'policy_doc_candidates_have_more',
+    'policy_chunk_candidates_have_more',
+    'policy_unseen_fusion_upper_bound',
+    'policy_fusion_kth_score',
+    'policy_fusion_certified',
+)
 
 logger = logging.getLogger(__name__)
 
@@ -260,8 +271,17 @@ def template_hybrid_search_policy(
     final_k: int = SUB_QUERY_COUNT,
     *,
     corpus: PolicyCorpusConfig = POLICY_CA_CONFIG,
+    candidate_k: Optional[int] = None,
 ) -> tuple[str, tuple[Any, ...]]:
     del table_name
+    candidate_limit = max(
+        int(candidate_k or POLICY_FUSION_INITIAL_CANDIDATE_K),
+        POLICY_FUSION_INITIAL_CANDIDATE_K,
+        POLICY_HYBRID_CHUNK_CANDIDATE_K,
+        POLICY_II42_CANDIDATE_K,
+        int(final_k or 0),
+        1,
+    )
     return build_hybrid_search_policy_sql(
         doc_table=corpus.doc_table,
         chunk_table=corpus.chunk_table,
@@ -269,12 +289,12 @@ def template_hybrid_search_policy(
         jurisdiction_table=POLICY_JURISDICTION_TABLE,
         issuing_body_table=POLICY_ISSUING_BODY_TABLE,
         source_table=POLICY_SOURCE_TABLE,
-        doc_bm25_index=corpus.doc_bm25_index,
-        chunk_bm25_index=corpus.chunk_bm25_index,
-        bm25_fields=POLICY_HYBRID_BM25_FIELDS,
-        bm25_field_weights=POLICY_HYBRID_BM25_FIELD_WEIGHTS,
-        chunk_candidate_k=POLICY_HYBRID_CHUNK_CANDIDATE_K,
-        bm25_candidate_k=POLICY_HYBRID_BM25_CANDIDATE_K,
+        doc_ii42_index=corpus.doc_ii42_index,
+        chunk_ii42_index=corpus.chunk_ii42_index,
+        ii42_fields=POLICY_II42_FIELDS,
+        ii42_field_weights=POLICY_II42_FIELD_WEIGHTS,
+        chunk_candidate_k=candidate_limit,
+        ii42_candidate_k=candidate_limit,
         published_at_sql=_publish_date_as_date_sql('d'),
         document_prior_penalty_sql=_policy_document_prior_penalty_sql(
             'docs'
@@ -653,7 +673,7 @@ async def query_policy(
     else:
         topic_items = normalize_topic_items(topic)
     query_text = topic_query_text(topic_items)
-    bm25_keywords = topic_items
+    query_keywords = topic_items
     print('Parsed query: ', {
         'items': topic_items,
         'query_text': query_text,
@@ -663,18 +683,56 @@ async def query_policy(
     corpora = _selected_policy_corpora(config.jurisdictions)
 
     async def _query_corpus(corpus: PolicyCorpusConfig) -> list[dict[str, Any]]:
-        sql, values = template_hybrid_search_policy(
-            corpus.doc_table,
-            bm25_keywords,
-            final_k=rerank_input_limit,
-            corpus=corpus,
+        candidate_k = max(
+            POLICY_FUSION_INITIAL_CANDIDATE_K,
+            POLICY_HYBRID_CHUNK_CANDIDATE_K,
+            POLICY_II42_CANDIDATE_K,
+            rerank_input_limit,
         )
-        if debug:
-            print(f'[DEBUG] Hybrid SQL for policy {corpus.public_code}:')
-            print(sql)
-            print('[DEBUG] Hybrid SQL values:')
-            print(values)
-        return await execute_query(sql, values, access_mode='read')
+        while True:
+            sql, values = template_hybrid_search_policy(
+                corpus.doc_table,
+                query_keywords,
+                final_k=rerank_input_limit,
+                corpus=corpus,
+                candidate_k=candidate_k,
+            )
+            if debug:
+                print(
+                    f'[DEBUG] Hybrid SQL for policy {corpus.public_code} '
+                    f'with candidate_k={candidate_k}:'
+                )
+                print(sql)
+                print('[DEBUG] Hybrid SQL values:')
+                print(values)
+            rows = await execute_query(sql, values, access_mode='read')
+            if not rows:
+                return []
+            certified = all(
+                row.get('policy_fusion_certified') is True
+                for row in rows
+            )
+            if certified:
+                for row in rows:
+                    for field in _POLICY_FUSION_DIAGNOSTIC_FIELDS:
+                        row.pop(field, None)
+                return rows
+            if candidate_k >= POLICY_FUSION_MAX_CANDIDATE_K:
+                raise RuntimeError(
+                    'Policy fusion could not certify exact candidate recall '
+                    f'for {corpus.public_code} at candidate_k={candidate_k}.'
+                )
+            next_candidate_k = min(
+                candidate_k * 2,
+                POLICY_FUSION_MAX_CANDIDATE_K,
+            )
+            logger.info(
+                'Policy fusion expanding %s candidates from %d to %d.',
+                corpus.public_code,
+                candidate_k,
+                next_candidate_k,
+            )
+            candidate_k = next_candidate_k
 
     row_groups = await asyncio.gather(*(_query_corpus(c) for c in corpora))
     if not any(row_groups):
@@ -784,7 +842,7 @@ async def query_policy_chunks_in_document(
     rerank_input_limit = get_rerank_input_limit(limit)
     rows = await query_hybrid_chunks_in_document(
         table_name=corpus.chunk_table,
-        bm25_index_name=corpus.chunk_bm25_index,
+        ii42_index_name=corpus.chunk_ii42_index,
         document_filter_sql=(
             f'{{alias}}.{corpus.chunk_doc_id_column} = %s::uuid'
         ),

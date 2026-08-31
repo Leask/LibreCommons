@@ -153,7 +153,7 @@ async def test_query_arxiv_list_topic_skips_refine_and_splits_query_paths(
 
 
 @pytest.mark.anyio
-async def test_query_arxiv_does_not_require_query_embedding(
+async def test_query_arxiv_uses_ii42_query_topic(
     monkeypatch,
 ):
     captured: dict = {}
@@ -260,10 +260,8 @@ async def test_query_arxiv_uses_enriched_search_rows(monkeypatch):
             'citation_count': 3,
             'publish_date': 20250101,
             'organizations': ['Example Lab'],
-            'vector_distance': 0.2,
-            'bm25_score': 1.0,
-            'vector_sim': 0.9,
-            'bm25_norm': 1.0,
+            'ii42_score': 1.0,
+            'ii42_norm': 1.0,
             'fusion_score': 0.8,
         }]
 
@@ -353,9 +351,6 @@ def test_pubmed_category_filter_uses_fuzzy_matching():
         date_range_end=0,
         date_range_start_precision=None,
         date_range_end_precision=None,
-        publish_date_start_sql=lambda expr: expr,
-        publish_date_end_sql=lambda expr: expr,
-        publish_date_day_sql=lambda expr: expr,
         article_alias='art',
     )
 
@@ -363,22 +358,19 @@ def test_pubmed_category_filter_uses_fuzzy_matching():
     assert values == [['%Review%']]
 
 
-def test_pubmed_hybrid_search_pushes_filter_into_ii42():
+def test_pubmed_hybrid_search_uses_structured_filter():
     generated_sql, values = sql.build_hybrid_search_pubmed_sql(
         table_name='commons.data_pubmed',
-        bm25_index_name='commons.data_pubmed__title_abstract__bm25_idx',
-        bm25_fields=['title', 'abstract'],
-        bm25_field_weights=[2.0, 1.0],
-        bm25_candidate_k=50,
-        semantic_score_max=1.6,
-        semantic_weight=0.95,
+        ii42_index_name='commons.data_pubmed__title_abstract__bm25_idx',
+        ii42_fields=['title', 'abstract'],
+        ii42_field_weights=[2.0, 1.0],
+        ii42_candidate_k=50,
+        retrieval_weight=0.95,
         recency_weight=0.05,
         recency_window_days=1825,
         publish_date_year_sql=lambda expr: f'({expr} / 10000)',
         publish_date_month_sql=lambda expr: f'(({expr} / 100) % 100)',
         publish_date_day_sql=lambda expr: f'({expr} % 100)',
-        publish_date_start_sql=lambda expr: expr,
-        publish_date_end_sql=lambda expr: expr,
         keywords=['ai cancer diagnosis'],
         categories=['Review'],
         journals=[],
@@ -388,13 +380,21 @@ def test_pubmed_hybrid_search_pushes_filter_into_ii42():
         date_range_end_precision=None,
         final_k=20,
     )
-    filters = json.loads(values[-1])
-
     assert 'ii42_search(' in generated_sql
-    assert 'allowed_tids' not in generated_sql
-    assert 'filtered_docs AS MATERIALIZED' in generated_sql
+    assert 'scope.allowed_tids' not in generated_sql
+    assert '%s::jsonb AS filters' in generated_sql
+    assert 'filter_fallback AS MATERIALIZED' not in generated_sql
+    assert 'ii42_candidates AS MATERIALIZED' in generated_sql
     assert 'pool_max AS MATERIALIZED' in generated_sql
-    assert filters == {'categories': {'ilike_any': ['%Review%']}}
+    assert 'params.filters' in generated_sql
+    assert values[:3] == (
+        'ai cancer diagnosis',
+        ['title', 'abstract'],
+        [2.0, 1.0],
+    )
+    assert json.loads(values[3]) == {
+        'categories': {'ilike_any': ['%Review%']},
+    }
 
 
 def test_arxiv_category_filter_uses_fuzzy_matching():
@@ -410,6 +410,10 @@ def test_arxiv_category_filter_uses_fuzzy_matching():
 
     assert 'ILIKE ANY' in filter_sql
     assert values == [['%cs%', '%cs.LG%']]
+
+
+def test_arxiv_organization_filter_drops_blank_values():
+    assert arxiv.assert_organizations(['NVIDIA', '  ']) == ['nvidia']
 
 
 @pytest.mark.anyio
@@ -511,7 +515,7 @@ async def test_query_pubmed_list_topic_skips_refine_and_splits_query_paths(
 
 
 @pytest.mark.anyio
-async def test_query_pubmed_does_not_require_query_embedding(
+async def test_query_pubmed_uses_ii42_query_topic(
     monkeypatch,
 ):
     captured: dict = {}
@@ -579,10 +583,8 @@ async def test_query_pubmed_uses_enriched_search_rows(monkeypatch):
             'impact_meta': {},
             'journal': 'Example Journal',
             'authors': ['Grace Hopper'],
-            'vector_distance': 0.2,
-            'bm25_score': 1.0,
-            'vector_sim': 0.9,
-            'bm25_norm': 1.0,
+            'ii42_score': 1.0,
+            'ii42_norm': 1.0,
             'fusion_score': 0.8,
         }]
 
@@ -699,7 +701,7 @@ async def test_query_policy_list_topic_skips_refine_and_splits_query_paths(
 
 
 @pytest.mark.anyio
-async def test_query_policy_does_not_require_query_embedding(
+async def test_query_policy_uses_ii42_query_topic(
     monkeypatch,
 ):
     captured: dict = {}
@@ -748,6 +750,7 @@ def _policy_score_rows(
             'doc_title': f'{jurisdiction_code} policy {idx}',
             'description': f'{jurisdiction_code} description {idx}',
             'fusion_score': score,
+            'policy_fusion_certified': True,
         }
         for idx, score in enumerate(scores)
     ]
@@ -883,6 +886,108 @@ async def test_query_policy_without_rerank_uses_normalized_corpus_scores(
         'Policy:US-TX:us-tx-0',
         'Policy:US-WA:us-wa-0',
     ]
+
+
+@pytest.mark.anyio
+async def test_query_policy_expands_until_fusion_is_certified(monkeypatch):
+    candidate_limits: list[int] = []
+
+    def fake_template_hybrid_search_policy(
+        table_name,
+        keywords,
+        **kwargs,
+    ):
+        del table_name, keywords
+        candidate_k = kwargs['candidate_k']
+        candidate_limits.append(candidate_k)
+        return str(candidate_k), ()
+
+    async def fake_execute_query(sql, values, access_mode='read'):
+        del values, access_mode
+        row = _policy_score_rows('US-CA', [1.0])[0]
+        row['policy_fusion_certified'] = int(sql) >= 200
+        return [row]
+
+    async def fake_upsert_cache_async(*_args, **_kwargs):
+        return None
+
+    monkeypatch.setattr(
+        policy,
+        'template_hybrid_search_policy',
+        fake_template_hybrid_search_policy,
+    )
+    monkeypatch.setattr(policy, 'execute_query', fake_execute_query)
+    monkeypatch.setattr(policy, 'upsert_cache_async', fake_upsert_cache_async)
+
+    result = await policy.query_policy(
+        ['water rights'],
+        max_results=3,
+        config=policy.QueryConfigurationPolicy(
+            refine_query=False,
+            rerank=False,
+            jurisdictions=[policy.PolicyJurisdiction.US_CA],
+            refresh=True,
+        ),
+    )
+
+    assert candidate_limits == [100, 200]
+    assert [item['id'] for item in result] == ['Policy:US-CA:us-ca-0']
+
+
+@pytest.mark.anyio
+async def test_query_policy_fails_closed_without_fusion_certificate(
+    monkeypatch,
+):
+    def fake_template_hybrid_search_policy(
+        table_name,
+        keywords,
+        **kwargs,
+    ):
+        del table_name, keywords, kwargs
+        return 'uncertified', ()
+
+    async def fake_execute_query(sql, values, access_mode='read'):
+        del sql, values, access_mode
+        row = _policy_score_rows('US-CA', [1.0])[0]
+        row['policy_fusion_certified'] = False
+        return [row]
+
+    monkeypatch.setattr(policy, 'POLICY_FUSION_MAX_CANDIDATE_K', 100)
+    monkeypatch.setattr(
+        policy,
+        'template_hybrid_search_policy',
+        fake_template_hybrid_search_policy,
+    )
+    monkeypatch.setattr(policy, 'execute_query', fake_execute_query)
+
+    with pytest.raises(RuntimeError, match='could not certify'):
+        await policy.query_policy(
+            ['water rights'],
+            max_results=3,
+            config=policy.QueryConfigurationPolicy(
+                refine_query=False,
+                rerank=False,
+                jurisdictions=[policy.PolicyJurisdiction.US_CA],
+                refresh=True,
+            ),
+        )
+
+
+def test_policy_fusion_prior_penalties_are_nonnegative():
+    penalties = (
+        policy.POLICY_ANALYSIS_PRIOR_PENALTY,
+        policy.POLICY_PDF_TITLE_PRIOR_PENALTY,
+        policy.POLICY_PRINT_PDF_TITLE_PRIOR_PENALTY,
+        policy.POLICY_REGULATION_SHELL_PRIOR_PENALTY,
+        policy.POLICY_OAG_COMMA_PDF_PRIOR_PENALTY,
+        policy.POLICY_LAO_PRINT_VERSION_PRIOR_PENALTY,
+        policy.POLICY_AUDITOR_FULL_REPORT_PRIOR_PENALTY,
+        policy.POLICY_DOCX_TITLE_PRIOR_PENALTY,
+        policy.POLICY_LAO_PAREN_PDF_PRIOR_PENALTY,
+        policy.POLICY_LANGUAGE_SHELL_PRIOR_PENALTY,
+    )
+
+    assert all(penalty >= 0.0 for penalty in penalties)
 
 
 @pytest.mark.anyio

@@ -53,7 +53,6 @@ from lib.document import (
 from lib.oai import BaseOAIHarvester, get_request_rate_limiter
 from lib.retrieval import (
     DEFAULT_RESULTS,
-    HYBRID_SEMANTIC_SCORE_MAX,
     MAX_RESULTS,
     MAX_SUBQUERY_COUNT,
     SCORING_YEAR_RANGE,
@@ -1134,15 +1133,15 @@ class ArxivOAIHarvester(BaseOAIHarvester[ArxivRecord]):
 # ArXiv retrieval and document access
 
 ARXIV_SCHEMA = SCHEMA
-ARXIV_TITLE_ABSTRACT_BM25_INDEX_NAME = index_name(
+ARXIV_TITLE_ABSTRACT_II42_INDEX_NAME = index_name(
     'data_arxiv__title_abstract__field_aware_bm25_idx'
 )
-ARXIV_HYBRID_BM25_FIELDS = ['title', 'abstract']
-ARXIV_HYBRID_BM25_FIELD_WEIGHTS = [2.0, 1.0]
-ARXIV_HYBRID_BM25_CANDIDATE_K = MAX_RERANK_INPUT_LEN
+ARXIV_II42_FIELDS = ['title', 'abstract']
+ARXIV_II42_FIELD_WEIGHTS = [2.0, 1.0]
+ARXIV_II42_CANDIDATE_K = MAX_RERANK_INPUT_LEN
 # arXiv benefits from a slightly stronger recency prior because new
 # preprints often supersede earlier drafts and discussions quickly.
-ARXIV_SEMANTIC_WEIGHT = 0.9
+ARXIV_RETRIEVAL_WEIGHT = 0.9
 ARXIV_RECENCY_WEIGHT = 0.1
 ARXIV_RECENCY_WINDOW_DAYS = max(30, 365 * SCORING_YEAR_RANGE)
 
@@ -1179,12 +1178,11 @@ def template_hybrid_search_arxiv(
 ) -> tuple:
     hybrid_sql, hybrid_values = build_hybrid_search_arxiv_sql(
         table_name=table_name,
-        bm25_index_name=ARXIV_TITLE_ABSTRACT_BM25_INDEX_NAME,
-        bm25_fields=ARXIV_HYBRID_BM25_FIELDS,
-        bm25_field_weights=ARXIV_HYBRID_BM25_FIELD_WEIGHTS,
-        bm25_candidate_k=ARXIV_HYBRID_BM25_CANDIDATE_K,
-        semantic_score_max=HYBRID_SEMANTIC_SCORE_MAX,
-        semantic_weight=ARXIV_SEMANTIC_WEIGHT,
+        ii42_index_name=ARXIV_TITLE_ABSTRACT_II42_INDEX_NAME,
+        ii42_fields=ARXIV_II42_FIELDS,
+        ii42_field_weights=ARXIV_II42_FIELD_WEIGHTS,
+        ii42_candidate_k=ARXIV_II42_CANDIDATE_K,
+        retrieval_weight=ARXIV_RETRIEVAL_WEIGHT,
         recency_weight=ARXIV_RECENCY_WEIGHT,
         recency_window_days=ARXIV_RECENCY_WINDOW_DAYS,
         keywords=keywords,
@@ -1283,7 +1281,9 @@ def assert_organizations(organizations: Optional[list[str]] = None) -> list[str]
     for o in organizations or []:
         if not isinstance(o, str):
             raise ValueError(f"Organization must be a list[str]: {o}")
-        res[unaccent(o).lower()] = True
+        normalized = unaccent(o).strip().lower()
+        if normalized:
+            res[normalized] = True
     return list(res.keys())
 
 
@@ -1669,7 +1669,7 @@ async def query_arxiv(
     else:
         topic_items = normalize_topic_items(topic)
     query_text = topic_query_text(topic_items)
-    bm25_keywords = topic_items
+    query_keywords = topic_items
     print('Parsed query: ', {
         'items': topic_items,
         'query_text': query_text,
@@ -1677,7 +1677,7 @@ async def query_arxiv(
     rerank_input_limit = get_rerank_input_limit(max_results)
     sql, values = template_hybrid_search_arxiv(
         ARXIV_TABLE_NAME,
-        bm25_keywords,
+        query_keywords,
         categories=config.categories,
         organizations=config.organizations,
         date_range_start=config.date_range_start,
@@ -1722,13 +1722,12 @@ async def query_arxiv(
     if m_res_final:
         print('Final Results:')
         print(
-            f"{'ID':<14}   {'Vector':<8}   {'BM25':<8}   {'Fusion':<8}   "
-            f"{'Rank':<8}   {'Title':<30}   {'URL':<40}   {'Text':<47}"
+            f"{'ID':<14}   {'II42':<8}   {'Fusion':<8}   {'Rank':<8}   "
+            f"{'Title':<30}   {'URL':<40}   {'Text':<47}"
         )
         print('-' * 180)
         for row in m_res_final:
-            distance = pack_max_score((row.get('vector_distance'),))
-            bm25_score = pack_max_score((row.get('bm25_score'),))
+            ii42_score = pack_max_score((row.get('ii42_score'),))
             fusion_score = pack_max_score((row.get('fusion_score'),))
             rank_score = pack_max_score((row.get('rank_score'),))
             title = (
@@ -1746,8 +1745,8 @@ async def query_arxiv(
                 if len(text) > 47 else text
             )
             print(
-                f"{row['id']:<14}   {distance:<8}   {bm25_score:<8}   "
-                f"{fusion_score:<8}   {rank_score:<8}   {title:<30}   "
+                f"{row['id']:<14}   {ii42_score:<8}   {fusion_score:<8}   "
+                f"{rank_score:<8}   {title:<30}   "
                 f"{url:<40}   {text_display:<50}"
             )
         await upsert_cache_async(query_cache_key, m_res_final, debug=debug)

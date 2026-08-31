@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import asyncio
 import os
 from dataclasses import dataclass
 from datetime import date, datetime, timezone
@@ -14,7 +13,6 @@ from lib.sql import (
     build_fetch_usage_sql,
     build_get_usage_plan_sql,
     build_increment_usage_sql,
-    build_usage_storage_statements,
 )
 
 DEFAULT_SEARCH_REQUEST_LIMIT = int(os.getenv('USAGE_DEFAULT_SEARCH_REQUEST_LIMIT', '999999'))
@@ -23,8 +21,6 @@ DEFAULT_A2A_MESSAGE_LIMIT = int(os.getenv('USAGE_DEFAULT_A2A_MESSAGE_LIMIT', '99
 DEFAULT_A2A_TOKEN_LIMIT = int(os.getenv('USAGE_DEFAULT_A2A_TOKEN_LIMIT', '0'))
 USER_USAGE_TABLE = table_name('user_usage')
 USER_USAGE_LIMITS_TABLE = table_name('user_usage_limits')
-_usage_storage_ready = False
-_usage_storage_lock = asyncio.Lock()
 
 
 @dataclass(frozen=True)
@@ -89,29 +85,6 @@ def _current_period_start(now: Optional[datetime] = None) -> date:
     return date(ts.year, ts.month, 1)
 
 
-async def ensure_usage_storage() -> None:
-    global _usage_storage_ready
-    if _usage_storage_ready:
-        return
-
-    async with _usage_storage_lock:
-        if _usage_storage_ready:
-            return
-
-        pool = await get_pool()
-        statements = build_usage_storage_statements(
-            usage_table=USER_USAGE_TABLE,
-            limits_table=USER_USAGE_LIMITS_TABLE,
-        )
-
-        async with pool.connection() as conn:
-            async with conn.cursor() as cur:
-                for statement in statements:
-                    await cur.execute(statement)
-
-        _usage_storage_ready = True
-
-
 async def _get_usage_plan(cur, user_sub: str) -> UsagePlan:
     await cur.execute(
         build_get_usage_plan_sql(table_name=USER_USAGE_LIMITS_TABLE),
@@ -162,7 +135,6 @@ def _apply_limits(
 
 
 async def _increment_usage(user_sub: str, increments: UsageIncrements) -> UsageTotals:
-    await ensure_usage_storage()
     pool = await get_pool()
     async with pool.connection() as conn:
         async with conn.cursor() as cur:
@@ -225,7 +197,6 @@ async def record_a2a_usage(
 
 
 __all__ = [
-    'ensure_usage_storage',
     'UsagePlan',
     'UsageTotals',
     'UsageIncrements',

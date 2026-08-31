@@ -3,13 +3,11 @@ from typing import Any, Awaitable, Callable, Dict, Optional
 from uuid import uuid4
 
 from lib.db import query
-from lib.retrieval import ensure_query_cache_storage
 from lib.db import table_name
 from lib.sql import (
     build_cleanup_sys_cache_sql,
     build_cleanup_sys_chunks_sql,
 )
-from lib.tools import ensure_document_chunk_storage
 from lib.worker_claims import (
     DEFAULT_WORKER_CLAIM_LEASE_SECONDS,
     release_worker_claim_safely,
@@ -30,9 +28,6 @@ class CleanupWorker:
         self,
         *,
         query_fn: Callable[..., Awaitable[list[dict]]] = query,
-        ensure_chunk_storage_fn: Callable[..., Awaitable[None]] = (
-            ensure_document_chunk_storage
-        ),
         chunk_document_retention_limit: int = (
             DEFAULT_CHUNK_DOCUMENT_RETENTION_LIMIT
         ),
@@ -47,7 +42,6 @@ class CleanupWorker:
         lease_seconds: int = DEFAULT_WORKER_CLAIM_LEASE_SECONDS,
     ) -> None:
         self.query_fn = query_fn
-        self.ensure_chunk_storage_fn = ensure_chunk_storage_fn
         self.chunk_document_retention_limit = chunk_document_retention_limit
         self.cache_entry_retention_limit = cache_entry_retention_limit
         self.claim_fn = claim_fn
@@ -58,7 +52,6 @@ class CleanupWorker:
         self.claim_key = 'maintenance:cleanup'
 
     async def cleanup_sys_chunks(self) -> dict[str, int]:
-        await self.ensure_chunk_storage_fn()
         sql = build_cleanup_sys_chunks_sql(table_name=SYS_CHUNKS_TABLE)
         rows = await self.query_fn(
             sql,
@@ -73,7 +66,6 @@ class CleanupWorker:
         }
 
     async def cleanup_sys_cache(self) -> dict[str, int]:
-        await ensure_query_cache_storage()
         sql = build_cleanup_sys_cache_sql(table_name=SYS_CACHE_TABLE)
         rows = await self.query_fn(
             sql,

@@ -122,8 +122,8 @@ def anyio_backend():
     return 'asyncio'
 
 
-def test_bm25_reads_use_read_pool():
-    sql = f'SELECT id FROM {POLICY_CHUNKS_TABLE} WHERE content @@@ %s'
+def test_explicit_reads_use_read_pool():
+    sql = f'SELECT id FROM {POLICY_CHUNKS_TABLE} WHERE content = %s'
 
     assert db._should_use_read_pool(sql, 'read') is True
 
@@ -198,7 +198,7 @@ async def test_read_pool_contains_primary_and_replicas(monkeypatch):
 
 
 @pytest.mark.anyio
-async def test_execute_query_keeps_bm25_reads_on_read_pool(monkeypatch):
+async def test_execute_query_keeps_ii42_reads_on_read_pool(monkeypatch):
     primary_pool = _DummyPool('primary')
     read_pool = _DummyPool('read')
 
@@ -222,8 +222,9 @@ async def test_execute_query_keeps_bm25_reads_on_read_pool(monkeypatch):
     monkeypatch.setattr(db, 'query_db', fake_query_db)
 
     result = await db.execute_query(
-        f'SELECT id FROM {POLICY_CHUNKS_TABLE} WHERE content @@@ %s',
-        ('smoke-free campuses',),
+        'SELECT * FROM ii42_search('
+        "'commons.idx'::regclass, %s, %s)",
+        ('smoke-free campuses', 10),
         access_mode='read',
     )
 
@@ -359,41 +360,3 @@ async def test_execute_query_does_not_retry_writes_after_db_restart(
         )
 
     assert attempts == 1
-
-
-@pytest.mark.anyio
-async def test_ensure_extensions_uses_existing_pool_without_reinit(monkeypatch):
-    primary_pool = _DummyPool('primary')
-    monkeypatch.setattr(db, '_primary_pool', primary_pool)
-    monkeypatch.setattr(db, '_read_pools', [primary_pool])
-    monkeypatch.setattr(db, '_extensions_ensured', False)
-
-    init_calls: list[bool] = []
-    ensure_pool_calls: list[bool] = []
-    executed_sql: list[str] = []
-
-    async def fake_init_db(**kwargs):
-        del kwargs
-        init_calls.append(True)
-
-    async def fake_ensure_pools():
-        ensure_pool_calls.append(True)
-
-    async def fake_execute_query(sql, values=None, *, access_mode='auto'):
-        del values, access_mode
-        executed_sql.append(sql)
-        return []
-
-    monkeypatch.setattr(db, 'init_db', fake_init_db)
-    monkeypatch.setattr(db, '_ensure_pools', fake_ensure_pools)
-    monkeypatch.setattr(db, 'execute_query', fake_execute_query)
-
-    await db.ensure_extensions()
-
-    assert init_calls == []
-    assert ensure_pool_calls == [True]
-    assert any(
-        'CREATE EXTENSION IF NOT EXISTS vchord' in sql
-        for sql in executed_sql
-    )
-    assert 'CREATE EXTENSION IF NOT EXISTS ii42' in executed_sql

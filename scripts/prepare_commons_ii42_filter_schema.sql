@@ -34,6 +34,32 @@ ALTER TABLE commons.data_pubmed
     ADD COLUMN IF NOT EXISTS publish_date_has_day boolean
     GENERATED ALWAYS AS ((publish_date % 100) <> 0) STORED;
 
+DO $$
+DECLARE
+    mismatched_columns text[];
+BEGIN
+    SELECT array_agg(attname ORDER BY attname)
+    INTO mismatched_columns
+    FROM pg_attribute
+    WHERE attrelid = 'commons.data_pubmed'::regclass
+        AND attname IN (
+            'publish_date_start_bound',
+            'publish_date_end_bound',
+            'publish_date_has_day'
+        )
+        AND attgenerated <> 's';
+
+    IF mismatched_columns IS NOT NULL THEN
+        RAISE EXCEPTION
+            'commons.data_pubmed has non-generated filter columns: %',
+            array_to_string(mismatched_columns, ', ')
+            USING HINT = (
+                'Drop or rebuild these columns during maintenance before '
+                    'creating II42 candidate indexes.'
+            );
+    END IF;
+END $$;
+
 CREATE INDEX CONCURRENTLY IF NOT EXISTS
     data_pubmed__publish_date_start_bound__idx
 ON commons.data_pubmed (publish_date_start_bound);

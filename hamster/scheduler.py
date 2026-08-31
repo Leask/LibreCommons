@@ -3,7 +3,6 @@ import asyncio
 from typing import Any, Iterable, List
 
 from lib.env import GlobalConfig
-from lib.oai import ensure_oai_progress_storage
 
 from .reporting import emit_dryrun_payload
 
@@ -25,11 +24,6 @@ class HamsterScheduler:
     async def prepare(self) -> None:
         if self._prepared:
             return
-        if any(
-            getattr(task, 'requires_oai_progress_storage', False)
-            for task in self.tasks
-        ):
-            await ensure_oai_progress_storage()
         self._prepared = True
 
     async def run_cycle(self) -> List[tuple[Any, dict[str, Any]]]:

@@ -126,7 +126,6 @@ def test_enqueue_markdown_priority_batch_upserts(monkeypatch):
         calls.append((sql, values, access_mode))
         return []
 
-    monkeypatch.setattr(markdown_queue, '_storage_ready', False)
     monkeypatch.setattr(markdown_queue, 'execute_query', fake_execute_query)
 
     asyncio.run(markdown_queue.enqueue_markdown_priority([
@@ -134,12 +133,10 @@ def test_enqueue_markdown_priority_batch_upserts(monkeypatch):
         MarkdownPriorityItem('PMCID:PMC10554290', 'pubmed', 1),
     ]))
 
-    assert len(calls) == 3
-    assert calls[0][0].startswith('CREATE TABLE IF NOT EXISTS')
-    assert calls[1][0].startswith('CREATE INDEX IF NOT EXISTS')
-    assert 'INSERT INTO' in calls[2][0]
-    assert 'ON CONFLICT (unified_id) DO UPDATE' in calls[2][0]
-    assert calls[2][1] == (
+    assert len(calls) == 1
+    assert 'INSERT INTO' in calls[0][0]
+    assert 'ON CONFLICT (unified_id) DO UPDATE' in calls[0][0]
+    assert calls[0][1] == (
         'arXiv:2501.09398',
         'arxiv',
         2,
@@ -147,4 +144,4 @@ def test_enqueue_markdown_priority_batch_upserts(monkeypatch):
         'pubmed',
         1,
     )
-    assert calls[2][2] == 'primary'
+    assert calls[0][2] == 'primary'

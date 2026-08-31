@@ -16,7 +16,7 @@ from psycopg.types.json import Jsonb
 from psycopg_pool import AsyncConnectionPool, PoolTimeout
 
 from lib import logger
-from lib.env import GlobalConfig, load_root_env
+from lib.env import load_root_env
 
 
 load_root_env()
@@ -57,9 +57,6 @@ _pool_labels: Dict[int, str] = {}
 _ASYNC_POOL_OPEN_LOCK = asyncio.Lock()
 _pool_runtime_config: Dict[str, Any] = {}
 
-_extensions_ensured = False
-_EXTENSION_LOCK = asyncio.Lock()
-
 _READ_KEYWORDS = {'SELECT', 'SHOW', 'DESCRIBE'}
 _WRITE_KEYWORDS = {
     'INSERT',
@@ -80,9 +77,6 @@ _WRITE_KEYWORD_RE = re.compile(
     + '|'.join(sorted(re.escape(keyword) for keyword in _WRITE_KEYWORDS))
     + r')\b',
     re.IGNORECASE,
-)
-DEFAULT_BM25_CANDIDATE_MULTIPLIER = int(
-    os.getenv('BM25_CANDIDATE_MULTIPLIER', '5')
 )
 SCHEMA = 'commons'
 DB_RETRY_ATTEMPTS = max(0, _env_int('POSTGRES_RETRY_ATTEMPTS', 2))
@@ -439,12 +433,6 @@ def build_multi_field_query(
     return build_keyword_query(keywords, base_weight=1.0)
 
 
-def bm25_candidate_k(final_k: int, *, multiplier: int | None = None) -> int:
-    target = max(int(final_k or 0), 1)
-    factor = multiplier or DEFAULT_BM25_CANDIDATE_MULTIPLIER
-    return max(target, target * factor)
-
-
 def _format_db_params(values):
     if values is None:
         return None
@@ -597,23 +585,41 @@ async def execute_query(sql, values=None, *, access_mode: str = 'auto'):
     raise RuntimeError('PostgreSQL query retry loop exhausted unexpectedly.')
 
 
-async def ensure_extensions() -> None:
-    global _extensions_ensured
-    if _extensions_ensured:
-        return
-    async with _EXTENSION_LOCK:
-        if _extensions_ensured:
-            return
-        await _ensure_pools()
-        sqls = [
-            'CREATE EXTENSION IF NOT EXISTS vchord CASCADE',
-            'CREATE EXTENSION IF NOT EXISTS ii42',
-        ]
-        for sql in sqls:
-            await execute_query(sql, access_mode='primary')
-            if GlobalConfig.DEBUG:
-                logger.info('Init: %s', sql)
-        _extensions_ensured = True
+async def execute_query_on_all_read_pools(sql, values=None) -> list[dict]:
+    await _ensure_pools()
+    assert _read_pools, 'Read pools must be initialised'
+    results: list[dict] = []
+    for pool in list(_read_pools):
+        role = 'primary' if pool is _primary_pool else 'read'
+        node_label = _pool_labels.get(id(pool), 'unknown')
+        try:
+            async with pool.connection() as conn:
+                async with conn.cursor(row_factory=dict_row) as cur:
+                    rows = await query_db(
+                        cur,
+                        sql,
+                        values,
+                        query_meta={
+                            'requested_access': 'read_all',
+                            'role': role,
+                            'node_label': node_label,
+                        },
+                    )
+        except PoolTimeout:
+            _log_pool_timeout(
+                pool,
+                role=role,
+                node_label=node_label,
+                access_mode='read_all',
+                sql=sql,
+            )
+            raise
+        results.append({
+            'role': role,
+            'node_label': node_label,
+            'rows': rows,
+        })
+    return results
 
 
 async def execute(
@@ -625,7 +631,6 @@ async def execute(
     access_mode='primary',
 ):
     del autocommit
-    await ensure_extensions()
     if log or DEBUG:
         render_value = f' w/ {values}' if values else ''
         logger.info('Executing: %s%s', sql, render_value)
@@ -704,7 +709,6 @@ async def insert_rows(
 __all__ = [
     'SCHEMA',
     'SUB_QUERY_COUNT',
-    'bm25_candidate_k',
     'build_keyword_query',
     'build_multi_field_query',
     'build_phrase_query',
@@ -714,7 +718,7 @@ __all__ = [
     'clean_db',
     'query_db',
     'execute_query',
-    'ensure_extensions',
+    'execute_query_on_all_read_pools',
     'execute',
     'index_name',
     'insert_rows',

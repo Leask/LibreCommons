@@ -4,10 +4,10 @@ def build_refine_query_prompt(
     key_words_count: int,
 ) -> str:
     return (
-        'You are an AI query refiner for hybrid vector and BM25 retrieval. '
+        'You are an AI query refiner for II42 lexical and semantic retrieval. '
         'Rewrite the user query into a compact list of distinct search topics, '
-        'phrases, or keywords. Each item should be useful both as semantic '
-        'embedding text and as a BM25 keyword phrase. '
+        'phrases, or keywords. Each item should be useful for semantic '
+        'matching and lexical keyword matching. '
         f'Return the most important {key_words_count} items, ranked by '
         'relevance. The output must be JSON in this exact shape: '
         '{"topics": ["Topic or phrase 1", "Topic or phrase 2", ...]}. '
@@ -58,12 +58,12 @@ examples:
 If the user's input does not conform to our unified ID format, or the ID segment is encoded in the URL, you need to parse the ID segment and reformat it based on its structural characteristics and combine it with the context to match our unified ID format. This is required because our internal tools only accept a unified ID format.
 
 You will have access to external tools to help you complete tasks, including:
-- Search arXiv, PubMed, and policy corpora with hybrid vector and BM25
+- Search arXiv, PubMed, and policy corpora with II42 lexical and semantic
   retrieval. Search queries can be concise keywords, exact phrases, or
   natural-language descriptions of the user's question.
 - Retrieve structured metadata and markdown for a known unified document ID.
-- Given a known document ID, search its text chunks with hybrid semantic and
-  keyword matching to find relevant passages for close reading and follow-up
+- Given a known document ID, search its text chunks with semantic and keyword
+  matching to find relevant passages for close reading and follow-up
   questions.
 - `get_current_time` tool: Use this to answer direct time/date questions and
   to resolve relative date ranges for searches, such as "recent three

@@ -10,7 +10,11 @@ from api.service import (
 )
 from lib.arxiv import QueryConfigurationArxiv, query_arxiv
 from lib.policy import QueryConfigurationPolicy, query_policy
-from lib.pubmed import QueryConfigurationPubMed, query_pubmed
+from lib.pubmed import (
+    PUBMED_TITLE_ABSTRACT_II42_INDEX_NAME,
+    QueryConfigurationPubMed,
+    query_pubmed,
+)
 
 
 def test_request_models_do_not_share_default_option_instances():
@@ -51,3 +55,9 @@ def test_query_functions_do_not_capture_mutable_default_configs():
     assert inspect.signature(query_arxiv).parameters['config'].default is None
     assert inspect.signature(query_pubmed).parameters['config'].default is None
     assert inspect.signature(query_policy).parameters['config'].default is None
+
+
+def test_pubmed_ii42_index_uses_the_stable_product_name():
+    assert PUBMED_TITLE_ABSTRACT_II42_INDEX_NAME == (
+        'commons.data_pubmed__title_abstract__field_aware_bm25_idx'
+    )

@@ -31,7 +31,6 @@ current_llm_api_key: ContextVar[str | None] = ContextVar(
 
 _RAW_AZURE_OPENAI_ENDPOINT = (
     os.getenv('AZURE_OPENAI_ENDPOINT')
-    or os.getenv('AZURE_OPENAI_AZURE_ENDPOINT')
     or ''
 ).strip()
 DEFAULT_AZURE_OPENAI_API_VERSION = '2025-04-01-preview'
@@ -870,8 +869,36 @@ def _extract_response_function_calls(response: Any) -> list[Any]:
     return [
         item
         for item in output_items
-        if getattr(item, 'type', None) == 'function_call'
+        if _function_call_value(item, 'type') == 'function_call'
     ]
+
+
+def _function_call_value(
+    function_call: Any,
+    key: str,
+    default: Any = None,
+) -> Any:
+    if isinstance(function_call, Mapping):
+        return function_call.get(key, default)
+    return getattr(function_call, key, default)
+
+
+def _function_call_input_item(
+    function_call: Any,
+    *,
+    call_id: str,
+    name: str,
+    arguments: str,
+) -> dict[str, Any]:
+    item: dict[str, Any] = {'type': 'function_call'}
+    for key in ('id', 'call_id', 'name', 'arguments', 'status'):
+        value = _function_call_value(function_call, key)
+        if value is not None:
+            item[key] = value
+    item.setdefault('call_id', call_id)
+    item.setdefault('name', name)
+    item.setdefault('arguments', arguments)
+    return item
 
 
 def _describe_response_terminal_issue(
@@ -943,24 +970,20 @@ async def stream_chat_response(
     template_expender: Optional[Callable[[str], Any]] = None,
     state: Optional[ChatResponseState] = None,
 ) -> AsyncIterator[str | ChatProgressEvent]:
-    pending_input: Any = _convert_contents_to_input_items(contents)
+    pending_input = list(_convert_contents_to_input_items(contents))
     client = get_client(llm_api_key)
     tool_specs, tool_map = _build_responses_tool_specs()
 
     response_text = ''
     total_token_count = 0
     usage_metadata = None
-    previous_response_id: Optional[str] = None
 
     iteration = 0
     while True:
         iteration += 1
         iteration_started = time.perf_counter()
         if DEBUG:
-            print(
-                f'\n[Agent send] Iteration {iteration}, '
-                f'previous_response_id={previous_response_id}'
-            )
+            print(f'\n[Agent send] Iteration {iteration}')
 
         attempt = 0
         while True:
@@ -985,14 +1008,15 @@ async def stream_chat_response(
 
                 request_kwargs: dict[str, Any] = {
                     'model': MODEL_LLM,
-                    'input': pending_input,
+                    'input': list(pending_input),
                     'tools': tool_specs or openai.NOT_GIVEN,
                     'tool_choice': 'auto',
                     'parallel_tool_calls': True,
                     'stream': True,
-                    'previous_response_id': (
-                        previous_response_id or openai.NOT_GIVEN
-                    ),
+                    # Keep each streamed tool turn self-contained. Azure
+                    # Responses can reject previous_response_id on some
+                    # deployments, which should not make A2A tool calls flaky.
+                    'previous_response_id': openai.NOT_GIVEN,
                     **DEFAULT_SAMPLING,
                 }
                 if system_instruction:
@@ -1159,7 +1183,6 @@ async def stream_chat_response(
                         status='completed',
                     )
                     reasoning_active = False
-                previous_response_id = getattr(terminal_response, 'id', None)
                 break
             except Exception as exc:
                 can_retry = (
@@ -1189,14 +1212,22 @@ async def stream_chat_response(
             if yield_tools and DEBUG:
                 yield '\n<tools>\n'
 
-            tool_invocations: list[tuple[str, str, dict[str, Any]]] = []
+            tool_invocations: list[
+                tuple[str, str, dict[str, Any], str, Any]
+            ] = []
             for index, function_call in enumerate(function_calls_this_turn):
-                function_name = getattr(function_call, 'name', None) or ''
+                function_name = _function_call_value(
+                    function_call,
+                    'name',
+                    '',
+                ) or ''
                 function_args_text = (
-                    getattr(function_call, 'arguments', None) or '{}'
+                    _function_call_value(function_call, 'arguments', '{}')
+                    or '{}'
                 )
-                function_id = getattr(function_call, 'call_id', None) or (
-                    f'call_{iteration}_{index}'
+                function_id = (
+                    _function_call_value(function_call, 'call_id')
+                    or f'call_{iteration}_{index}'
                 )
                 try:
                     function_args = json.loads(function_args_text)
@@ -1212,7 +1243,13 @@ async def stream_chat_response(
                     yield tools_str + '\n'
 
                 tool_invocations.append(
-                    (function_id, function_name, function_args)
+                    (
+                        function_id,
+                        function_name,
+                        function_args,
+                        function_args_text,
+                        function_call,
+                    )
                 )
 
             tool_tasks = [
@@ -1228,6 +1265,8 @@ async def stream_chat_response(
                     _function_id,
                     function_name,
                     function_args,
+                    _function_args_text,
+                    _function_call,
                 ) in enumerate(tool_invocations)
             ]
             tool_results: list[Any] = [None] * len(tool_invocations)
@@ -1235,6 +1274,8 @@ async def stream_chat_response(
                 function_id,
                 function_name,
                 function_args,
+                _function_args_text,
+                _function_call,
             ) in tool_invocations:
                 if yield_progress_events:
                     yield _tool_progress_event(
@@ -1248,7 +1289,7 @@ async def stream_chat_response(
                 tool_results[result_index] = result
                 if yield_progress_events:
                     function_id, function_name, function_args = (
-                        tool_invocations[result_index]
+                        tool_invocations[result_index][:3]
                     )
                     yield _tool_progress_event(
                         function_id=function_id,
@@ -1263,6 +1304,8 @@ async def stream_chat_response(
                 function_id,
                 function_name,
                 _function_args,
+                _function_args_text,
+                _function_call,
             ), result in zip(tool_invocations, tool_results):
                 if yield_tools and DEBUG:
                     yield f'= {result}\n'
@@ -1281,7 +1324,23 @@ async def stream_chat_response(
             if yield_tools and DEBUG:
                 yield '</tools>\n'
 
-            pending_input = pending_outputs
+            function_call_items = [
+                _function_call_input_item(
+                    function_call,
+                    call_id=function_id,
+                    name=function_name,
+                    arguments=function_args_text,
+                )
+                for (
+                    function_id,
+                    function_name,
+                    _function_args,
+                    function_args_text,
+                    function_call,
+                ) in tool_invocations
+            ]
+            pending_input.extend(function_call_items)
+            pending_input.extend(pending_outputs)
             continue
 
         break

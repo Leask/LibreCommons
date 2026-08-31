@@ -36,7 +36,6 @@ from lib.retrieval import (
     DEFAULT_RESULTS,
     MAX_RESULTS, MAX_SUBQUERY_COUNT,
     download_resource, get_public_base_url,
-    HYBRID_SEMANTIC_SCORE_MAX,
     normalize_doi,
     normalize_topic_items,
     normalize_identifier, pack_max_score, pack_resp_for_agent,
@@ -66,15 +65,15 @@ from lib.upstream import (
 PUBMED_ARTICLE_TABLE = table_name('data_pubmed')
 PUBMED_CITATION_TABLE = table_name('data_pubmed_citation')
 PUBMED_JOURNALS_TABLE = table_name('data_pubmed_journals')
-PUBMED_TITLE_ABSTRACT_BM25_INDEX = index_name(
+PUBMED_TITLE_ABSTRACT_II42_INDEX_NAME = index_name(
     'data_pubmed__title_abstract__field_aware_bm25_idx'
 )
-PUBMED_HYBRID_BM25_FIELDS = ['title', 'abstract']
-PUBMED_HYBRID_BM25_FIELD_WEIGHTS = [2.0, 1.0]
-PUBMED_HYBRID_BM25_CANDIDATE_K = MAX_RERANK_INPUT_LEN
+PUBMED_II42_FIELDS = ['title', 'abstract']
+PUBMED_II42_FIELD_WEIGHTS = [2.0, 1.0]
+PUBMED_II42_CANDIDATE_K = MAX_RERANK_INPUT_LEN
 # PubMed gets a weaker recency prior than arXiv because older landmark
 # papers still remain highly relevant in medical search.
-PUBMED_SEMANTIC_WEIGHT = 0.95
+PUBMED_RETRIEVAL_WEIGHT = 0.95
 PUBMED_RECENCY_WEIGHT = 0.05
 PUBMED_RECENCY_WINDOW_DAYS = max(30, 365 * SCORING_YEAR_RANGE)
 IGNORED_CATEGORY_FILTERS = {
@@ -97,6 +96,7 @@ DEFAULT_DATE_RANGE_START = 0
 DEFAULT_DATE_RANGE_END = 0
 MIN_DATE_RANGE = 0
 MAX_DATE_RANGE = 99991231
+
 
 def _to_optional_int(value: Optional[str]) -> Optional[int]:
     if not value:
@@ -168,9 +168,6 @@ def template_filter(
         date_range_end=date_range_end,
         date_range_start_precision=date_range_start_precision,
         date_range_end_precision=date_range_end_precision,
-        publish_date_start_sql=publish_date_start_sql,
-        publish_date_end_sql=publish_date_end_sql,
-        publish_date_day_sql=publish_date_day_sql,
         article_alias=article_alias,
     )
 
@@ -225,19 +222,16 @@ def template_hybrid_search_pubmed(
 ) -> tuple:
     hybrid_sql, hybrid_values = build_hybrid_search_pubmed_sql(
         table_name=table_name,
-        bm25_index_name=PUBMED_TITLE_ABSTRACT_BM25_INDEX,
-        bm25_fields=PUBMED_HYBRID_BM25_FIELDS,
-        bm25_field_weights=PUBMED_HYBRID_BM25_FIELD_WEIGHTS,
-        bm25_candidate_k=PUBMED_HYBRID_BM25_CANDIDATE_K,
-        semantic_score_max=HYBRID_SEMANTIC_SCORE_MAX,
-        semantic_weight=PUBMED_SEMANTIC_WEIGHT,
+        ii42_index_name=PUBMED_TITLE_ABSTRACT_II42_INDEX_NAME,
+        ii42_fields=PUBMED_II42_FIELDS,
+        ii42_field_weights=PUBMED_II42_FIELD_WEIGHTS,
+        ii42_candidate_k=PUBMED_II42_CANDIDATE_K,
+        retrieval_weight=PUBMED_RETRIEVAL_WEIGHT,
         recency_weight=PUBMED_RECENCY_WEIGHT,
         recency_window_days=PUBMED_RECENCY_WINDOW_DAYS,
         publish_date_year_sql=publish_date_year_sql,
         publish_date_month_sql=publish_date_month_sql,
         publish_date_day_sql=publish_date_day_sql,
-        publish_date_start_sql=publish_date_start_sql,
-        publish_date_end_sql=publish_date_end_sql,
         keywords=keywords,
         categories=normalize_categories(categories),
         journals=assert_journal(journal),
@@ -809,16 +803,6 @@ def normalize_date_range(date_range, *, is_start: bool) -> int:
     return year * 10000 + month_val * 100 + day_val
 
 
-def range_value_to_date(range_value: int) -> Optional[date]:
-    if not range_value:
-        return None
-    digits = f"{int(range_value):08d}"
-    year = int(digits[:4])
-    month = int(digits[4:6])
-    day = int(digits[6:8])
-    return date(year, month, day)
-
-
 def get_date_range_precision(range_value: int | str, *, is_start: bool) -> Optional[str]:
     if not range_value:
         return None
@@ -886,7 +870,7 @@ async def query_pubmed(
     else:
         topic_items = normalize_topic_items(topic)
     query_text = topic_query_text(topic_items)
-    bm25_keywords = topic_items
+    query_keywords = topic_items
     print("Parsed query: ", {
         "items": topic_items,
         "query_text": query_text,
@@ -900,7 +884,7 @@ async def query_pubmed(
     rerank_input_limit = get_rerank_input_limit(max_results)
     sql, values = template_hybrid_search_pubmed(
         PUBMED_ARTICLE_TABLE,
-        bm25_keywords,
+        query_keywords,
         categories=config.categories,
         journal=config.journal,
         date_range_start=config.date_range_start,
@@ -944,18 +928,23 @@ async def query_pubmed(
     final_results = final_results[: max_results]
     if final_results:
         print("Final Results:")
-        print(f"{'ID':<8}   {'Vector':<8}   {'BM25':<8}   {'Fusion':<8}   {'Rank':<8}   {'Title':<40}   {'URL':<45}")
+        print(
+            f"{'ID':<8}   {'II42':<8}   {'Fusion':<8}   {'Rank':<8}   "
+            f"{'Title':<40}   {'URL':<45}"
+        )
         print("-" * 180)
         for row in final_results:
-            distance = pack_max_score((row.get("vector_distance"),))
-            bm25_score = pack_max_score((row.get("bm25_score"),))
+            ii42_score = pack_max_score((row.get("ii42_score"),))
             fusion_score = pack_max_score((row.get("fusion_score"),))
             rank_score = pack_max_score((row.get("rank_score"),))
             title = f"{row['title'][:37]}..." if len(
                 row["title"]) >= 40 else row["title"]
             url = f"{row['url'][:42]}..." if len(
                 row["url"]) >= 45 else row["url"]
-            print(f"{row['id']:<8}   {distance:<8}   {bm25_score:<8}   {fusion_score:<8}   {rank_score:<8}   {title:<40}   {url:<45}")
+            print(
+                f"{row['id']:<8}   {ii42_score:<8}   {fusion_score:<8}   "
+                f"{rank_score:<8}   {title:<40}   {url:<45}"
+            )
         # Update query cache
         await upsert_cache_async(query_cache_key, final_results, debug=debug)
     else:

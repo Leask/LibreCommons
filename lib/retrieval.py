@@ -1,14 +1,10 @@
 import asyncio
-import functools
-import inspect
 import io
 import json
 import logging
-import math
 import os
 import re
 import textwrap
-import time
 import unicodedata
 
 from google.protobuf.json_format import MessageToDict
@@ -38,9 +34,7 @@ from lib.utilitas import fetch_async, url_exists
 
 DEFAULT_RESULTS = 10
 MAX_AUTHORS_AND_ORGS = 10
-MAX_DISTANCE = 2
 MAX_RESULTS = 20
-MAX_SCORE = 10
 MAX_SUBQUERY_COUNT = 3
 SCORING_YEAR_RANGE = 5
 
@@ -84,15 +78,10 @@ def pack_document_meta(
         if key not in standard_keys and key not in EXTENDED_DROP_FIELDS
     }
     return packed
-HYBRID_VECTOR_CONF_FULL_DISTANCE = 0.95
-HYBRID_VECTOR_CONF_ZERO_DISTANCE = 1.18
-HYBRID_BM25_WEIGHT = 0.6
-HYBRID_SEMANTIC_SCORE_MAX = 1.0 + HYBRID_BM25_WEIGHT
+
 
 logger = logging.getLogger(__name__)
 QUERY_CACHE_TABLE = table_name('sys_cache')
-_query_cache_storage_ready = False
-_query_cache_storage_lock = asyncio.Lock()
 
 
 def print(*parts, sep=' ', end='', flush=False):  # type: ignore[override]
@@ -113,33 +102,6 @@ IdentifierType = Literal[
 DOI_PATTERN = re.compile(r'10\.\d{4,9}/[^\s,]+', re.IGNORECASE)
 TopicInput = Union[str, Sequence[str]]
 
-# # Initialize vector search:
-# MIN_COSINE_SIMILARITY = 0.65
-# # 1. Cosine Distance = 1 - Similarity:
-# COSINE_DISTANCE_THRESHOLD = 1 - MIN_COSINE_SIMILARITY
-# # 2. get Euclidean Distance (L2 = sqrt(2 * Cosine_Distance)):
-# MAX_L2_DISTANCE = round((math.sqrt(2 * COSINE_DISTANCE_THRESHOLD)) * 100) / 100
-
-def timeit(func):
-    @functools.wraps(func)
-    def wrapper(*args, **kwargs):
-        start_time = time.perf_counter()
-        if inspect.iscoroutinefunction(func):
-            async def async_wrapper():
-                result = await func(*args, **kwargs)
-                end_time = time.perf_counter()
-                print(
-                    f"Function {func.__name__!r} executed in {end_time - start_time:.4f}s")
-                return result
-            return async_wrapper()
-        else:
-            result = func(*args, **kwargs)
-            end_time = time.perf_counter()
-            print(
-                f"Function {func.__name__!r} executed in {end_time - start_time:.4f}s")
-            return result
-    return wrapper
-
 
 def pack_max_score(values):
     numeric_values = [
@@ -148,58 +110,6 @@ def pack_max_score(values):
     if not numeric_values:
         return 'N/A'
     return f'{max(numeric_values):.4f}'
-
-
-def hybrid_vector_similarity(distance: float | None) -> float:
-    if distance is None:
-        return 0.0
-    vector_sim = 1.0 - ((float(distance) * float(distance)) / 2.0)
-    return max(0.0, vector_sim)
-
-
-def hybrid_vector_conf(distance: float | None) -> float:
-    if distance is None:
-        return 0.0
-    value = float(distance)
-    if value <= HYBRID_VECTOR_CONF_FULL_DISTANCE:
-        return 1.0
-    if value >= HYBRID_VECTOR_CONF_ZERO_DISTANCE:
-        return 0.0
-    return (
-        HYBRID_VECTOR_CONF_ZERO_DISTANCE - value
-    ) / (
-        HYBRID_VECTOR_CONF_ZERO_DISTANCE
-        - HYBRID_VECTOR_CONF_FULL_DISTANCE
-    )
-
-
-def hybrid_vector_component(distance: float | None) -> float:
-    vector_sim = hybrid_vector_similarity(distance)
-    if vector_sim <= 0.0:
-        return 0.0
-    return hybrid_vector_conf(distance) * math.sqrt(vector_sim)
-
-
-@timeit
-async def perform_embedding_search(
-    vector, v_search_tmpl_builder, table_name, ext_args={},
-):
-    """Performs embedding search asynchronously."""
-    if not vector:  # Handle empty response from text_encode
-        print("Warning: Embedding response was empty.")
-        return []
-    sql, values = v_search_tmpl_builder(table_name, vector, **ext_args)
-    return await execute_query(sql, values, access_mode='read')
-
-
-@timeit
-async def perform_bm25_search(
-    keywords, bm25_search_tmpl_builder, table_name, ext_args={},
-):
-    """Performs BM25 search asynchronously."""
-    sql, values = bm25_search_tmpl_builder(
-        table_name, keywords, **ext_args)
-    return await execute_query(sql, values, access_mode='read')
 
 
 def _pack_cached_result(result, query_key: dict, pack_func=None):
@@ -213,43 +123,7 @@ def _pack_cached_result(result, query_key: dict, pack_func=None):
     return None
 
 
-async def ensure_query_cache_storage() -> None:
-    global _query_cache_storage_ready
-    if _query_cache_storage_ready:
-        return
-
-    async with _query_cache_storage_lock:
-        if _query_cache_storage_ready:
-            return
-
-        statements = [
-            'CREATE EXTENSION IF NOT EXISTS citext',
-            'CREATE SCHEMA IF NOT EXISTS commons',
-            f"""
-            CREATE TABLE IF NOT EXISTS {QUERY_CACHE_TABLE} (
-                id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-                query public.citext NOT NULL,
-                result jsonb NOT NULL,
-                touched_at timestamptz NOT NULL DEFAULT now()
-            )
-            """,
-            f"""
-            CREATE UNIQUE INDEX IF NOT EXISTS sys_cache__query__uidx
-            ON {QUERY_CACHE_TABLE} (query)
-            """,
-            f"""
-            CREATE INDEX IF NOT EXISTS sys_cache__touched_at__idx
-            ON {QUERY_CACHE_TABLE} (touched_at DESC, id DESC)
-            """,
-        ]
-        for statement in statements:
-            await execute_query(statement, access_mode='primary')
-
-        _query_cache_storage_ready = True
-
-
 async def query_cache_async(query_key: dict, pack_func=None):
-    await ensure_query_cache_storage()
     cache_sql, cache_values = template_get_query_cache(
         QUERY_CACHE_TABLE,
         pack_query_key(query_key),
@@ -259,7 +133,6 @@ async def query_cache_async(query_key: dict, pack_func=None):
 
 
 async def upsert_cache_async(query_key: dict, result: any, debug=False):
-    await ensure_query_cache_storage()
     print("🔍 Update query cache for: ", query_key)
     if debug:
         print("[DEBUG] Final results payload:")
@@ -637,9 +510,7 @@ def pack_resp_for_agent(res, pack_func):
     for i in range(len(res)):
         row = pack_func(res[i])
         for key in res[i]:
-            if key.endswith('_score') \
-                    or key.endswith('_distance') \
-                    or key.endswith('_similarity'):
+            if key.endswith('_score'):
                 row['extended'][key] = res[i][key]
         res[i] = row
     return res
@@ -874,17 +745,13 @@ async def generate_markdown_preview(
 __all__ = [
     "DEFAULT_RESULTS",
     "MAX_AUTHORS_AND_ORGS",
-    "MAX_DISTANCE",
-    # "MAX_L2_DISTANCE",
     "MAX_RESULTS",
-    "MAX_SCORE",
     "MAX_SUBQUERY_COUNT",
     "SCORING_YEAR_RANGE",
     "download_resource",
     "cached_public_markdown_preview_url",
     "generate_markdown_preview",
     "get_public_base_url",
-    "hybrid_vector_component",
     "is_valid_uuid",
     "normalize_doi",
     "normalize_identifier",
@@ -896,8 +763,6 @@ __all__ = [
     "pack_resp_for_agent",
     "parse_identifier",
     "parse_request",
-    "perform_bm25_search",
-    "perform_embedding_search",
     "query_cache_async",
     "topic_query_text",
     "unaccent",

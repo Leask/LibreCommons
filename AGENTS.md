@@ -7,8 +7,8 @@ development expectations, and integration patterns.
 ## 1. What This Project Is
 
 `II-Commons` is a knowledge infrastructure project for:
-- data ingestion and preprocessing
-- embedding and indexing (vector + BM25)
+- data ingestion and document cache maintenance
+- II42 indexing and ranked retrieval
 - retrieval services for downstream RAG/agent use
 
 In this repository, a key production surface is the API agent service
@@ -37,7 +37,6 @@ In the current layout, follow this pattern:
 - shared AI, document, DB, and retrieval helpers live in:
   - `lib/llm.py`
   - `lib/prompts.py`
-  - `lib/embedding.py`
   - `lib/reranker.py`
   - `lib/document.py`
   - `lib/db.py`
@@ -67,13 +66,12 @@ identifier type.
 ### 2.4 Retrieval control model
 
 Do not force a rigid "mode switch" API. Keep the existing wrapper approach:
-- expose retrieval controls (lexical/vector weights, hybrid strategy,
-  filters, etc.) to the agent/tool layer
+- expose retrieval controls, filters, and result limits to the agent/tool layer
 - let the LLM choose retrieval behavior per query
 
 ### 2.5 Infrastructure reuse first
 
-If a new source uses the same embedding/rerank stack as existing sources, reuse
+If a new source uses the same II42/rerank stack as existing sources, reuse
 global infrastructure and avoid source-specific duplication.
 
 ## 3. Development Guidelines for New Data Sources
@@ -96,11 +94,11 @@ When integrating a new source, follow this sequence:
 
 For source integration paths, prefer **real integration tests**:
 - no mock-only validation for core retrieval behavior
-- tests should hit real DB/index/embedding dependencies
+- tests should hit real DB/index dependencies
 - verify REST, MCP, and A2A paths for parity
 
 Each major integration should include:
-- query-path tests (vector/BM25/hybrid + filters)
+- query-path tests (II42 retrieval + filters)
 - unified ID parse/lookup tests
 - metadata/markdown tests
 - in-document chunk retrieval tests (when applicable)
@@ -111,7 +109,7 @@ Test layout is unified at the repository root:
 - `tests/api`
   - REST, MCP, A2A, and agent-service tests
 - `tests/hamster`
-  - ingestion orchestration and preprocessing tests
+  - ingestion orchestration and markdown/maintenance worker tests
 
 ## 5. Prompt and Tooling Guidance
 

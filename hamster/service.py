@@ -4,18 +4,16 @@ import logging
 import os
 from typing import List, Optional
 
-from lib.db import execute, init_db, table_name
+from lib.db import execute, index_name, init_db, table_name
 from lib.env import GlobalConfig, load_root_env
-from lib.markdown_queue import ensure_markdown_priority_queue_storage
 from lib.reranker import ensure_reranker_ready
+from lib.runtime_schema import RequiredColumn, verify_runtime_schema
 from lib.sql import build_reset_oai_progress_sql
 from lib.upstream import initialize_upstream_egress_identity
 from lib.upstream import upstream_process_label
-from lib.worker_claims import ensure_worker_claim_storage
 
 from .cache import MarkdownCacheWorker, build_default_markdown_cache_workers
 from .cleanup import CleanupWorker
-from .preprocess import DATASETS, PreprocessWorker, build_default_preprocessors
 from .pubmed_citations import PubMedImpactMaintenanceWorker
 from .reporting import select_datasets
 from .scheduler import HamsterScheduler
@@ -29,6 +27,30 @@ ArxivOAIHarvester = None
 ArxivRSSWorker = None
 build_pubmed_oai_harvesters = None
 OAI_TABLE = table_name('sys_oai')
+HAMSTER_RUNTIME_RELATIONS = (
+    table_name('sys_oai'),
+    table_name('sys_md_queue'),
+    table_name('sys_worker_claims'),
+    table_name('sys_locks'),
+    table_name('sys_cache'),
+    table_name('sys_chunks'),
+    index_name('sys_oai__completed__idx'),
+    index_name('sys_oai__cursor_date__idx'),
+    index_name('sys_oai__last_attempt_at__idx'),
+    index_name('sys_oai__updated_at__idx'),
+    index_name('sys_md_queue__dataset_priority_requested__idx'),
+    index_name('sys_worker_claims__type_until__idx'),
+    index_name('sys_worker_claims__claimed_until__idx'),
+    index_name('sys_cache__query__uidx'),
+    index_name('sys_cache__touched_at__idx'),
+    index_name('sys_chunks__document_id__idx'),
+    index_name('sys_chunks__chunk_id__idx'),
+    index_name('sys_chunks__document_id_chunk_id__uidx'),
+    index_name('sys_chunks__updated_at__idx'),
+)
+HAMSTER_RUNTIME_COLUMNS = (
+    RequiredColumn('commons', 'sys_locks', 'last_owner'),
+)
 RESET_WORKERS = (
     'arxiv',
     'pubmed',
@@ -82,18 +104,12 @@ def build_pipeline(name: Optional[str]) -> List[object]:
 
     for dataset in dataset_names:
         if dataset == 'arxiv':
-            # arxiv_oai is metadata-only; parse/embed work belongs to a
-            # separate worker path.
             tasks.append(ArxivRSSWorker())
             tasks.append(ArxivOAIHarvester())
-            tasks.extend(build_default_preprocessors([dataset]))
             tasks.extend(build_default_markdown_cache_workers([dataset]))
         elif dataset == 'pubmed':
             # PubMed metadata comes from two independent PMC OAI routes.
-            # Downstream parsing/indexing is intentionally not part of this
-            # metadata worker phase.
             tasks.extend(build_pubmed_oai_harvesters())
-            tasks.extend(build_default_preprocessors([dataset]))
             tasks.extend(build_default_markdown_cache_workers([dataset]))
             tasks.append(PubMedImpactMaintenanceWorker())
 
@@ -120,8 +136,11 @@ def run(name: Optional[str]) -> None:
             primary_only=True,
             application_name=upstream_process_label('hamster'),
         )
-        await ensure_worker_claim_storage()
-        await ensure_markdown_priority_queue_storage()
+        await verify_runtime_schema(
+            relation_names=HAMSTER_RUNTIME_RELATIONS,
+            columns=HAMSTER_RUNTIME_COLUMNS,
+            label='hamster runtime schema',
+        )
         dataset_names = select_datasets(name)
         logger.info(
             'Starting hamster scheduler for datasets: %s',
@@ -214,10 +233,8 @@ def main(argv: Optional[List[str]] = None) -> int:
 
 __all__ = [
     'CleanupWorker',
-    'DATASETS',
     'ArxivRSSWorker',
     'MarkdownCacheWorker',
-    'PreprocessWorker',
     'PubMedImpactMaintenanceWorker',
     'build_pipeline',
     'main',

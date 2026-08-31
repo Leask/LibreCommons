@@ -71,8 +71,7 @@ The intended future query shape is:
 
 ```text
 final_score =
-    semantic_score * semantic_weight
-  + bm25_score * lexical_weight
+    ii42_retrieval_score * retrieval_weight
   + impact_score * impact_weight
 ```
 

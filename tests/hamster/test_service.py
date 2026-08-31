@@ -65,22 +65,10 @@ def test_service_continues_when_single_worker_fails(monkeypatch):
     assert [result['dataset'] for _, result in results] == ['pubmed']
 
 
-def test_service_prepares_oai_progress_storage_once(monkeypatch):
-    ensure_calls = []
-
-    async def fake_ensure():
-        ensure_calls.append(True)
-
-    class FakeOAIWorker(_FakeCycleWorker):
-        requires_oai_progress_storage = True
-
-    monkeypatch.setattr(
-        'hamster.scheduler.ensure_oai_progress_storage',
-        fake_ensure,
-    )
+def test_service_prepare_is_runtime_only():
     service = HamsterScheduler(
         [
-            FakeOAIWorker(None),
+            _FakeCycleWorker(None),
             _FakeCycleWorker(None),
         ],
         idle_sleep_seconds=0,
@@ -89,23 +77,19 @@ def test_service_prepares_oai_progress_storage_once(monkeypatch):
     asyncio.run(service.run_cycle())
     asyncio.run(service.run_cycle())
 
-    assert ensure_calls == [True]
+    assert service._prepared is True
 
 
-def test_build_pipeline_adds_arxiv_vector_worker(monkeypatch):
+def test_build_pipeline_uses_oai_markdown_and_maintenance_workers(
+    monkeypatch,
+):
     class FakeArxivHarvester:
         pass
 
     class FakeArxivRSSWorker:
         pass
 
-    class FakeArxivVectorWorker:
-        pass
-
     class FakeArxivMarkdownWorker:
-        pass
-
-    class FakePubMedVectorWorker:
         pass
 
     class FakePubMedMarkdownWorker:
@@ -143,15 +127,6 @@ def test_build_pipeline_adds_arxiv_vector_worker(monkeypatch):
     )
     monkeypatch.setattr(
         hamster_service,
-        'build_default_preprocessors',
-        lambda dataset_names=None: (
-            [FakeArxivVectorWorker()]
-            if dataset_names == ['arxiv']
-            else [FakePubMedVectorWorker()]
-        ),
-    )
-    monkeypatch.setattr(
-        hamster_service,
         'build_default_markdown_cache_workers',
         lambda dataset_names=None: (
             [FakeArxivMarkdownWorker()]
@@ -175,11 +150,9 @@ def test_build_pipeline_adds_arxiv_vector_worker(monkeypatch):
     assert [worker.__class__.__name__ for worker in workers] == [
         'FakeArxivRSSWorker',
         'FakeArxivHarvester',
-        'FakeArxivVectorWorker',
         'FakeArxivMarkdownWorker',
         'FakePubMedPMCHarvester',
         'FakePubMedPMCFMHarvester',
-        'FakePubMedVectorWorker',
         'FakePubMedMarkdownWorker',
         'FakePubMedImpactMaintenanceWorker',
         'FakeCleanupWorker',

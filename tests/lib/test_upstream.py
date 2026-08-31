@@ -131,13 +131,9 @@ def test_delay_upstream_start_slot_records_cooldown(monkeypatch):
     monkeypatch.setenv('UPSTREAM_LIMIT_SCOPE', 'global')
     monkeypatch.setenv('UPSTREAM_OWNER_ID', 'test-owner')
 
-    async def fake_ensure():
-        calls.append(('ensure',))
-
     async def fake_execute(sql, values, access_mode='primary'):
         calls.append((sql, values, access_mode))
 
-    monkeypatch.setattr('lib.upstream.ensure_upstream_gate_storage', fake_ensure)
     monkeypatch.setattr('lib.upstream.execute', fake_execute)
 
     asyncio.run(
@@ -148,14 +144,13 @@ def test_delay_upstream_start_slot_records_cooldown(monkeypatch):
         )
     )
 
-    assert calls[0] == ('ensure',)
-    assert calls[1][1] == (
+    assert calls[0][1] == (
         'pmc_oai',
         120.0,
         'too many requests',
         'test-owner',
     )
-    assert calls[1][2] == 'primary'
+    assert calls[0][2] == 'primary'
 
 
 def test_upstream_gate_scopes_public_ip_limited_keys(monkeypatch):

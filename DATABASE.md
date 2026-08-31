@@ -14,9 +14,9 @@ There are three kinds of tables:
 - corpus tables
   - preloaded dataset state required by the API
 - runtime operational tables
-  - created automatically by the API or hamster
-- lazy shared tables
-  - created on demand when a feature is first used
+  - created by bootstrap SQL and verified by the API or hamster at startup
+- shared operational tables
+  - owned by bootstrap SQL, then used by request and worker paths
 
 ## Corpus tables
 
@@ -26,7 +26,6 @@ There are three kinds of tables:
   - main arXiv document table
   - includes text fields such as `title`, `abstract`, `introduction`
   - includes `publish_date INTEGER NOT NULL`
-  - includes `vector rabitq8(256)` for main-document retrieval
 - `commons.data_arxiv_organizations`
   - normalized organization metadata referenced by the arXiv ingestion path
 
@@ -43,23 +42,24 @@ There are three kinds of tables:
   - includes `citation_score REAL NOT NULL DEFAULT 0`
   - includes `impact_score REAL NOT NULL DEFAULT 0`
   - includes `impact_meta JSONB NOT NULL DEFAULT '{}'::jsonb`
-  - includes `vector rabitq8(256)` for main-document retrieval
 - `commons.data_pubmed_journals`
   - journal lookup table
 - `commons.data_pubmed_citation`
   - citation edges from `by_pmcid` to cited `pmcid`, `pmid`, or `doi`
   - supports rebuilding PubMed reference, citation, and impact metrics
 
-### policy_ca
+### policy
 
-- `commons.data_policy_ca`
-  - main California policy document table
-  - public ID contract is `policy:us-ca:<uuid>`
+- `commons.data_policy_ca`, `commons.data_policy_tx`,
+  `commons.data_policy_wa`
+  - main US state policy document tables
+  - public ID contracts are `Policy:US-CA:<uuid>`,
+    `Policy:US-TX:<uuid>`, and `Policy:US-WA:<uuid>`
   - full text lives in `text_content`
   - `publish_date INTEGER NULL`
-- `commons.data_policy_ca_chunks`
+- `commons.data_policy_ca_chunks`, `commons.data_policy_tx_chunks`,
+  `commons.data_policy_wa_chunks`
   - precomputed policy chunks
-  - includes `vector rabitq8(256) NOT NULL`
 - `commons.data_policy_issuing_body`
   - issuing-body dimension
 - `commons.data_policy_jurisdiction`
@@ -67,16 +67,9 @@ There are three kinds of tables:
 - `commons.data_policy_source`
   - source dimension
 
-### Experimental / non-runtime
-
-- `commons.data_policy_ca_chunks_reordered_exp`
-  - currently present in the database but not part of the supported runtime
-    contract
-  - includes `vector rabitq8(256) NOT NULL`
-
 ## Runtime operational tables
 
-### Created by API startup
+### API runtime state
 
 - `commons.agent_sessions`
   - A2A / chat session registry
@@ -92,19 +85,18 @@ There are three kinds of tables:
   - query result cache
   - `query` is `citext`
 
-### Created by hamster / OAI workers
+### Hamster / OAI worker state
 
 - `commons.sys_oai`
   - OAI cursor and completion state by worker and date
 
-## Lazy shared tables
+## Shared operational tables
 
 ### On-the-fly document chunk state
 
 - `commons.sys_chunks`
   - used for arXiv and PubMed on-the-fly analysis preparation
   - chunk rows are ephemeral operational state
-  - invariant: `vector rabitq8(256) NOT NULL`
 
 ### Upstream rate-limiting / gate state
 
@@ -115,10 +107,13 @@ There are three kinds of tables:
 
 - `publish_date` is stored as integer `YYYYMMDD`
   - missing month/day components may be encoded as `00`
-- public IDs are source-prefixed
-  - `arxiv:*`
-  - `pubmed:PMC*`
-  - `policy:us-ca:*`
+- public IDs are source-prefixed or authority-prefixed
+  - `arXiv:*`
+  - `PMCID:PMC*`
+  - `PMID:*`
+  - `Policy:US-CA:*`
+  - `Policy:US-TX:*`
+  - `Policy:US-WA:*`
 - policy chunk IDs are internal only
 - `commons.sys_chunks` is safe to clear and rebuild on demand
 - `commons.sys_cache` is an operational cache, not source-of-truth data
@@ -127,17 +122,20 @@ There are three kinds of tables:
 
 The query runtime requires II42. arXiv, PubMed, policy documents, and chunks
 all use the same `ii42_search(...)` product entry point. Field-aware indexes
-score title/abstract or title/description fields; metadata `INCLUDE` columns
-provide exact filtered top-k without a separate search lifecycle.
+score title/abstract or title/description fields. Metadata filters stay as
+ordinary PostgreSQL SQL predicates on the same base table query that orders by
+planner-native scalar `ii42_search(...)`. Document-local chunk search uses a
+statement-local `tid[]` scope because it already starts from one exact document
+row set.
 
-Existing `rabitq8` columns are retained as ingestion compatibility data, but
-fresh deployments do not build VectorChord query indexes. Query-time semantic
-encoding is owned by II42 and its shared runtime.
+Query-time semantic matching is owned by II42 and its shared runtime. Fresh
+deployments do not need separate vector columns or VectorChord retrieval
+indexes.
 
-The scope contract is:
+The SQL filter contract is:
 
 - arXiv: `publish_date`, `categories`, and `organizations`
-- PubMed: raw and normalized publication-date bounds, `categories`,
+- PubMed: raw publication dates, generated interval bounds, `categories`,
   `journal_title`, and `nlm_ta`
 - system and policy chunks: the corpus-specific document ID
 
@@ -169,12 +167,14 @@ Runtime initialization remains narrow:
 
 - `python3 -m api`
   - connects to PostgreSQL
-  - ensures session, key, usage, and cache tables
+  - validates required runtime relations and II42 query readiness
 - `python3 -m hamster`
   - connects to PostgreSQL
-  - ensures `commons.sys_oai` through the active OAI worker path
-- runtime fetch/chunk paths
-  - ensure `commons.sys_chunks` and `commons.sys_locks` lazily
+  - validates required runtime relations before starting workers
+
+Runtime code does not create tables or indexes lazily. Bootstrap SQL owns the
+database shape; service startup only fails fast when required objects are
+missing.
 
 Legacy migration scripts are intentionally removed from the active project.
 Provision new environments in the current schema shape instead of trying to

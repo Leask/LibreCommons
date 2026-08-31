@@ -8,10 +8,7 @@ from typing import Iterable, Mapping, Sequence
 
 from lib.db import execute_query, table_name
 from lib.retrieval import parse_identifier
-from lib.sql import (
-    build_markdown_priority_queue_storage_statements,
-    build_upsert_markdown_priority_queue_sql,
-)
+from lib.sql import build_upsert_markdown_priority_queue_sql
 
 
 logger = logging.getLogger(__name__)
@@ -26,10 +23,6 @@ MARKDOWN_PRIORITY_BATCH_SIZE = max(
     int(os.getenv('MARKDOWN_PRIORITY_BATCH_SIZE', '200')),
 )
 
-_storage_ready = False
-_storage_lock = asyncio.Lock()
-
-
 @dataclass(frozen=True)
 class MarkdownPriorityItem:
     unified_id: str
@@ -40,22 +33,6 @@ class MarkdownPriorityItem:
 _pending_items: dict[str, MarkdownPriorityItem] = {}
 _pending_lock = asyncio.Lock()
 _pending_flush_task: asyncio.Task | None = None
-
-
-async def ensure_markdown_priority_queue_storage() -> None:
-    global _storage_ready
-    if _storage_ready:
-        return
-
-    async with _storage_lock:
-        if _storage_ready:
-            return
-
-        for statement in build_markdown_priority_queue_storage_statements(
-            table_name=MARKDOWN_PRIORITY_QUEUE_TABLE,
-        ):
-            await execute_query(statement, access_mode='primary')
-        _storage_ready = True
 
 
 def markdown_priority_item_from_identifier(
@@ -127,7 +104,6 @@ async def enqueue_markdown_priority(
     if not prepared:
         return
 
-    await ensure_markdown_priority_queue_storage()
     sql = build_upsert_markdown_priority_queue_sql(
         table_name=MARKDOWN_PRIORITY_QUEUE_TABLE,
         item_count=len(prepared),
@@ -245,7 +221,6 @@ __all__ = [
     'MARKDOWN_PRIORITY_QUEUE_TABLE',
     'MarkdownPriorityItem',
     'enqueue_markdown_priority',
-    'ensure_markdown_priority_queue_storage',
     'markdown_priority_item_from_identifier',
     'markdown_priority_items_from_documents',
     'request_markdown_priority_for_documents_soon',

@@ -43,14 +43,17 @@ def anyio_backend():
     return 'asyncio'
 
 
-def test_bm25_reads_use_read_pool():
-    sql = f'SELECT id FROM {POLICY_CHUNKS_TABLE} WHERE content @@@ %s'
+def test_explicit_reads_use_read_pool():
+    sql = f'SELECT id FROM {POLICY_CHUNKS_TABLE} WHERE content = %s'
 
     assert db._should_use_read_pool(sql, 'read') is True
 
 
-def test_bm25_function_reads_use_read_pool():
-    sql = f'SELECT paradedb.score(id) FROM {POLICY_CHUNKS_TABLE} LIMIT 1'
+def test_ii42_search_reads_use_read_pool():
+    sql = (
+        'SELECT * FROM ii42_search('
+        "'commons.idx'::regclass, %s, %s)"
+    )
 
     assert db._should_use_read_pool(sql, 'auto') is True
 
@@ -62,7 +65,7 @@ def test_regular_reads_still_use_read_pool():
 
 
 @pytest.mark.anyio
-async def test_execute_query_async_keeps_bm25_reads_on_read_pool(monkeypatch):
+async def test_execute_query_keeps_ii42_reads_on_read_pool(monkeypatch):
     primary_pool = _DummyPool('primary')
     read_pool = _DummyPool('read')
 
@@ -86,8 +89,9 @@ async def test_execute_query_async_keeps_bm25_reads_on_read_pool(monkeypatch):
     monkeypatch.setattr(db, 'query_db', fake_query_db)
 
     result = await db.execute_query(
-        f'SELECT id FROM {POLICY_CHUNKS_TABLE} WHERE content @@@ %s',
-        ('smoke-free campuses',),
+        'SELECT * FROM ii42_search('
+        "'commons.idx'::regclass, %s, %s)",
+        ('smoke-free campuses', 10),
         access_mode='read',
     )
 

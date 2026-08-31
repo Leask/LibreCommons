@@ -4,7 +4,7 @@ import uuid
 import pytest
 from dotenv import load_dotenv
 
-# Ensure TEI/DB settings are loaded before importing runtime modules.
+# Ensure database settings are loaded before importing runtime modules.
 REPO_ROOT = Path(__file__).resolve().parents[2]
 load_dotenv(dotenv_path=REPO_ROOT / '.env')
 

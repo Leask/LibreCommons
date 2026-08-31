@@ -62,7 +62,7 @@ async def _get_policy_sample_async(jurisdiction: str = 'US-CA') -> dict:
     """
     rows = await execute_query(sql, access_mode='read')
     if not rows:
-        raise AssertionError('No policy sample row with embedding found.')
+        raise AssertionError('No policy sample chunk row found.')
     row = rows[0]
     doc_id = (row.get('doc_id') or '').strip()
     chunk_id = (row.get('chunk_id') or '').strip()

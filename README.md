@@ -70,7 +70,6 @@ prefer the PMCID-based identifier when it is available.
 - Python 3.14
 - PostgreSQL 18 with II42 installed for the corpus tables already loaded in
   `commons`
-- A reachable TEI endpoint for ingestion-time embedding compatibility
 - Azure OpenAI / OpenAI-compatible deployment for the live agent path
 - A fast Azure OpenAI deployment for lightweight refine calls
 - S3-compatible object storage for document cache objects
@@ -92,7 +91,9 @@ cp .env.example .env
 Edit `.env` before starting services.
 
 The API and hamster processes validate reranker credentials during startup and
-exit immediately if they are missing or invalid.
+exit immediately if they are missing or invalid. The API also checks every
+configured read node for required II42 search indexes and exits before serving
+traffic if any production index is missing or not `query_ready`.
 
 `AZURE_OPENAI_DEPLOYMENT` should point at the main agent model. Set
 `AZURE_OPENAI_DEPLOYMENT_FAST` to a cheaper, lower-latency deployment such as
@@ -147,9 +148,8 @@ The project now assumes a single live schema:
 
 - `commons`
 
-Runtime-owned operational tables are auto-created or lazily ensured by the
-services. Corpus tables are not recreated by the application; they must exist
-already.
+Runtime-owned operational tables are created by bootstrap SQL and verified at
+service startup. The application does not create or migrate tables lazily.
 
 Runtime-managed operational tables:
 
@@ -162,7 +162,7 @@ Runtime-managed operational tables:
   - `commons.sys_cache`
 - hamster / source workers
   - `commons.sys_oai`
-- lazy shared infrastructure
+- shared operational infrastructure
   - `commons.sys_chunks`
   - `commons.sys_locks`
 
@@ -198,17 +198,22 @@ build constraints, foreign keys, metadata indexes, and the II42 unified
 posting indexes. For an empty test database without corpus data, run only the
 schema file; semantic II42 indexes should be built after data loading.
 
-arXiv and PubMed metadata filters are pushed into `ii42_search(...)`. PubMed
-partial dates use generated start/end bounds so interval-overlap semantics
-remain exact. Document chunk indexes include their document ID as an II42
-scope column; this is required for fast in-document top-k on large documents.
-For an existing large database, run the filter-schema preparation separately
-in a maintenance window before starting the II42 candidate builds. The scope
-preparation creates versioned candidate indexes only; it never swaps or drops
-a production index.
+arXiv and PubMed metadata filters are expressed as ordinary SQL predicates on
+the base table and ranked with planner-native scalar `ii42_search(...)`.
+PubMed partial dates use generated start/end bounds so interval-overlap
+semantics remain exact. Document chunk search intentionally keeps a
+statement-local `tid[]` scope because it ranks only inside one known document.
+For an existing large database, run the filter-schema preparation separately in
+a maintenance window before starting the II42 candidate builds.
+The candidate-index preparation creates candidate indexes only; candidate
+names are not an application contract, and the script never swaps or drops a
+production index.
 
 The complete request and rollout contract is documented in
 [docs/ii42-query-contract.md](/Users/leask/Documents/II/commons-dev/docs/ii42-query-contract.md).
+
+Application processes use stable II42 index names only. Candidate roots must
+be validated and renamed before an application node is started against them.
 
 PubMed citation-derived maintenance is documented in
 [docs/pubmed-impact-maintenance.md](/Users/leask/Documents/II/commons-dev/docs/pubmed-impact-maintenance.md).

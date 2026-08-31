@@ -17,8 +17,8 @@ Current responsibilities:
 
 - OAI metadata harvesting
 - OAI progress tracking
-- vector backfill for rows missing embeddings
 - markdown cache backfill
+- PubMed citation and impact maintenance
 - lightweight operational cleanup
 
 `hamster` is not a generic legacy workflow wrapper. The supported runtime
@@ -32,8 +32,6 @@ entrypoint is `python3 -m hamster`.
   - long-running loop
 - `reporting.py`
   - dataset selection and dry-run reporting helpers
-- `preprocess.py`
-  - vector-only preprocessing workers
 - `cache.py`
   - markdown cache workers
 - `cleanup.py`
@@ -93,9 +91,9 @@ It also exercises shared operational paths that may lazily ensure:
   startup through `https://ifconfig.me/ip`; startup fails if it cannot be
   resolved. Use `UPSTREAM_EGRESS_ID` only when the deployment has a known
   stable NAT or egress gateway identity.
-- Vector and markdown cache workers run once per dataset per hamster process.
-  Upstream gates and shared DB claims coordinate throughput across deployments.
-  OAI harvesters remain single-worker per dataset because their cursor and
+- Markdown cache workers run once per dataset per hamster process. Upstream
+  gates and shared DB claims coordinate throughput across deployments. OAI
+  harvesters remain single-worker per dataset because their cursor and
   resumption-token chains are sequential.
 
 ## Testing
@@ -111,6 +109,5 @@ Useful focused subsets:
 ```bash
 pytest -q tests/hamster/test_service.py
 pytest -q tests/hamster/test_cleanup.py
-pytest -q tests/hamster/test_preprocess.py
 pytest -q tests/hamster/test_cache.py
 ```

@@ -19,17 +19,14 @@ async def test_api_lifecycle_initializes_shared_resources(monkeypatch):
         del kwargs
         calls.append('init_db')
 
-    async def fake_init_session_schema():
-        calls.append('session')
+    async def fake_ensure_ii42_indexes_ready():
+        calls.append('ii42')
 
-    async def fake_ensure_api_key_storage():
-        calls.append('api_keys')
+    async def fake_initialize_upstream_egress_identity():
+        calls.append('egress')
 
-    async def fake_ensure_usage_storage():
-        calls.append('usage')
-
-    async def fake_ensure_query_cache_storage():
-        calls.append('cache')
+    async def fake_verify_api_runtime_schema():
+        calls.append('runtime_schema')
 
     monkeypatch.setattr(
         lifecycle,
@@ -39,32 +36,179 @@ async def test_api_lifecycle_initializes_shared_resources(monkeypatch):
     monkeypatch.setattr(lifecycle, 'init_db', fake_init_db)
     monkeypatch.setattr(
         lifecycle,
-        'init_session_schema',
-        fake_init_session_schema,
+        'ensure_ii42_indexes_ready',
+        fake_ensure_ii42_indexes_ready,
     )
     monkeypatch.setattr(
         lifecycle,
-        'ensure_api_key_storage',
-        fake_ensure_api_key_storage,
+        'initialize_upstream_egress_identity',
+        fake_initialize_upstream_egress_identity,
     )
     monkeypatch.setattr(
         lifecycle,
-        'ensure_usage_storage',
-        fake_ensure_usage_storage,
-    )
-    monkeypatch.setattr(
-        lifecycle,
-        'ensure_query_cache_storage',
-        fake_ensure_query_cache_storage,
+        'verify_api_runtime_schema',
+        fake_verify_api_runtime_schema,
     )
 
     await lifecycle.init()
 
     assert calls == [
         'reranker',
+        'egress',
         'init_db',
-        'session',
-        'api_keys',
-        'usage',
-        'cache',
+        'ii42',
+        'runtime_schema',
     ]
+
+
+@pytest.mark.anyio
+async def test_ii42_readiness_checks_every_read_node(monkeypatch):
+    captured_values: list[tuple] = []
+    contract = lifecycle.II42IndexContract(
+        definition_fragment='USING ii42 (content)',
+        predicate_columns=('content',),
+        reloptions={'sae': 'true'},
+    )
+
+    monkeypatch.setattr(
+        lifecycle,
+        'required_ii42_contracts',
+        lambda: {'commons.ready_idx': contract},
+    )
+
+    async def fake_execute_query_on_all_read_pools(sql, values=None):
+        assert 'ii42_index_status' in sql
+        captured_values.append(values)
+        return [
+            {
+                'node_label': '0 (primary:5432)',
+                'rows': [{
+                    'index_name': 'commons.ready_idx',
+                    'exists': True,
+                    'valid': True,
+                    'ready': True,
+                    'query_ready': True,
+                    'blocker': 'none',
+                    'extension_version': '0.2.5',
+                    'reloptions': ['sae=true'],
+                    'index_definition': 'USING ii42 (content)',
+                    'predicate': "btrim(COALESCE(content, '')) <> ''",
+                }],
+            },
+            {
+                'node_label': '1 (replica:5432)',
+                'rows': [{
+                    'index_name': 'commons.ready_idx',
+                    'exists': True,
+                    'valid': True,
+                    'ready': True,
+                    'query_ready': True,
+                    'blocker': 'none',
+                    'extension_version': '0.2.5',
+                    'reloptions': ['sae=true'],
+                    'index_definition': 'USING ii42 (content)',
+                    'predicate': "btrim(COALESCE(content, '')) <> ''",
+                }],
+            },
+        ]
+
+    monkeypatch.setattr(
+        lifecycle,
+        'execute_query_on_all_read_pools',
+        fake_execute_query_on_all_read_pools,
+    )
+
+    await lifecycle.ensure_ii42_indexes_ready()
+
+    assert captured_values == [(['commons.ready_idx'],)]
+
+
+@pytest.mark.anyio
+async def test_ii42_readiness_fails_closed(monkeypatch):
+    contract = lifecycle.II42IndexContract(
+        definition_fragment='USING ii42 (content)',
+        predicate_columns=('content',),
+        reloptions={'sae': 'true'},
+    )
+    monkeypatch.setattr(
+        lifecycle,
+        'required_ii42_contracts',
+        lambda: {'commons.missing_idx': contract},
+    )
+
+    async def fake_execute_query_on_all_read_pools(sql, values=None):
+        del sql, values
+        return [{
+            'node_label': '1 (replica:5432)',
+            'rows': [{
+                'index_name': 'commons.missing_idx',
+                'exists': False,
+                'query_ready': None,
+                'blocker': None,
+            }],
+        }]
+
+    monkeypatch.setattr(
+        lifecycle,
+        'execute_query_on_all_read_pools',
+        fake_execute_query_on_all_read_pools,
+    )
+
+    with pytest.raises(RuntimeError, match='II42 search indexes are not ready'):
+        await lifecycle.ensure_ii42_indexes_ready()
+
+
+@pytest.mark.anyio
+async def test_ii42_readiness_rejects_wrong_profile(monkeypatch):
+    contract = lifecycle.II42IndexContract(
+        definition_fragment=(
+            'USING ii42 (content) INCLUDE (document_id)'
+        ),
+        predicate_columns=('content',),
+        reloptions={
+            'runtime_precision': 'fp16',
+            'semantic_impact_precision': 'u8',
+            'semantic_alpha_mass': '0.5',
+        },
+    )
+    monkeypatch.setattr(
+        lifecycle,
+        'required_ii42_contracts',
+        lambda: {'commons.bad_profile_idx': contract},
+    )
+
+    async def fake_execute_query_on_all_read_pools(sql, values=None):
+        del sql, values
+        return [{
+            'node_label': '0 (primary:5432)',
+            'rows': [{
+                'index_name': 'commons.bad_profile_idx',
+                'exists': True,
+                'valid': True,
+                'ready': True,
+                'query_ready': True,
+                'blocker': 'none',
+                'extension_version': '0.2.5',
+                'reloptions': [
+                    'runtime_precision=fp16',
+                    'semantic_impact_precision=f32',
+                    'semantic_alpha_mass=1',
+                ],
+                'index_definition': 'USING ii42 (content)',
+                'predicate': "btrim(COALESCE(content, '')) <> ''",
+            }],
+        }]
+
+    monkeypatch.setattr(
+        lifecycle,
+        'execute_query_on_all_read_pools',
+        fake_execute_query_on_all_read_pools,
+    )
+
+    with pytest.raises(RuntimeError) as exc_info:
+        await lifecycle.ensure_ii42_indexes_ready()
+
+    message = str(exc_info.value)
+    assert 'definition-mismatch' in message
+    assert 'semantic_impact_precision=f32' in message
+    assert 'semantic_alpha_mass=1' in message

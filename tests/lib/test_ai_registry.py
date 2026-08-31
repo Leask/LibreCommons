@@ -286,7 +286,7 @@ def test_main_agent_prompt_keeps_corpus_routing_concise():
 def test_main_agent_prompt_describes_hybrid_search_queries():
     prompt = build_main_agent_system_instruction(max_authors_and_orgs=10)
 
-    assert 'hybrid vector and BM25' in prompt
+    assert 'II42 lexical and semantic' in prompt
     assert 'concise keywords, exact phrases, or' in prompt
     assert 'natural-language descriptions' in prompt
 
@@ -296,8 +296,7 @@ def test_main_agent_prompt_summarizes_document_retrieval_tools():
 
     assert 'metadata and markdown for a known unified document ID' in prompt
     assert 'Given a known document ID, search its text chunks' in prompt
-    assert 'hybrid semantic and' in prompt
-    assert 'keyword matching' in prompt
+    assert 'semantic and keyword' in prompt
     assert 'close reading and follow-up' in prompt
     assert 'questions' in prompt
     assert 'Retrieve structured metadata for a research paper' not in prompt

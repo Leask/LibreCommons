@@ -14,7 +14,6 @@ import bcrypt
 from lib.db import execute_query
 from lib.db import table_name
 from lib.sql import (
-    build_api_key_storage_statements,
     build_get_active_api_key_sql,
     build_insert_api_key_sql,
     build_list_api_keys_sql,
@@ -25,8 +24,6 @@ from lib.sql import (
 _PREFIX_ALPHABET = string.ascii_lowercase + string.digits
 _SECRET_BYTES = 32
 API_KEYS_TABLE = table_name('user_keys')
-_api_key_storage_ready = False
-_api_key_storage_lock = asyncio.Lock()
 
 
 @dataclass
@@ -111,26 +108,7 @@ async def _touch_last_used(key_id: str) -> None:
     )
 
 
-async def ensure_api_key_storage() -> None:
-    global _api_key_storage_ready
-    if _api_key_storage_ready:
-        return
-
-    async with _api_key_storage_lock:
-        if _api_key_storage_ready:
-            return
-
-        statements = build_api_key_storage_statements(
-            table_name=API_KEYS_TABLE,
-        )
-        for statement in statements:
-            await execute_query(statement, access_mode='primary')
-
-        _api_key_storage_ready = True
-
-
 async def verify_api_key_token(token: str) -> Optional[ApiKeyRecord]:
-    await ensure_api_key_storage()
     prefix, sep, secret = token.partition('.')
     if not prefix or not secret or sep != '.':
         return None
@@ -156,7 +134,6 @@ async def create_api_key_for_user(
     *,
     prefix_len: int = 8,
 ) -> Dict[str, Any]:
-    await ensure_api_key_storage()
     prefix = _generate_prefix(prefix_len)
     secret = secrets.token_urlsafe(_SECRET_BYTES)
     key_hash = await _hash_secret(secret)
@@ -168,7 +145,6 @@ async def create_api_key_for_user(
 
 
 async def list_api_keys_for_user(user_sub: str) -> Dict[str, Any]:
-    await ensure_api_key_storage()
     records = [
         record.to_safe_dict()
         for record in await _list_api_keys(user_sub)
@@ -181,13 +157,11 @@ async def revoke_api_key_for_user(
     user_sub: str,
     key_id: str,
 ) -> Optional[Dict[str, Any]]:
-    await ensure_api_key_storage()
     record = await _revoke_api_key(user_sub, key_id)
     return record.to_safe_dict() if record else None
 
 
 __all__ = [
-    'ensure_api_key_storage',
     'create_api_key_for_user',
     'list_api_keys_for_user',
     'revoke_api_key_for_user',

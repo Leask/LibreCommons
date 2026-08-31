@@ -43,8 +43,8 @@ Unified public identifiers:
   - OpenAI Responses API agent loop, tool execution, and provider calls
 - `lib/prompts.py`
   - shared system/refine prompt builders
-- `lib/embedding.py`
-  - embeddings and OCR helpers
+- `lib/ocr.py`
+  - shared OCR provider integration
 - `lib/reranker.py`
   - rerank provider integration
 
@@ -58,7 +58,6 @@ Use the repository root `.env` file. Start from:
 Minimum practical configuration:
 
 - PostgreSQL connection
-- TEI endpoint
 - Azure OpenAI / OpenAI-compatible deployment
 - A fast Azure OpenAI deployment for refine calls
 - S3-compatible storage for markdown cache
@@ -69,7 +68,9 @@ Optional:
 - Preview-specific S3 bucket / endpoint overrides
 
 The API validates reranker credentials during startup and exits immediately if
-they are missing or invalid.
+they are missing or invalid. It also validates all required II42 search indexes
+on every configured read node, so a mixed or half-upgraded read pool fails
+before receiving traffic.
 
 Configure `AZURE_OPENAI_DEPLOYMENT` for the main agent model and
 `AZURE_OPENAI_DEPLOYMENT_FAST` for lower-cost refine work such as REST and MCP
@@ -106,7 +107,7 @@ Default local endpoints:
 
 The API assumes the corpus tables already exist in `commons`.
 
-It auto-creates the operational tables it owns:
+The API verifies the operational tables it owns at startup:
 
 - `commons.agent_sessions`
 - `commons.agent_history`
@@ -115,12 +116,12 @@ It auto-creates the operational tables it owns:
 - `commons.user_usage_limits`
 - `commons.sys_cache`
 
-It also relies on lazy shared operational tables:
+It also relies on shared operational tables created by bootstrap SQL:
 
 - `commons.sys_chunks`
-  - created on demand when arXiv or PubMed document analysis needs chunk prep
+  - used when arXiv or PubMed document analysis needs chunk prep
 - `commons.sys_locks`
-  - created lazily by upstream gating helpers
+  - used by upstream gating helpers
 
 The API does not recreate the corpus tables:
 
@@ -151,8 +152,8 @@ For the full schema summary, see
   becomes too slow for cache preparation.
 - API PostgreSQL pools default to `POSTGRES_POOL_MIN_SIZE=1`,
   `POSTGRES_POOL_MAX_SIZE=32`, and `POSTGRES_POOL_TIMEOUT=30`. The database
-  stores BM25 generations in shared preload memory, so this pool size does not
-  duplicate resident BM25 payloads per connection.
+  stores II42 semantic generations in shared preload memory, so this pool size
+  does not duplicate resident retrieval payloads per connection.
 - II42 preload and model residency are database-owned shared-runtime concerns;
   API workers do not load a copy of the model or posting payload per database
   connection.

@@ -18,7 +18,6 @@ from lib.db import table_name
 from lib.sql import (
     build_load_oai_task_sql,
     build_mark_oai_completed_sql,
-    build_oai_progress_storage_statements,
     build_record_oai_attempt_sql,
     build_save_oai_resumption_token_sql,
 )
@@ -118,30 +117,6 @@ def get_request_rate_limiter(
     return limiter
 
 
-def _progress_storage_statements() -> List[str]:
-    return build_oai_progress_storage_statements(
-        table_name=OAI_PROGRESS_TABLE,
-    )
-
-
-async def ensure_oai_progress_storage(
-    operations: Optional[List[dict]] = None,
-) -> None:
-    """Ensure shared OAI progress storage exists for hamster ingestion."""
-    statements = _progress_storage_statements()
-    if GlobalConfig.DRYRUN:
-        if operations is not None:
-            for sql in statements:
-                operations.append({
-                    'action': 'ensure_oai_progress_storage',
-                    'sql': sql,
-                })
-        return
-
-    for sql in statements:
-        await execute(sql)
-
-
 @dataclass
 class HarvestTask:
     harvest_date: date
@@ -151,8 +126,6 @@ class HarvestTask:
 
 class BaseOAIHarvester(ABC, Generic[RecordType]):
     """Shared functionality for OAI-PMH harvesting runs."""
-
-    requires_oai_progress_storage = True
 
     def __init__(
         self,
@@ -675,5 +648,4 @@ __all__ = [
     'BaseOAIHarvester',
     'HarvestTask',
     'OAI_PROGRESS_TABLE',
-    'ensure_oai_progress_storage',
 ]

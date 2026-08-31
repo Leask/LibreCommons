@@ -26,28 +26,12 @@ services:
       - ./caddy/Caddyfile.json:/etc/caddy/Caddyfile.json:ro
     restart: unless-stopped
 
-  text_embeddings:
-    image: ghcr.io/huggingface/text-embeddings-inference:cpu-1.7
-    container_name: text_embeddings
-    expose:
-      - "80"
-    ports:
-      - "8084:80"
-    env_file:
-      - ../.env
-    volumes:
-      - /Volumes/Ann/TEI:/data
-    command: --model-id Snowflake/snowflake-arctic-embed-m-v2.0
-    restart: unless-stopped
-
   api:
     # image: us-central1-docker.pkg.dev/backend-alpha-97077/iirepo/ii-commons-api-server:${API_SERVER_GIT_HASH}
     build:
       context: ..
       dockerfile: api/Dockerfile
     container_name: api
-    depends_on:
-      - text_embeddings
     extra_hosts:
       - "host.docker.internal:host-gateway"
     expose:
@@ -65,8 +49,6 @@ services:
       context: ..
       dockerfile: hamster/Dockerfile
     container_name: hamster
-    depends_on:
-      - text_embeddings
     extra_hosts:
       - "host.docker.internal:host-gateway"
     volumes:

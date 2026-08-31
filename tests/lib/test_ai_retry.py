@@ -324,8 +324,31 @@ def test_send_executes_function_calls_in_parallel(monkeypatch):
         item['content']
         for item in first_request['input']
     ] == ['previous question', 'previous answer', 'hello world']
-    assert tool_result_request['previous_response_id'] == 'resp_tools'
-    assert tool_result_request['input'] == [
+    assert (
+        tool_result_request['previous_response_id']
+        is shared_llm.openai.NOT_GIVEN
+    )
+    assert [
+        item['role']
+        for item in tool_result_request['input'][:3]
+    ] == ['user', 'assistant', 'user']
+    assert [
+        item['content']
+        for item in tool_result_request['input'][:3]
+    ] == ['previous question', 'previous answer', 'hello world']
+    assert tool_result_request['input'][3:] == [
+        {
+            'type': 'function_call',
+            'call_id': 'call_0',
+            'name': 'slow_tool',
+            'arguments': json.dumps({'delay': 0.2}),
+        },
+        {
+            'type': 'function_call',
+            'call_id': 'call_1',
+            'name': 'slow_tool',
+            'arguments': json.dumps({'delay': 0.2}),
+        },
         {
             'type': 'function_call_output',
             'call_id': 'call_0',
@@ -335,6 +358,91 @@ def test_send_executes_function_calls_in_parallel(monkeypatch):
             'type': 'function_call_output',
             'call_id': 'call_1',
             'output': 'slept 0.2',
+        },
+    ]
+
+
+def test_stream_chat_response_accepts_dict_function_call_events(monkeypatch):
+    class _FakeResponses:
+        def __init__(self):
+            self.calls = 0
+            self.request_kwargs = []
+
+        async def create(self, **kwargs):
+            self.request_kwargs.append(kwargs)
+            self.calls += 1
+
+            if self.calls == 1:
+                async def tool_stream():
+                    yield SimpleNamespace(
+                        type='response.completed',
+                        response=_completed_response(
+                            [{
+                                'type': 'function_call',
+                                'call_id': 'call_dict',
+                                'name': 'dict_tool',
+                                'arguments': json.dumps({'value': 'ok'}),
+                            }],
+                            response_id='resp_tools',
+                        ),
+                    )
+
+                return tool_stream()
+
+            async def final_stream():
+                yield SimpleNamespace(
+                    type='response.output_text.delta',
+                    delta='done\n',
+                )
+                yield SimpleNamespace(
+                    type='response.completed',
+                    response=_completed_response(
+                        [SimpleNamespace(type='message')],
+                        response_id='resp_done',
+                        output_text='done\n',
+                    ),
+                )
+
+            return final_stream()
+
+    def dict_tool(value: str) -> str:
+        return f'value={value}'
+
+    fake_client = SimpleNamespace(responses=_FakeResponses())
+    original_tools = list(shared_llm.tools)
+
+    async def collect_output():
+        chunks = []
+        contents = [{'role': 'user', 'content': 'hello world'}]
+        async for chunk in shared_llm.stream_chat_response(contents):
+            chunks.append(chunk)
+        return ''.join(chunks)
+
+    monkeypatch.setattr(
+        shared_llm,
+        'get_client',
+        lambda llm_api_key=None: fake_client,
+    )
+
+    try:
+        shared_llm.tools[:] = []
+        shared_llm.register_tool(dict_tool)
+        result = asyncio.run(collect_output())
+    finally:
+        shared_llm.tools[:] = original_tools
+
+    assert result == 'done\n'
+    assert fake_client.responses.request_kwargs[1]['input'][1:] == [
+        {
+            'type': 'function_call',
+            'call_id': 'call_dict',
+            'name': 'dict_tool',
+            'arguments': json.dumps({'value': 'ok'}),
+        },
+        {
+            'type': 'function_call_output',
+            'call_id': 'call_dict',
+            'output': 'value=ok',
         },
     ]
 
