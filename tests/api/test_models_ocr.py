@@ -43,7 +43,7 @@ def test_ocr_processes_chunks_serially(monkeypatch):
     monkeypatch.setattr(
         ocr_module,
         'get_pdf_data_urls',
-        lambda _: [
+        lambda _, **kwargs: [
             'https://chunks.test/one',
             'https://chunks.test/two',
             'https://chunks.test/three',

@@ -5,11 +5,13 @@ from typing import List, Union
 
 import httpx
 
+from lib.ordered_executor import OrderedAsyncExecutor
 from lib.upstream import UpstreamGateSpec, run_upstream_operation
 from lib.utilitas import read_file_bytes, split_pdf, to_data_url
 
 
 logger = logging.getLogger(__name__)
+_PDF_PREPROCESS_EXECUTOR = OrderedAsyncExecutor('ocr-pdf-preprocess')
 
 
 def print(*parts, sep=' ', end='', flush=False):  # type: ignore[override]
@@ -35,6 +37,25 @@ def get_pdf_data_urls(
         to_data_url(chunk, mime_type='application/pdf')
         for chunk in pdf_chunks
     ]
+
+
+async def get_pdf_data_urls_async(
+    file_input: Union[str, bytes],
+    max_pages: int = 30,
+    max_bytes: int = 5 * 1024 * 1024,
+) -> List[str]:
+    """Prepare OCR PDF chunks without blocking the caller's event loop.
+
+    PDF rewriting is CPU-heavy and can take minutes for pathological files.
+    A dedicated one-worker executor keeps requests ordered while allowing the
+    API or Hamster event loop to continue serving unrelated work.
+    """
+    return await _PDF_PREPROCESS_EXECUTOR.run(
+        get_pdf_data_urls,
+        file_input,
+        max_pages=max_pages,
+        max_bytes=max_bytes,
+    )
 
 
 def decode_ocr_image(image_base64: str) -> tuple[bytes, str]:
@@ -64,7 +85,7 @@ async def ocr(
         'Content-Type': 'application/json',
         'Authorization': f'Bearer {api_key}',
     }
-    data_urls = get_pdf_data_urls(file_input)
+    data_urls = await get_pdf_data_urls_async(file_input)
 
     async def process_chunk(client, url):
         payload = {
@@ -119,5 +140,6 @@ async def ocr(
 __all__ = [
     'decode_ocr_image',
     'get_pdf_data_urls',
+    'get_pdf_data_urls_async',
     'ocr',
 ]

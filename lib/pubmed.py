@@ -56,6 +56,7 @@ from lib.sql import (
     build_upsert_pubmed_journal_sql,
 )
 from lib.markdown_queue import request_markdown_priority_for_documents_soon
+from lib.ordered_executor import OrderedAsyncExecutor
 from lib.upstream import (
     UpstreamBusyError,
     UpstreamGateSpec,
@@ -76,6 +77,7 @@ PUBMED_II42_CANDIDATE_K = MAX_RERANK_INPUT_LEN
 PUBMED_RETRIEVAL_WEIGHT = 0.95
 PUBMED_RECENCY_WEIGHT = 0.05
 PUBMED_RECENCY_WINDOW_DAYS = max(30, 365 * SCORING_YEAR_RANGE)
+_PUBMED_JATS_EXECUTOR = OrderedAsyncExecutor('pubmed-jats-render')
 IGNORED_CATEGORY_FILTERS = {
     'biomedical literature',
     'life science literature',
@@ -679,11 +681,35 @@ async def _cache_pubmed_markdown_xml(
     standard_id: str,
     xml_content: str,
 ) -> tuple[str, str]:
-    markdown = _render_pubmed_markdown(xml_content)
+    markdown = await _PUBMED_JATS_EXECUTOR.run(
+        _render_pubmed_markdown,
+        xml_content,
+    )
     if not markdown:
         raise ValueError('PubMed JATS markdown conversion produced no content.')
     cached = await upload_markdown(standard_id, markdown)
     return cached.url, markdown
+
+
+async def _cached_pubmed_markdown_result(
+    standard_id: str,
+    *,
+    return_content: bool,
+) -> Optional[tuple[Optional[str], Optional[str]]]:
+    try:
+        cached = await cached_markdown(standard_id)
+        if not cached:
+            return None
+        print(f'PubMed MD => Found in document cache: {cached.url}')
+        if not return_content:
+            return cached.url, None
+
+        markdown = await download_cached_markdown(standard_id)
+        if markdown:
+            return None, markdown
+    except Exception as exc:
+        print(f'⚠️ Error checking document cache: {exc}')
+    return None
 
 
 async def get_pubmed_markdown_content(
@@ -702,35 +728,43 @@ async def get_pubmed_markdown_content(
     standard_id, pmcid = await _standard_pubmed_markdown_id(identifier, meta)
 
     # Check document cache before contacting upstream XML providers.
-    try:
-        cached = await cached_markdown(standard_id)
-        if cached:
-            print(f'PubMed MD => Found in document cache: {cached.url}')
-            if return_content:
-                markdown = await download_cached_markdown(standard_id)
-                if markdown:
-                    return None, markdown
-            return cached.url, None
-    except Exception as e:
-        print(f'⚠️ Error checking document cache: {e}')
+    cached_result = await _cached_pubmed_markdown_result(
+        standard_id,
+        return_content=return_content,
+    )
+    if cached_result is not None:
+        return cached_result
 
-    if pmcid:
-        print(f"PubMed MD => Found PMCID: {pmcid}")
-        print(f"PubMed MD => Fetching XML for {pmcid}...")
-        xml_content = await fetch_pmc_xml(pmcid)
-        if xml_content:
-            try:
-                cached_url, markdown = await _cache_pubmed_markdown_xml(
-                    standard_id,
-                    xml_content,
-                )
-                if markdown:
-                    print(f"PubMed MD => Successfully converted XML to Markdown")
-                    if return_content:
-                        return None, markdown
-                    return cached_url, None
-            except Exception as e:
-                print(f"PubMed MD => Error converting XML: {e}")
+    document_lock = await _get_pubmed_markdown_lock(standard_id)
+    async with document_lock:
+        # A request ahead of us may have populated the cache while we waited.
+        cached_result = await _cached_pubmed_markdown_result(
+            standard_id,
+            return_content=return_content,
+        )
+        if cached_result is not None:
+            return cached_result
+
+        if pmcid:
+            print(f'PubMed MD => Found PMCID: {pmcid}')
+            print(f'PubMed MD => Fetching XML for {pmcid}...')
+            xml_content = await fetch_pmc_xml(pmcid)
+            if xml_content:
+                try:
+                    cached_url, markdown = await _cache_pubmed_markdown_xml(
+                        standard_id,
+                        xml_content,
+                    )
+                    if markdown:
+                        print(
+                            'PubMed MD => Successfully converted XML to '
+                            'Markdown'
+                        )
+                        if return_content:
+                            return None, markdown
+                        return cached_url, None
+                except Exception as exc:
+                    print(f'PubMed MD => Error converting XML: {exc}')
 
     return None, None
 
@@ -976,6 +1010,7 @@ _PUBMED_XML_FETCH_SEMAPHORE = asyncio.Semaphore(
     PUBMED_XML_FETCH_CONCURRENCY
 )
 _PUBMED_XML_LOCKS = AsyncExpiringLockMap(ttl_seconds=3600.0)
+_PUBMED_MARKDOWN_LOCKS = AsyncExpiringLockMap(ttl_seconds=3600.0)
 
 # User-agent and email for NCBI compliance (should be configured via env vars ideally, setting defaults here)
 TOOL_NAME = "ii-commons-agent"
@@ -984,6 +1019,10 @@ EMAIL = "agent@ii.inc"  # Replace with actual email if available in env
 
 async def _get_pubmed_xml_lock(pmcid: str) -> asyncio.Lock:
     return await _PUBMED_XML_LOCKS.get(pmcid)
+
+
+async def _get_pubmed_markdown_lock(standard_id: str) -> asyncio.Lock:
+    return await _PUBMED_MARKDOWN_LOCKS.get(standard_id)
 
 
 async def fetch_id_conversion(ids: str) -> Optional[dict]:

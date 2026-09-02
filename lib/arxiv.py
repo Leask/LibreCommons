@@ -50,6 +50,7 @@ from lib.document import (
     upload_asset,
     upload_markdown,
 )
+from lib.expiring_locks import AsyncExpiringLockMap
 from lib.oai import BaseOAIHarvester, get_request_rate_limiter
 from lib.retrieval import (
     DEFAULT_RESULTS,
@@ -91,6 +92,7 @@ from lib.utilitas import (
 
 
 logger = logging.getLogger(__name__)
+_ARXIV_MARKDOWN_LOCKS = AsyncExpiringLockMap(ttl_seconds=3600.0)
 
 
 def print(*parts, sep=' ', end='', flush=False):  # type: ignore[override]
@@ -2087,6 +2089,107 @@ async def download_arxiv_pdf(
     return None
 
 
+async def _get_arxiv_markdown_lock(standard_id: str) -> asyncio.Lock:
+    return await _ARXIV_MARKDOWN_LOCKS.get(standard_id)
+
+
+async def _cached_arxiv_markdown_result(
+    standard_id: str,
+    paper_id: str,
+    *,
+    return_content: bool,
+) -> Optional[tuple[Optional[str], Optional[str]]]:
+    try:
+        cached = await cached_markdown(standard_id)
+        if not cached:
+            return None
+        print(f'arXiv MD => Found in document cache: {cached.url}')
+        markdown = await download_cached_markdown(standard_id)
+        if is_arxiv_latexml_error_markdown(markdown):
+            print(
+                '⚠️ arXiv MD => Ignoring cached LaTeXML error '
+                f'page for {paper_id}'
+            )
+            return None
+        if _is_arxiv_markdown_too_short(markdown):
+            line_count = _count_nonempty_markdown_lines(markdown)
+            print(
+                '⚠️ arXiv MD => Ignoring short cached markdown '
+                f'for {paper_id}: {line_count} non-empty lines'
+            )
+            return None
+        if return_content:
+            if markdown:
+                return None, markdown
+            return None
+        return cached.url, None
+    except Exception as exc:
+        print(f'⚠️ Error checking document cache: {exc}')
+        return None
+
+
+async def _generate_arxiv_markdown_content(
+    *,
+    meta: dict,
+    paper_id: str,
+    standard_id: str,
+    return_content: bool,
+) -> tuple[Optional[str], Optional[str]]:
+    versions = meta.get('extended', {}).get('versions', [])
+    try:
+        print(f'arXiv MD => Fetching HTML for {paper_id}...')
+        markdown, url = await html_and_pack_arxiv_markdown(
+            paper_id,
+            versions=versions,
+            document_id=standard_id,
+            cache=True,
+        )
+        if markdown:
+            print('arXiv MD => HTML parser succeeded')
+            if return_content or not url:
+                return None, markdown
+            return url, None
+    except Exception as exc:
+        print(f'⚠️ arXiv HTML markdown failed: {exc}')
+
+    try:
+        print(f'arXiv MD => Downloading PDF for {paper_id}...')
+        pdf_bytes = await download_arxiv_pdf(
+            paper_id,
+            versions,
+            categories=meta.get('categories') or [],
+        )
+        if pdf_bytes:
+            print(f'arXiv MD => OCR processing PDF bytes for {paper_id}')
+            ocr_data = await ocr(pdf_bytes, text_only=False)
+            try:
+                markdown, cached = await pack_ocr_markdown(
+                    standard_id,
+                    ocr_data,
+                )
+            except Exception as cache_exc:
+                print(f'⚠️ arXiv OCR markdown upload failed: {cache_exc}')
+                markdown = '\n\n'.join(
+                    page.get('markdown', '')
+                    for page in ocr_data.get('pages', [])
+                )
+                cached = None
+            if markdown:
+                if return_content or cached is None:
+                    return None, markdown
+                return cached.url, None
+    except UpstreamBusyError:
+        raise
+    except Exception as exc:
+        detail = f'{type(exc).__name__}: {exc}'
+        print(f'⚠️ arXiv PDF OCR markdown failed: {detail}')
+        raise UpstreamBusyError(
+            f'arXiv PDF OCR deferred for {paper_id}: {detail}'
+        ) from exc
+
+    return None, None
+
+
 async def get_arxiv_markdown_content(
     identifier: str, return_content: bool = False,
     refresh: bool = False, fast: bool = False
@@ -2117,86 +2220,34 @@ async def get_arxiv_markdown_content(
 
     standard_id = normalize_standard_document_id('arxiv', paper_id)
 
-    # Check document cache before contacting upstream renderers.
+    # Check document cache before joining the per-document generation queue.
     if not refresh:
-        try:
-            cached = await cached_markdown(standard_id)
-            if cached:
-                print(f'arXiv MD => Found in document cache: {cached.url}')
-                markdown = await download_cached_markdown(standard_id)
-                if is_arxiv_latexml_error_markdown(markdown):
-                    print(
-                        '⚠️ arXiv MD => Ignoring cached LaTeXML error '
-                        f'page for {paper_id}'
-                    )
-                elif _is_arxiv_markdown_too_short(markdown):
-                    line_count = _count_nonempty_markdown_lines(markdown)
-                    print(
-                        '⚠️ arXiv MD => Ignoring short cached markdown '
-                        f'for {paper_id}: {line_count} non-empty lines'
-                    )
-                elif return_content:
-                    if markdown:
-                        return None, markdown
-                else:
-                    return cached.url, None
-        except Exception as e:
-            print(f'⚠️ Error checking document cache: {e}')
-
-    versions = meta.get('extended', {}).get('versions', [])
-    try:
-        print(f'arXiv MD => Fetching HTML for {paper_id}...')
-        markdown, url = await html_and_pack_arxiv_markdown(
+        cached_result = await _cached_arxiv_markdown_result(
+            standard_id,
             paper_id,
-            versions=versions,
-            document_id=standard_id,
-            cache=True,
+            return_content=return_content,
         )
-        if markdown:
-            print('arXiv MD => HTML parser succeeded')
-            if return_content or not url:
-                return None, markdown
-            return url, None
-    except Exception as e:
-        print(f'⚠️ arXiv HTML markdown failed: {e}')
+        if cached_result is not None:
+            return cached_result
 
-    try:
-        print(f'arXiv MD => Downloading PDF for {paper_id}...')
-        pdf_bytes = await download_arxiv_pdf(
-            paper_id,
-            versions,
-            categories=meta.get('categories') or [],
+    document_lock = await _get_arxiv_markdown_lock(standard_id)
+    async with document_lock:
+        # A request ahead of us may have populated the cache while we waited.
+        if not refresh:
+            cached_result = await _cached_arxiv_markdown_result(
+                standard_id,
+                paper_id,
+                return_content=return_content,
+            )
+            if cached_result is not None:
+                return cached_result
+
+        return await _generate_arxiv_markdown_content(
+            meta=meta,
+            paper_id=paper_id,
+            standard_id=standard_id,
+            return_content=return_content,
         )
-        if pdf_bytes:
-            print(f'arXiv MD => OCR processing PDF bytes for {paper_id}')
-            ocr_data = await ocr(pdf_bytes, text_only=False)
-            try:
-                markdown, cached = await pack_ocr_markdown(
-                    standard_id,
-                    ocr_data,
-                )
-            except Exception as cache_exc:
-                print(f'⚠️ arXiv OCR markdown upload failed: {cache_exc}')
-                markdown = '\n\n'.join(
-                    page.get('markdown', '')
-                    for page in ocr_data.get('pages', [])
-                )
-                cached = None
-            if markdown:
-                if return_content or cached is None:
-                    return None, markdown
-                return cached.url, None
-    except UpstreamBusyError:
-        raise
-    except Exception as e:
-        detail = f'{type(e).__name__}: {e}'
-        print(f'⚠️ arXiv PDF OCR markdown failed: {detail}')
-        raise UpstreamBusyError(
-            f'arXiv PDF OCR deferred for {paper_id}: {detail}'
-        ) from e
-
-    return None, None
-
 
 
 __all__ = [

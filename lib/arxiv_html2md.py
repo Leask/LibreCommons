@@ -16,12 +16,14 @@ from urllib.parse import unquote_to_bytes, urljoin, urlsplit
 from bs4 import BeautifulSoup, NavigableString
 from markdownify import markdownify as html_to_markdown
 
+from lib.ordered_executor import OrderedAsyncExecutor
 from lib.retrieval import parse_identifier
 from lib.upstream import FOREGROUND_PRIORITY
 from lib.utilitas import fetch_async
 
 
 logger = logging.getLogger(__name__)
+_HTML_PARSE_EXECUTOR = OrderedAsyncExecutor('arxiv-html-parse')
 
 
 def _normalize_arxiv_paper_id(paper_id: str) -> str:
@@ -5157,27 +5159,17 @@ def _format_arxiv_equation_table_row(
     return converted
 
 
-
 ImageProcessor = Callable[[object], Awaitable[None]]
 
 
-async def parse_arxiv_html_to_markdown(
+def _prepare_arxiv_html_root(
     html: str,
     source_url: str,
-    *,
-    image_processor: Optional[ImageProcessor] = None,
-) -> str:
-    """Parse official arXiv/ar5iv HTML into normalized Markdown.
-
-    This function is intentionally storage-agnostic: it does not upload to GCS,
-    write images to disk, or cache markdown. Callers that need image rewriting
-    can provide an async ``image_processor`` hook that mutates the cleaned
-    BeautifulSoup root before markdown conversion.
-    """
+) -> tuple[object, dict[str, str]]:
     soup = BeautifulSoup(html, 'html.parser')
     base_url = _resolve_arxiv_html_base_url(soup, source_url)
     root = _select_arxiv_html_root(soup)
-    math_replacements = {}
+    math_replacements: dict[str, str] = {}
 
     def register_math_replacement(replacement: str) -> str:
         placeholder = _math_placeholder(len(math_replacements))
@@ -5196,10 +5188,13 @@ async def parse_arxiv_html_to_markdown(
         register=register_math_replacement,
         include_algorithm_figures=False,
     )
+    return root, math_replacements
 
-    if image_processor is not None:
-        await image_processor(root)
 
+def _render_arxiv_html_root(
+    root: object,
+    math_replacements: dict[str, str],
+) -> str:
     markdown = html_to_markdown(
         str(root),
         heading_style='ATX',
@@ -5211,8 +5206,41 @@ async def parse_arxiv_html_to_markdown(
     markdown = LATEX_RAISEBOX_RE.sub(r'\1', markdown)
     markdown = LATEX_TEXTTT_RE.sub(r'\\mathrm{\1}', markdown)
     markdown = _clean_markdown_text(markdown)
-    markdown = _normalize_markdown_image_alts(markdown)
-    return markdown
+    return _normalize_markdown_image_alts(markdown)
+
+
+def _validate_arxiv_html_content(html: str) -> None:
+    soup = BeautifulSoup(html, 'html.parser')
+    _select_arxiv_html_root(soup)
+
+
+async def parse_arxiv_html_to_markdown(
+    html: str,
+    source_url: str,
+    *,
+    image_processor: Optional[ImageProcessor] = None,
+) -> str:
+    """Parse official arXiv/ar5iv HTML into normalized Markdown.
+
+    This function is intentionally storage-agnostic: it does not upload to GCS,
+    write images to disk, or cache markdown. Callers that need image rewriting
+    can provide an async ``image_processor`` hook that mutates the cleaned
+    BeautifulSoup root before markdown conversion.
+    """
+    root, math_replacements = await _HTML_PARSE_EXECUTOR.run(
+        _prepare_arxiv_html_root,
+        html,
+        source_url,
+    )
+
+    if image_processor is not None:
+        await image_processor(root)
+
+    return await _HTML_PARSE_EXECUTOR.run(
+        _render_arxiv_html_root,
+        root,
+        math_replacements,
+    )
 
 
 async def download_arxiv_html(
@@ -5240,8 +5268,10 @@ async def download_arxiv_html(
                 raise RuntimeError(
                     f'Unexpected content type {content_type or "unknown"}'
                 )
-            soup = BeautifulSoup(response.text, 'html.parser')
-            _select_arxiv_html_root(soup)
+            await _HTML_PARSE_EXECUTOR.run(
+                _validate_arxiv_html_content,
+                response.text,
+            )
             return response.text, str(response.url)
         except Exception as exc:
             errors.append(f'{url}: {exc}')
