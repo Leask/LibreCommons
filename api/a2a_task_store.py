@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 
 from a2a.server.context import ServerCallContext
-from a2a.server.owner_resolver import OwnerResolver, resolve_user_scope
+from a2a.server.owner_resolver import OwnerResolver
 from a2a.server.tasks import TaskStore
 from a2a.types import a2a_pb2
 from a2a.types.a2a_pb2 import Task
@@ -24,6 +24,14 @@ from lib.sql import (
 
 
 TASK_TABLE = table_name('agent_tasks')
+
+
+def resolve_a2a_task_owner(context: ServerCallContext) -> str:
+    """Resolve a non-empty owner or fail before touching shared task state."""
+    owner = str(context.user.user_name or '').strip()
+    if not owner:
+        raise RuntimeError('A2A task owner scope is missing')
+    return owner
 
 
 def _task_timestamp(task: Task) -> datetime | None:
@@ -49,7 +57,7 @@ class PostgresTaskStore(TaskStore):
 
     def __init__(
         self,
-        owner_resolver: OwnerResolver = resolve_user_scope,
+        owner_resolver: OwnerResolver = resolve_a2a_task_owner,
     ) -> None:
         self.owner_resolver = owner_resolver
 
@@ -166,4 +174,4 @@ class PostgresTaskStore(TaskStore):
         )
 
 
-__all__ = ['PostgresTaskStore']
+__all__ = ['PostgresTaskStore', 'resolve_a2a_task_owner']

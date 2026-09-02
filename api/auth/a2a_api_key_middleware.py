@@ -2,19 +2,42 @@
 
 from __future__ import annotations
 
+import hashlib
 import logging
 from typing import Any, Dict, Optional
 
 from fastapi import HTTPException
+from starlette.authentication import BaseUser
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
 from starlette.responses import JSONResponse
 
 from .service import AuthLevel, AuthManager, SESSION_DATA_KEY
 from .api_keys import verify_api_key_token
+from .llm import extract_llm_bypass_token
 from .usage import UsageLimitExceeded, record_a2a_usage
 
 logger = logging.getLogger(__name__)
+
+
+class A2AOwnerUser(BaseUser):
+    """Expose a stable task owner to the A2A SDK call context."""
+
+    def __init__(self, owner: str, *, authenticated: bool) -> None:
+        self._owner = owner
+        self._authenticated = authenticated
+
+    @property
+    def is_authenticated(self) -> bool:
+        return self._authenticated
+
+    @property
+    def display_name(self) -> str:
+        return self._owner
+
+    @property
+    def identity(self) -> str:
+        return self._owner
 
 
 class A2ABearerAuthMiddleware(BaseHTTPMiddleware):
@@ -36,23 +59,48 @@ class A2ABearerAuthMiddleware(BaseHTTPMiddleware):
         self._auth_dependency = auth_manager.auth_dependency() if auth_manager else None
 
     async def dispatch(self, request: Request, call_next):
-        if self._guard_disabled or request.method != "POST":
+        if request.method != 'POST':
             return await call_next(request)
 
         if not self._is_protected_path(request.url.path):
+            return await call_next(request)
+
+        if self._guard_disabled:
+            self._bind_owner(
+                request,
+                owner='dev:disabled',
+                authenticated=True,
+            )
             return await call_next(request)
 
         llm_header_token = (
             request.headers.get('AZURE_OPENAI_API_KEY')
             or request.headers.get('OPENAI_API_KEY')
         )
-        if llm_header_token:
+        if llm_header_token and llm_header_token.strip():
+            llm_header_token = llm_header_token.strip()
             request.state.auth_via = 'llm_api_key'
-            request.state.llm_api_key = llm_header_token.strip() or None
+            request.state.llm_api_key = llm_header_token
+            self._bind_owner(
+                request,
+                owner=self._llm_owner(llm_header_token),
+                authenticated=True,
+            )
             return await call_next(request)
 
         authorization = request.headers.get("authorization")
         token = self._extract_bearer_token(authorization)
+        llm_bypass_token = extract_llm_bypass_token(token)
+        if llm_bypass_token:
+            request.state.auth_via = 'llm_api_key'
+            request.state.llm_api_key = llm_bypass_token
+            self._bind_owner(
+                request,
+                owner=self._llm_owner(llm_bypass_token),
+                authenticated=True,
+            )
+            return await call_next(request)
+
         if token:
             record = await verify_api_key_token(token)
             if record is None:
@@ -76,6 +124,11 @@ class A2ABearerAuthMiddleware(BaseHTTPMiddleware):
                 "auth_level": AuthLevel.AUTHENTICATED.value,
                 "session_id": None,
             }
+            self._bind_owner(
+                request,
+                owner=f'sub:{user_sub}',
+                authenticated=True,
+            )
             return await call_next(request)
 
         if self._auth_dependency is not None:
@@ -110,6 +163,19 @@ class A2ABearerAuthMiddleware(BaseHTTPMiddleware):
             session_id = identity.get("session_id")
             if session_id:
                 request.state.session_id = session_id
+            owner = self._owner_from_identity(identity)
+            if owner is None:
+                return self._unauthorized(
+                    'Authentication did not provide a stable task owner'
+                )
+            self._bind_owner(
+                request,
+                owner=owner,
+                authenticated=(
+                    identity.get('auth_level')
+                    == AuthLevel.AUTHENTICATED.value
+                ),
+            )
             return await call_next(request)
 
         user = self._get_session_user(request)
@@ -125,6 +191,11 @@ class A2ABearerAuthMiddleware(BaseHTTPMiddleware):
             request.state.session_user = user
             request.state.auth_via = "session"
             request.state.user_sub = user_sub
+            self._bind_owner(
+                request,
+                owner=f'sub:{user_sub}',
+                authenticated=True,
+            )
             return await call_next(request)
 
         return self._unauthorized("Missing Bearer token or session")
@@ -141,6 +212,44 @@ class A2ABearerAuthMiddleware(BaseHTTPMiddleware):
         if scheme.lower() != "bearer" or not token:
             return None
         return token.strip()
+
+    @staticmethod
+    def _llm_owner(token: str) -> str:
+        digest = hashlib.sha256(token.encode('utf-8')).hexdigest()
+        return f'llm:{digest}'
+
+    @classmethod
+    def _owner_from_identity(
+        cls,
+        identity: Dict[str, Any],
+    ) -> Optional[str]:
+        via = str(identity.get('via') or '').strip().lower()
+        if via == 'llm_api_key':
+            token = str(identity.get('llm_api_key') or '').strip()
+            return cls._llm_owner(token) if token else None
+
+        auth_level = identity.get('auth_level')
+        user_sub = str(identity.get('sub') or '').strip()
+        if auth_level == AuthLevel.AUTHENTICATED.value and user_sub:
+            return f'sub:{user_sub}'
+
+        session_id = str(identity.get('session_id') or '').strip()
+        if session_id:
+            return f'session:{session_id}'
+        return None
+
+    @staticmethod
+    def _bind_owner(
+        request: Request,
+        *,
+        owner: str,
+        authenticated: bool,
+    ) -> None:
+        request.scope['user'] = A2AOwnerUser(
+            owner,
+            authenticated=authenticated,
+        )
+        request.state.a2a_owner = owner
 
     @staticmethod
     def _unauthorized(message: str) -> JSONResponse:
@@ -175,4 +284,4 @@ class A2ABearerAuthMiddleware(BaseHTTPMiddleware):
         return None
 
 
-__all__ = ["A2ABearerAuthMiddleware"]
+__all__ = ['A2ABearerAuthMiddleware', 'A2AOwnerUser']

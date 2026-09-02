@@ -12,6 +12,7 @@ from a2a.types import (
     SendMessageRequest,
     TaskState,
 )
+from a2a.utils.errors import TaskNotFoundError
 
 from tests.api.policy_data import get_policy_sample
 from tests.api.utils import llm_api_key
@@ -85,6 +86,29 @@ def test_a2a_streaming_text_query(api_server):
                 assert stored_task.status.state == (
                     TaskState.TASK_STATE_COMPLETED
                 )
+
+                async with httpx.AsyncClient(
+                    timeout=timeout,
+                    headers={
+                        'AZURE_OPENAI_API_KEY': f'other-owner-{uuid4()}',
+                    },
+                ) as other_httpx_client:
+                    other_client = await create_client(
+                        base_url,
+                        client_config=ClientConfig(
+                            httpx_client=other_httpx_client,
+                            streaming=True,
+                            polling=False,
+                            accepted_output_modes=['text/plain'],
+                        ),
+                    )
+                    try:
+                        with pytest.raises(TaskNotFoundError):
+                            await other_client.get_task(
+                                GetTaskRequest(id=task_id),
+                            )
+                    finally:
+                        await other_client.close()
                 return ''.join(parts), task_id
             finally:
                 await client.close()

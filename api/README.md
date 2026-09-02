@@ -113,6 +113,8 @@ The API verifies the operational tables it owns at startup:
 - `commons.agent_history`
 - `commons.agent_tasks`
   - shared A2A task state for multi-replica API deployments
+  - task ownership is isolated by authenticated subject, anonymous session,
+    or a one-way fingerprint of the caller-provided LLM key
 - `commons.user_keys`
 - `commons.user_usage`
 - `commons.user_usage_limits`
