@@ -1289,7 +1289,10 @@ mcp_server = FastMCP.from_fastapi(mcp_app)
 
 def build_mcp_http_app():
     _configure_warning_filters()
-    mcp_http_app = mcp_server.http_app(path='/')
+    # MCP tools are self-contained and keep no server-side session state.
+    # Stateless HTTP lets every request run on any API replica, avoiding
+    # affinity requirements for the MCP session identifier.
+    mcp_http_app = mcp_server.http_app(path='/', stateless_http=True)
     internal_path = getattr(mcp_http_app.state, 'path', '/') or '/'
     external_path = _join_path_prefix(MCP_MOUNT_PATH, internal_path)
     mcp_http_app.add_middleware(
