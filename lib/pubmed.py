@@ -286,25 +286,28 @@ def normalize_categories(categories: Optional[list[str]] = None) -> list[str]:
 
 
 async def get_pubmed_knowledge_cutoff_date() -> Optional[str]:
-    """Return the latest publication date available in PubMed data as an ISO string."""
-    sql = f"""SELECT
-        MAX({publish_date_end_sql('publish_date')}) AS cutoff_last_day
+    """Return the latest publication date in PubMed as an ISO string."""
+    sql = f"""
+        SELECT MAX(publish_date_end_bound) AS cutoff_last_day
         FROM {PUBMED_ARTICLE_TABLE}
-        WHERE {publish_date_end_sql('publish_date')} <= CURRENT_DATE"""
-    result = await execute_query(sql, ())
+        WHERE publish_date_end_bound <=
+            to_char(CURRENT_DATE, 'YYYYMMDD')::integer
+    """
+    result = await execute_query(sql, (), access_mode='read')
     if not result:
         return None
-    row = result[0]
-    cutoff_last_day = row.get('cutoff_last_day')
-    if cutoff_last_day:
-        try:
-            candidate = cutoff_last_day if isinstance(
-                cutoff_last_day, date) else date.fromisoformat(str(cutoff_last_day))
-        except Exception:
-            candidate = None
-        if candidate:
-            return candidate.isoformat()
-    return None
+    cutoff_last_day = result[0].get('cutoff_last_day')
+    if cutoff_last_day is None:
+        return None
+
+    cutoff_int = int(cutoff_last_day)
+    year = cutoff_int // 10000
+    month = (cutoff_int // 100) % 100
+    day = cutoff_int % 100
+    last_day = calendar.monthrange(year, month)[1]
+    return date(year, month, min(day, last_day)).isoformat()
+
+
 def _format_pubmed_publish_date(meta: dict) -> str:
     publish_date = meta.get('publish_date')
     if publish_date:
