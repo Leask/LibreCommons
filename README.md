@@ -176,6 +176,7 @@ Runtime-managed operational tables:
 - API startup
   - `commons.agent_sessions`
   - `commons.agent_history`
+  - `commons.agent_tasks`
   - `commons.user_keys`
   - `commons.user_usage`
   - `commons.user_usage_limits`

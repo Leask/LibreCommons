@@ -31,6 +31,14 @@ SET row_security = off;
 SET default_tablespace = '';
 
 --
+-- Name: agent_tasks agent_tasks_pkey; Type: CONSTRAINT; Schema: commons; Owner: -
+--
+
+ALTER TABLE ONLY commons.agent_tasks
+    ADD CONSTRAINT agent_tasks_pkey PRIMARY KEY (owner, task_id);
+
+
+--
 -- Name: agent_history agent_history_pkey; Type: CONSTRAINT; Schema: commons; Owner: -
 --
 
@@ -312,6 +320,27 @@ CREATE INDEX agent_history__session_id__idx ON commons.agent_history USING btree
 --
 
 CREATE INDEX agent_history__token__idx ON commons.agent_history USING btree (token);
+
+
+--
+-- Name: agent_tasks__owner_context_last_updated__idx; Type: INDEX; Schema: commons; Owner: -
+--
+
+CREATE INDEX agent_tasks__owner_context_last_updated__idx ON commons.agent_tasks USING btree (owner, context_id, last_updated DESC, task_id DESC);
+
+
+--
+-- Name: agent_tasks__owner_status_last_updated__idx; Type: INDEX; Schema: commons; Owner: -
+--
+
+CREATE INDEX agent_tasks__owner_status_last_updated__idx ON commons.agent_tasks USING btree (owner, status, last_updated DESC, task_id DESC);
+
+
+--
+-- Name: agent_tasks__updated_at__idx; Type: INDEX; Schema: commons; Owner: -
+--
+
+CREATE INDEX agent_tasks__updated_at__idx ON commons.agent_tasks USING btree (updated_at);
 
 
 --

@@ -1,6 +1,6 @@
 import calendar
 import json
-from datetime import date
+from datetime import date, datetime
 from typing import Any, Callable, Literal, Mapping, Optional, Sequence
 
 from lib.db import build_phrase_query, execute_query, normalize_keywords
@@ -1320,6 +1320,136 @@ def build_get_chat_history_sql(
         ) AS recent_records
         ORDER BY created_at ASC
     """.strip()
+
+
+def build_upsert_agent_task_sql(
+    *,
+    table_name: str,
+) -> str:
+    return f"""
+        INSERT INTO {table_name} (
+            owner,
+            task_id,
+            context_id,
+            status,
+            last_updated,
+            task_data
+        )
+        VALUES (%s, %s, %s, %s, %s, %s)
+        ON CONFLICT (owner, task_id)
+        DO UPDATE SET
+            context_id = EXCLUDED.context_id,
+            status = EXCLUDED.status,
+            last_updated = EXCLUDED.last_updated,
+            task_data = EXCLUDED.task_data,
+            updated_at = NOW()
+    """.strip()
+
+
+def build_get_agent_task_sql(
+    *,
+    table_name: str,
+) -> str:
+    return f"""
+        SELECT task_data
+        FROM {table_name}
+        WHERE owner = %s AND task_id = %s
+    """.strip()
+
+
+def build_delete_agent_task_sql(
+    *,
+    table_name: str,
+) -> str:
+    return f"""
+        DELETE FROM {table_name}
+        WHERE owner = %s AND task_id = %s
+    """.strip()
+
+
+def _build_agent_task_filters(
+    *,
+    owner: str,
+    context_id: str | None,
+    status: int | None,
+    timestamp_after: datetime | None,
+) -> tuple[list[str], list[Any]]:
+    clauses = ['owner = %s']
+    values: list[Any] = [owner]
+    if context_id is not None:
+        clauses.append('context_id = %s')
+        values.append(context_id)
+    if status is not None:
+        clauses.append('status = %s')
+        values.append(status)
+    if timestamp_after is not None:
+        clauses.append('last_updated >= %s')
+        values.append(timestamp_after)
+    return clauses, values
+
+
+def build_count_agent_tasks_sql(
+    *,
+    table_name: str,
+    owner: str,
+    context_id: str | None,
+    status: int | None,
+    timestamp_after: datetime | None,
+) -> tuple[str, tuple[Any, ...]]:
+    clauses, values = _build_agent_task_filters(
+        owner=owner,
+        context_id=context_id,
+        status=status,
+        timestamp_after=timestamp_after,
+    )
+    sql = f"""
+        SELECT COUNT(*)::int AS total_size
+        FROM {table_name}
+        WHERE {' AND '.join(clauses)}
+    """.strip()
+    return sql, tuple(values)
+
+
+def build_list_agent_tasks_sql(
+    *,
+    table_name: str,
+    owner: str,
+    context_id: str | None,
+    status: int | None,
+    timestamp_after: datetime | None,
+    page_task_id: str | None,
+    page_timestamp: datetime | None,
+    limit: int,
+) -> tuple[str, tuple[Any, ...]]:
+    clauses, values = _build_agent_task_filters(
+        owner=owner,
+        context_id=context_id,
+        status=status,
+        timestamp_after=timestamp_after,
+    )
+    if page_task_id is not None:
+        if page_timestamp is None:
+            clauses.append('last_updated IS NULL AND task_id <= %s')
+            values.append(page_task_id)
+        else:
+            clauses.append(
+                '((last_updated = %s AND task_id <= %s) '
+                'OR last_updated < %s OR last_updated IS NULL)'
+            )
+            values.extend([
+                page_timestamp,
+                page_task_id,
+                page_timestamp,
+            ])
+    values.append(limit)
+    sql = f"""
+        SELECT task_id, task_data
+        FROM {table_name}
+        WHERE {' AND '.join(clauses)}
+        ORDER BY last_updated DESC NULLS LAST, task_id DESC
+        LIMIT %s
+    """.strip()
+    return sql, tuple(values)
 
 
 def build_get_usage_plan_sql(
@@ -2873,7 +3003,9 @@ __all__ = [
     'build_arxiv_filter_sql',
     'build_cleanup_sys_cache_sql',
     'build_cleanup_sys_chunks_sql',
+    'build_count_agent_tasks_sql',
     'build_create_session_sql',
+    'build_delete_agent_task_sql',
     'build_delete_stale_document_chunks_sql',
     'build_delay_upstream_start_slot_sql',
     'build_fetch_policy_chunks_sql',
@@ -2882,6 +3014,7 @@ __all__ = [
     'build_fetch_pubmed_article_info_sql',
     'build_fetch_usage_sql',
     'build_get_active_api_key_sql',
+    'build_get_agent_task_sql',
     'build_get_chat_history_sql',
     'build_get_chunk_readiness_stats_sql',
     'build_get_session_sql',
@@ -2896,6 +3029,7 @@ __all__ = [
     'build_insert_api_key_sql',
     'build_insert_arxiv_metadata_sql',
     'build_list_api_keys_sql',
+    'build_list_agent_tasks_sql',
     'build_load_oai_task_sql',
     'build_mark_oai_completed_sql',
     'build_claim_markdown_backfill_item_sql',
@@ -2911,6 +3045,7 @@ __all__ = [
     'build_resolve_policy_doc_id_sql',
     'build_revoke_api_key_sql',
     'build_upsert_arxiv_metadata_sql',
+    'build_upsert_agent_task_sql',
     'build_upsert_pubmed_article_sql',
     'build_upsert_pubmed_citations_sql',
     'build_update_pubmed_impact_metrics_sql',

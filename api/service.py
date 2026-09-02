@@ -28,6 +28,7 @@ from api.agent import (
     A2AHttpApplication,
     IICAgentExecutor,
 )
+from api.a2a_task_store import PostgresTaskStore
 from lib.tools import (
     get_knowledge_cutoff_date as _get_knowledge_cutoff_dates,
     get_markdown_by_id,
@@ -108,7 +109,6 @@ with warnings.catch_warnings():
         category=DeprecationWarning,
     )
     from a2a.server.request_handlers import DefaultRequestHandler
-    from a2a.server.tasks import InMemoryTaskStore
     from a2a.types import (
         AgentCapabilities,
         AgentCard,
@@ -1339,7 +1339,7 @@ def build_iic_a2a_app(a2a_base_url: str):
     ])
     request_handler = DefaultRequestHandler(
         agent_executor=IICAgentExecutor(),
-        task_store=InMemoryTaskStore(),
+        task_store=PostgresTaskStore(),
         agent_card=public_agent_card,
     )
     server = A2AHttpApplication(

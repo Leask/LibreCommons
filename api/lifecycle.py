@@ -44,6 +44,7 @@ class II42IndexContract:
 API_RUNTIME_RELATIONS = (
     table_name('agent_sessions'),
     table_name('agent_history'),
+    table_name('agent_tasks'),
     table_name('user_keys'),
     table_name('user_usage'),
     table_name('user_usage_limits'),
@@ -58,6 +59,9 @@ API_RUNTIME_RELATIONS = (
     index_name('agent_history__session_id__idx'),
     index_name('agent_history__created_at__idx'),
     index_name('agent_history__token__idx'),
+    index_name('agent_tasks__owner_context_last_updated__idx'),
+    index_name('agent_tasks__owner_status_last_updated__idx'),
+    index_name('agent_tasks__updated_at__idx'),
     index_name('user_keys__user_sub__idx'),
     index_name('user_keys__active__idx'),
     index_name('user_keys__key_prefix__idx'),
@@ -71,6 +75,13 @@ API_RUNTIME_RELATIONS = (
     index_name('sys_md_queue__dataset_priority_requested__idx'),
 )
 API_RUNTIME_COLUMNS = (
+    RequiredColumn('commons', 'agent_tasks', 'owner'),
+    RequiredColumn('commons', 'agent_tasks', 'task_id'),
+    RequiredColumn('commons', 'agent_tasks', 'context_id'),
+    RequiredColumn('commons', 'agent_tasks', 'status'),
+    RequiredColumn('commons', 'agent_tasks', 'last_updated'),
+    RequiredColumn('commons', 'agent_tasks', 'task_data'),
+    RequiredColumn('commons', 'agent_tasks', 'updated_at'),
     RequiredColumn('commons', 'sys_locks', 'last_owner'),
 )
 

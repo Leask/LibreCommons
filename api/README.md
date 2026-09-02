@@ -111,6 +111,8 @@ The API verifies the operational tables it owns at startup:
 
 - `commons.agent_sessions`
 - `commons.agent_history`
+- `commons.agent_tasks`
+  - shared A2A task state for multi-replica API deployments
 - `commons.user_keys`
 - `commons.user_usage`
 - `commons.user_usage_limits`

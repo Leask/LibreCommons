@@ -501,6 +501,22 @@ SET default_tablespace = '';
 SET default_table_access_method = heap;
 
 --
+-- Name: agent_tasks; Type: TABLE; Schema: commons; Owner: -
+--
+
+CREATE TABLE commons.agent_tasks (
+    owner text NOT NULL,
+    task_id text NOT NULL,
+    context_id text NOT NULL,
+    status integer,
+    last_updated timestamp with time zone,
+    task_data bytea NOT NULL,
+    created_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    updated_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL
+);
+
+
+--
 -- Name: agent_history; Type: TABLE; Schema: commons; Owner: -
 --
 
