@@ -129,6 +129,26 @@ Start the ingestion service:
 python3 -m hamster
 ```
 
+Start the complete Docker deployment from the repository root:
+
+```bash
+docker compose up -d --build --remove-orphans
+```
+
+Alternatively, keep deployment-specific environment files in `deploy/` and
+use the deployment helper:
+
+```bash
+deploy/up.sh
+```
+
+Both entrypoints start the API, hamster, frontend, Caddy, and Redis. Retrieval
+is executed by II42 in PostgreSQL; TEI and VectorChord are not application
+services and are intentionally absent from the stack. Set `POSTGRES_NODES` in
+`deploy/.env` to II42-ready read nodes. API and hamster startup validation will
+fail closed if the required II42 version, query signatures, schema, or indexes
+are not ready.
+
 Run hamster for one dataset only:
 
 ```bash

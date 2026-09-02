@@ -1,4 +1,5 @@
-services: {}
+include:
+  - path: deploy/docker-compose.yaml
 
-# Runtime search now uses II42 directly in PostgreSQL. This root compose file
-# intentionally starts no auxiliary search services.
+# Runtime retrieval is provided by II42 in PostgreSQL. No local TEI or vector
+# service is part of the Commons application stack.

@@ -1,5 +1,3 @@
-version: "3.9"
-
 services:
   redis:
     image: redis:7-alpine
@@ -37,7 +35,7 @@ services:
     expose:
       - "8081"
     env_file:
-      - ../.env
+      - .env
     volumes:
       - ./google_credentials_ii.json:/app/google_credentials_ii.json:ro
     dns:
@@ -52,9 +50,9 @@ services:
     extra_hosts:
       - "host.docker.internal:host-gateway"
     volumes:
-      - ./google_credentials_ii.json:/app/google_credentials_ii.json
+      - ./google_credentials_ii.json:/app/google_credentials_ii.json:ro
     env_file:
-      - ../.env
+      - .env
     dns:
       - 100.100.100.100
     security_opt:
@@ -72,7 +70,7 @@ services:
     expose:
       - "3000"
     env_file:
-      - path: ../.env.frontend
+      - path: .env.frontend
         required: false
     restart: unless-stopped
 
