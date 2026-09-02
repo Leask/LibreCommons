@@ -55,8 +55,8 @@ class PostgresTaskStore(TaskStore):
     def _resolve_owner(self, context: ServerCallContext) -> str:
         owner = self.owner_resolver(context)
         if not isinstance(owner, str) or not owner.strip():
-            raise InvalidRequestError('Authenticated task owner is required')
-        return owner
+            raise InvalidRequestError('Task owner scope is required')
+        return owner.strip()
 
     async def save(self, task: Task, context: ServerCallContext) -> None:
         owner = self._resolve_owner(context)

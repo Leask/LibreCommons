@@ -7,7 +7,8 @@ from a2a.utils.errors import InvalidRequestError
 import api.a2a_task_store as task_store_module
 from api.a2a_task_store import PostgresTaskStore
 
-pytestmark = pytest.mark.anyio
+
+pytestmark = [pytest.mark.anyio, pytest.mark.unit]
 
 
 @pytest.fixture
@@ -154,6 +155,35 @@ async def test_postgres_task_store_rejects_empty_owner(monkeypatch):
 
     with pytest.raises(
         InvalidRequestError,
-        match='Authenticated task owner is required',
+        match='Task owner scope is required',
     ):
         await PostgresTaskStore().save(_task(), _context(owner=''))
+
+
+async def test_same_task_id_is_scoped_by_owner(monkeypatch):
+    tasks = {}
+
+    async def fake_execute_query(sql, values, *, access_mode):
+        assert access_mode == 'primary'
+        if sql.startswith('INSERT INTO'):
+            owner, task_id, *_, task_data = values
+            tasks[(owner, task_id)] = task_data
+            return []
+        owner, task_id = values
+        task_data = tasks.get((owner, task_id))
+        return [{'task_data': task_data}] if task_data else []
+
+    monkeypatch.setattr(
+        task_store_module,
+        'execute_query',
+        fake_execute_query,
+    )
+    store = PostgresTaskStore()
+    owner_a_task = _task(context_id='context-a')
+    owner_b_task = _task(context_id='context-b')
+
+    await store.save(owner_a_task, _context('owner-a'))
+    await store.save(owner_b_task, _context('owner-b'))
+
+    assert await store.get('task-1', _context('owner-a')) == owner_a_task
+    assert await store.get('task-1', _context('owner-b')) == owner_b_task
