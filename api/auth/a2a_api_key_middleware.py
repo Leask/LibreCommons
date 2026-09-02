@@ -2,16 +2,19 @@
 
 from __future__ import annotations
 
+import hashlib
 import logging
 from typing import Any, Dict, Optional
 
 from fastapi import HTTPException
+from starlette.authentication import AuthCredentials, SimpleUser
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
 from starlette.responses import JSONResponse
 
-from .service import AuthLevel, AuthManager, SESSION_DATA_KEY
 from .api_keys import verify_api_key_token
+from .llm import extract_llm_bypass_token
+from .service import SESSION_DATA_KEY, AuthLevel, AuthManager
 from .usage import UsageLimitExceeded, record_a2a_usage
 
 logger = logging.getLogger(__name__)
@@ -36,10 +39,14 @@ class A2ABearerAuthMiddleware(BaseHTTPMiddleware):
         self._auth_dependency = auth_manager.auth_dependency() if auth_manager else None
 
     async def dispatch(self, request: Request, call_next):
-        if self._guard_disabled or request.method != "POST":
+        if request.method != "POST":
             return await call_next(request)
 
         if not self._is_protected_path(request.url.path):
+            return await call_next(request)
+
+        if self._guard_disabled:
+            self._set_authenticated_user(request, 'dev-user')
             return await call_next(request)
 
         llm_header_token = (
@@ -47,13 +54,19 @@ class A2ABearerAuthMiddleware(BaseHTTPMiddleware):
             or request.headers.get('OPENAI_API_KEY')
         )
         if llm_header_token:
-            request.state.auth_via = 'llm_api_key'
-            request.state.llm_api_key = llm_header_token.strip() or None
-            return await call_next(request)
+            llm_header_token = llm_header_token.strip()
+            if llm_header_token:
+                self._set_llm_identity(request, llm_header_token)
+                return await call_next(request)
 
         authorization = request.headers.get("authorization")
         token = self._extract_bearer_token(authorization)
         if token:
+            llm_bypass_token = extract_llm_bypass_token(token)
+            if llm_bypass_token:
+                self._set_llm_identity(request, llm_bypass_token)
+                return await call_next(request)
+
             record = await verify_api_key_token(token)
             if record is None:
                 return self._unauthorized("Invalid or revoked API key")
@@ -76,6 +89,7 @@ class A2ABearerAuthMiddleware(BaseHTTPMiddleware):
                 "auth_level": AuthLevel.AUTHENTICATED.value,
                 "session_id": None,
             }
+            self._set_authenticated_user(request, user_sub)
             return await call_next(request)
 
         if self._auth_dependency is not None:
@@ -105,8 +119,16 @@ class A2ABearerAuthMiddleware(BaseHTTPMiddleware):
                     "sub": identity.get("sub"),
                     "email": identity.get("email"),
                 }
-            if identity.get("sub"):
+            if identity.get('via') == 'llm_api_key':
+                llm_api_key = identity.get('llm_api_key')
+                if not llm_api_key:
+                    return self._unauthorized('LLM identity is missing credential')
+                self._set_llm_identity(request, llm_api_key)
+            elif identity.get("sub"):
                 request.state.user_sub = identity["sub"]
+                self._set_authenticated_user(request, identity["sub"])
+            else:
+                return self._unauthorized("Authenticated identity is missing subject")
             session_id = identity.get("session_id")
             if session_id:
                 request.state.session_id = session_id
@@ -125,6 +147,7 @@ class A2ABearerAuthMiddleware(BaseHTTPMiddleware):
             request.state.session_user = user
             request.state.auth_via = "session"
             request.state.user_sub = user_sub
+            self._set_authenticated_user(request, user_sub)
             return await call_next(request)
 
         return self._unauthorized("Missing Bearer token or session")
@@ -141,6 +164,21 @@ class A2ABearerAuthMiddleware(BaseHTTPMiddleware):
         if scheme.lower() != "bearer" or not token:
             return None
         return token.strip()
+
+    @staticmethod
+    def _set_authenticated_user(request: Request, owner: str) -> None:
+        request.scope['auth'] = AuthCredentials(['authenticated'])
+        request.scope['user'] = SimpleUser(owner)
+
+    @classmethod
+    def _set_llm_identity(cls, request: Request, token: str) -> None:
+        request.state.auth_via = 'llm_api_key'
+        request.state.llm_api_key = token
+        cls._set_authenticated_user(request, cls._llm_owner(token))
+
+    @staticmethod
+    def _llm_owner(token: str) -> str:
+        return f'llm:{hashlib.sha256(token.encode()).hexdigest()}'
 
     @staticmethod
     def _unauthorized(message: str) -> JSONResponse:

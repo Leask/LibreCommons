@@ -10,7 +10,7 @@ from a2a.server.tasks import TaskStore
 from a2a.types import a2a_pb2
 from a2a.types.a2a_pb2 import Task
 from a2a.utils.constants import DEFAULT_LIST_TASKS_PAGE_SIZE
-from a2a.utils.errors import InvalidParamsError
+from a2a.utils.errors import InvalidParamsError, InvalidRequestError
 from a2a.utils.task import decode_page_token, encode_page_token
 
 from lib.db import execute_query, table_name
@@ -21,7 +21,6 @@ from lib.sql import (
     build_list_agent_tasks_sql,
     build_upsert_agent_task_sql,
 )
-
 
 TASK_TABLE = table_name('agent_tasks')
 
@@ -53,8 +52,14 @@ class PostgresTaskStore(TaskStore):
     ) -> None:
         self.owner_resolver = owner_resolver
 
-    async def save(self, task: Task, context: ServerCallContext) -> None:
+    def _resolve_owner(self, context: ServerCallContext) -> str:
         owner = self.owner_resolver(context)
+        if not isinstance(owner, str) or not owner.strip():
+            raise InvalidRequestError('Authenticated task owner is required')
+        return owner
+
+    async def save(self, task: Task, context: ServerCallContext) -> None:
+        owner = self._resolve_owner(context)
         await execute_query(
             build_upsert_agent_task_sql(table_name=TASK_TABLE),
             (
@@ -73,7 +78,7 @@ class PostgresTaskStore(TaskStore):
         task_id: str,
         context: ServerCallContext,
     ) -> Task | None:
-        owner = self.owner_resolver(context)
+        owner = self._resolve_owner(context)
         rows = await execute_query(
             build_get_agent_task_sql(table_name=TASK_TABLE),
             (owner, task_id),
@@ -88,7 +93,7 @@ class PostgresTaskStore(TaskStore):
         params: a2a_pb2.ListTasksRequest,
         context: ServerCallContext,
     ) -> a2a_pb2.ListTasksResponse:
-        owner = self.owner_resolver(context)
+        owner = self._resolve_owner(context)
         status = int(params.status) if params.status else None
         timestamp_after = (
             params.status_timestamp_after.ToDatetime(tzinfo=timezone.utc)
@@ -158,7 +163,7 @@ class PostgresTaskStore(TaskStore):
         task_id: str,
         context: ServerCallContext,
     ) -> None:
-        owner = self.owner_resolver(context)
+        owner = self._resolve_owner(context)
         await execute_query(
             build_delete_agent_task_sql(table_name=TASK_TABLE),
             (owner, task_id),
