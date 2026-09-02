@@ -2,10 +2,10 @@ from types import SimpleNamespace
 
 import pytest
 from a2a.types import a2a_pb2
+from a2a.utils.errors import InvalidRequestError
 
 import api.a2a_task_store as task_store_module
 from api.a2a_task_store import PostgresTaskStore
-
 
 pytestmark = pytest.mark.anyio
 
@@ -140,3 +140,20 @@ async def test_postgres_task_store_deletes_from_primary(monkeypatch):
     assert sql.startswith('DELETE FROM')
     assert values == ('test-owner', 'task-1')
     assert access_mode == 'primary'
+
+
+async def test_postgres_task_store_rejects_empty_owner(monkeypatch):
+    async def unexpected_execute_query(*args, **kwargs):
+        raise AssertionError('database must not be called without an owner')
+
+    monkeypatch.setattr(
+        task_store_module,
+        'execute_query',
+        unexpected_execute_query,
+    )
+
+    with pytest.raises(
+        InvalidRequestError,
+        match='Authenticated task owner is required',
+    ):
+        await PostgresTaskStore().save(_task(), _context(owner=''))
