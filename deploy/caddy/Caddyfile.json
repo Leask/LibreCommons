@@ -63,22 +63,22 @@
               "terminal": true
             },
             {
-              "match": [
-                {
-                  "header_regexp": {
-                    "User-Agent": {
-                      "name": "site_crawler",
-                      "pattern": "(?i)(Applebot|meta-externalagent|facebookexternalhit|Facebot|Googlebot|Google-InspectionTool|GoogleOther|bingbot|BingPreview|DuckDuckBot|Baiduspider|YandexBot|PetalBot|Amazonbot|Bytespider|GPTBot|OAI-SearchBot|ChatGPT-User|ClaudeBot|Claude-SearchBot|PerplexityBot|CCBot)"
-                    }
-                  }
-                }
-              ],
               "handle": [
                 {
                   "handler": "rate_limit",
                   "rate_limits": {
                     "rl_site_crawlers": {
-                      "key": "crawler:{http.regexp.site_crawler.1}",
+                      "match": [
+                        {
+                          "header_regexp": {
+                            "User-Agent": {
+                              "name": "site_crawler",
+                              "pattern": "(?i)(Applebot|meta-externalagent|facebookexternalhit|Facebot|Googlebot|Google-InspectionTool|GoogleOther|bingbot|BingPreview|DuckDuckBot|Baiduspider|YandexBot|PetalBot|Amazonbot|Bytespider|GPTBot|OAI-SearchBot|ChatGPT-User|ClaudeBot|Claude-SearchBot|PerplexityBot|CCBot)"
+                            }
+                          }
+                        }
+                      ],
+                      "key": "{http.request.header.User-Agent}",
                       "window": "1m",
                       "max_events": 10
                     }
