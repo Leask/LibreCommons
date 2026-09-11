@@ -1,7 +1,12 @@
 # Policy corpus release, September 2026
 
-Status: database publication and application validation completed September 11.
-Code commit/push and container rollout are next; containers are not yet updated.
+Status: release completed September 11. Database publication, the 558-test
+regression and public Sai-dev/AWS dev/AWS prod acceptance passed. Application
+`7df9a083` is deployed in all three environments. Temporary GPU acceleration
+has been removed and the release heartbeat deleted. See
+[API acceptance](policy-api-acceptance-2026-09-11.md) for
+current verification and source-quality limitations. Dated checkpoints below
+preserve the build history and are not the current release status.
 Baseline: `main@f34513bd`. Release suffix: `r260908`.
 
 Authoritative manifest: **`manifest-final-v2.json`**, following the reviewed
@@ -204,7 +209,7 @@ the local query runtime.
 7. Record final commit, image/deployment identities, public API evidence,
    rollback names/WAL fence, and accelerator cleanup below.
 
-## Test evidence to date
+## Pre-publication test evidence
 
 - 404 non-E2E/non-LLM tests passed; 135 intentionally deselected while
   candidate roots are building. This is not a completed release E2E run.
@@ -220,17 +225,15 @@ the local query runtime.
   metadata, full stored text for sampled documents, and in-document chunks.
   These are candidate-level probes, not public deployment evidence.
 
-Database publication is complete. Full API E2E, container rollout and
-accelerator removal are still pending; build progress alone does not prove them.
+These earlier candidate checks are superseded by the final 558-test regression
+and deployed acceptance linked above. Build progress alone did not establish
+application readiness.
 
 ## Autonomous continuation
 
-Thread heartbeat `commons` checks this release every 15 minutes and continues
-the approved verification/publication/deployment work. It must be deleted after
-completion; unchanged healthy builds should not produce repeated user updates.
-Do not infer that an expired local tool session stopped a remote CREATE INDEX.
-Use `scripts/policy_release_status.py` on the primary and inspect existing
-shipment processes before starting/resuming a corpus.
+Thread heartbeat `commons` was deleted after release completion on September
+11. The following checkpoints preserve its historical work. Do not resume
+shipment, candidate builds or publication from these old progress snapshots.
 
 At the last checkpoint:
 
@@ -460,7 +463,7 @@ WA retry 33,912/1,050,888. Replica lag zero, runtime failures stable at 11.
 FL/Miami pending SAE is 80/340 and 1/2 respectively. PubMed hard-frontier
 write errors persist in fresh 00:18 logs; no serving cutover or deployment.
 
-Latest release checkpoint, September 11 03:22 UTC: the database cutover
+Historical checkpoint, September 11 03:22 UTC: the database cutover
 has committed atomically after all 24 candidate roots, final fingerprints,
 four validated FKs per corpus and standby replay passed. Previous CA/WA
 tables are retained. The 29-root application contract passes on both read
@@ -768,3 +771,33 @@ ArgoCD session state for this release is stored in the mode-0600 file
 `/tmp/commons-release-argocd-auth-20260911.json`; never print its tokens.
 AWS dev also has an existing TEI deployment. This release has not changed
 that separate configuration; the new Commons code does not require it.
+
+## Final application acceptance and rollout
+
+Application commits `d5f1ee70`, `065eb2a1` and `7df9a083` were pushed to main.
+The final complete suite passed **558 tests**, superseding the earlier split
+550-test run. Real public acceptance passed on Sai-dev, followed by **60/60
+checks on AWS dev** and **60/60 on AWS prod**. The production run finished at
+04:49:21 UTC. Every registered corpus was exercised through REST, MCP and
+natural-language A2A, including document metadata/Markdown, follow-up chunks,
+full-text placeholders and citation IDs. Refine/rerank and multilingual KZ
+queries also passed.
+
+All environments run application image/commit
+`7df9a083e5385b888a69b820ebccca98f1079ac7`. AWS dev and prod Argo applications
+are Synced/Healthy. Production's two API, two frontend and three hamster pods
+were all verified on the new image. Configuration was preserved, including
+both database nodes for the AWS APIs and primary-only writes/coordination.
+Workers continue progressing independently; OAI reported no pending dates
+through September 10. Public document pages, sitemaps, arXiv/PubMed queries
+and the persisted two-turn SG session were also checked.
+
+Temporary GPU accelerators were removed from the primary configuration,
+only our GPU 0/3 runtime containers were stopped, and the test standby SSH
+tunnel was closed. Rollback tables, source archives and the atomic rename
+audit remain intact. The release heartbeat has been deleted.
+
+See [the acceptance report](policy-api-acceptance-2026-09-11.md) for exact
+workflow/image evidence, timings, fixes and remaining source-quality issues.
+Final documentation/test-script commits do not change the deployed runtime
+files and do not require rebuilding the validated images.

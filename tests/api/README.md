@@ -69,14 +69,10 @@ pytest -q -m full_flow
 
 ### LLM
 
-These tests do not start the temporary HTTP service.
-
-They call the agent pipeline directly and require real Azure OpenAI /
-OpenAI-compatible credentials.
-
-Current file:
-
-- `tests/api/test_agent_send.py`
+The `llm` marker identifies live model use, not an HTTP boundary. It includes
+direct-pipeline tests in `tests/api/test_agent_send.py` and service-backed
+two-turn tests in `tests/api/test_policy_release_agent_e2e.py`.
+Both require real Azure OpenAI / OpenAI-compatible credentials.
 
 Run:
 
@@ -87,18 +83,33 @@ pytest -q -m llm
 ### Convenience scripts
 
 ```bash
-./scripts/run_api_unit_tests.sh
 ./scripts/run_api_e2e_smoke.sh
-./scripts/run_api_full_flow_tests.sh
-./scripts/run_server_integration_tests.sh
+pytest -q -m 'full_flow or llm'
 ```
 
-`run_api_full_flow_tests.sh` keeps both valuable slow layers:
+The marker expression runs both business-flow and live-model coverage once.
 
-- service-backed `full_flow`
-- direct-pipeline `llm`
+### Deployed policy acceptance
 
-They overlap in business intent, but not in system boundary coverage.
+To exercise the actual TLS proxy, deployed containers and public contracts:
+
+```bash
+python3 scripts/verify_policy_api.py \
+    --base-url https://commons.kalos.art \
+    --report /tmp/commons-policy-api-report.json \
+    --llm
+```
+
+This script uses public REST/MCP/A2A clients without direct DB access or
+BYOK credentials. It checks all thirteen policy corpus filters, metadata,
+case-insensitive IDs, plain/JSON Markdown, REST/MCP result parity, combined
+search, invalid inputs and refine/rerank. With `--llm`, it also tests natural
+language corpus selection, citation IDs, follow-up document chunks, full
+Markdown display, multilingual query terms and stored/streamed answer parity.
+Refine/rerank checks still use the deployed model services without `--llm`.
+
+The JSON report retains answers and tool calls for human relevance review.
+These checks establish API behavior, not legal correctness of source metadata.
 
 ### A2A scope
 
