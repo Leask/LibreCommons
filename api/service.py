@@ -1377,10 +1377,29 @@ def _default_a2a_card_url(port: int) -> str:
 
 def mount_protocol_apps() -> None:
     mounts = {route.path for route in app.router.routes if hasattr(route, 'path')}
-    if MCP_MOUNT_PATH not in mounts:
-        app.mount(MCP_MOUNT_PATH, mcp_http_app)
-    if A2A_MOUNT_PATH not in mounts:
-        app.mount(A2A_MOUNT_PATH, a2a_http_app)
+    for path, protocol_app in (
+        (MCP_MOUNT_PATH, mcp_http_app),
+        (A2A_MOUNT_PATH, a2a_http_app),
+    ):
+        if path not in mounts:
+            # TLS terminates at the proxy. Starlette's absolute slash
+            # redirect can point HTTPS callers at HTTP when forwarded
+            # headers are not trusted, losing POST on the proxy's 301.
+            # A relative 307 keeps the caller's origin, method and body.
+            app.add_api_route(
+                path,
+                _protocol_slash_redirect,
+                methods=['GET', 'POST', 'DELETE'],
+                include_in_schema=False,
+            )
+            app.mount(path, protocol_app)
+
+
+async def _protocol_slash_redirect(request: Request) -> RedirectResponse:
+    target = request.url.path + '/'
+    if request.url.query:
+        target += '?' + request.url.query
+    return RedirectResponse(target, status_code=307)
 
 
 def run_uvicorn_server(port: int) -> None:

@@ -29,45 +29,50 @@ class HamsterScheduler:
     async def run_cycle(self) -> List[tuple[Any, dict[str, Any]]]:
         await self.prepare()
         task_results = await asyncio.gather(
-            *[
-                task.run_cycle()
-                for task in self.tasks
-            ],
-            return_exceptions=True,
+            *(self._run_task_cycle(task) for task in self.tasks),
         )
         cycle_results = [
             (task, result)
             for task, result in zip(self.tasks, task_results)
-            if result and not isinstance(result, Exception)
+            if result
         ]
-        for task, result in zip(self.tasks, task_results):
-            if isinstance(result, Exception):
-                logger.exception(
-                    'Task %s failed during cycle; scheduler will continue.',
-                    task.__class__.__name__,
-                    exc_info=result,
-                )
+        if GlobalConfig.DRYRUN and not cycle_results:
+            logger.info('[Hamster] No datasets emitted work this cycle.')
+        return cycle_results
 
-        if GlobalConfig.DRYRUN:
-            if not cycle_results:
-                logger.info('[Hamster] No datasets emitted work this cycle.')
-            for task, result in cycle_results:
+    async def _run_task_cycle(self, task: Any) -> dict[str, Any] | None:
+        try:
+            result = await task.run_cycle()
+        except Exception:
+            logger.exception(
+                'Task %s failed during cycle; scheduler will continue.',
+                task.__class__.__name__,
+            )
+            return None
+        if result:
+            if GlobalConfig.DRYRUN:
                 emit_dryrun_payload(task, result)
-        else:
-            for task, result in cycle_results:
+            else:
                 logger.info(
                     'Task %s produced stats=%s operations=%s',
                     task.__class__.__name__,
                     result.get('stats'),
                     len(result.get('operations') or []),
                 )
+        return result
 
-        return cycle_results
+    async def _run_worker(self, task: Any) -> None:
+        # Each worker awaits its own result before taking another task.
+        # Slow OCR must not prevent unrelated OAI/cache workers advancing.
+        while True:
+            await self._run_task_cycle(task)
+            await asyncio.sleep(self.idle_sleep_seconds)
 
     async def run_forever(self) -> None:
-        while True:
-            await self.run_cycle()
-            await asyncio.sleep(self.idle_sleep_seconds)
+        await self.prepare()
+        async with asyncio.TaskGroup() as group:
+            for task in self.tasks:
+                group.create_task(self._run_worker(task))
 
 
 HamsterService = HamsterScheduler
