@@ -1,5 +1,11 @@
 # Policy API acceptance, September 11, 2026
 
+This records the initial acceptance checkpoint. The subsequent English-first
+language correction, 567-test regression, 62-check deployments and exact-scope
+CA/WA retirement are documented in the
+[follow-up release report](policy-language-and-retirement-2026-09-11.md),
+including the remaining intermittent PubMed index-write issue.
+
 ## Scope and version
 
 The twelve changed corpora were published as release `r260908`; unchanged
@@ -14,7 +20,7 @@ Application commits:
 - `065eb2a1`: proxy-safe protocol redirects and independent worker scheduling.
 - `7df9a083`: original-language search terms in the agent prompt.
 
-Sai-dev, AWS dev and AWS prod run
+At this checkpoint, Sai-dev, AWS dev and AWS prod ran
 `7df9a083e5385b888a69b820ebccca98f1079ac7`. Sai-dev retains its existing
 single-primary configuration. The full local regression uses primary plus
 standby through a temporary SSH tunnel; AWS API deployments retain both

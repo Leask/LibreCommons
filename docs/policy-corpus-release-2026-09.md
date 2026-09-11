@@ -715,12 +715,19 @@ The publication script reverified all twelve fingerprints and every
 readiness/FK/replication gate, then committed 82 audited renames atomically.
 Log: `/data/commons-policy-r260908/publish-20260911.log`.
 WAL fence: `36A/60C38AE0`. Rollback audit:
-`commons.policy_release_renames_r260908`. Retained serving tables:
+`commons.policy_release_renames_r260908`. Former serving tables retained at
+that publication checkpoint:
 
 - `commons.data_policy_ca_previous_r260908`
 - `commons.data_policy_ca_chunks_previous_r260908`
 - `commons.data_policy_wa_previous_r260908`
 - `commons.data_policy_wa_chunks_previous_r260908`
+
+These four tables were subsequently backed up and retired at **September 11,
+05:42:40 UTC**, after the new deployment passed acceptance. Current tables and
+shared dimensions remain intact; rename-only rollback is no longer available.
+See [the language-release and retirement report](policy-language-and-retirement-2026-09-11.md)
+for the exact scope, verified Elm archive and post-deletion checks.
 
 The first application gate exposed a pre-existing comparison bug:
 pg_class.reloptions preserved the build SQL spelling `0.50`, whereas the
