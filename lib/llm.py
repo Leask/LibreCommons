@@ -1378,12 +1378,17 @@ async def _refine_query_with_llm(prompt: str, as_json: bool = False) -> str:
     return getattr(response, 'output_text', None) or ''
 
 
-async def refine_query(query: str) -> List[str]:
+async def refine_query(
+    query: str,
+    *,
+    allow_original_language: bool = False,
+) -> List[str]:
     try:
         json_text = await _refine_query_with_llm(
             build_refine_query_prompt(
                 query,
                 key_words_count=KEY_WORDS_COUNT,
+                allow_original_language=allow_original_language,
             ),
             as_json=True,
         )

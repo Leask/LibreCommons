@@ -46,6 +46,8 @@ Broader service-backed coverage:
 - `tests/api/test_policy_a2a_text.py`
 - `tests/api/test_policy_integration.py`
 - `tests/api/test_policy_release_agent_e2e.py` (live two-turn SG/KZ/EU flows)
+- `tests/api/test_search_language_e2e.py` (Chinese questions, English paper
+  searches, policy original-language exceptions and Chinese replies)
 - `tests/api/test_chunks_ready.py`
 - `tests/api/test_server_stability.py`
 
@@ -106,6 +108,8 @@ case-insensitive IDs, plain/JSON Markdown, REST/MCP result parity, combined
 search, invalid inputs and refine/rerank. With `--llm`, it also tests natural
 language corpus selection, citation IDs, follow-up document chunks, full
 Markdown display, multilingual query terms and stored/streamed answer parity.
+It also verifies that Chinese arXiv/PubMed questions produce English search
+topics and Chinese answers while the KZ legal-term exception remains usable.
 Refine/rerank checks still use the deployed model services without `--llm`.
 
 The JSON report retains answers and tool calls for human relevance review.

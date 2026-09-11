@@ -634,7 +634,7 @@ async def query_policy(
 
     if isinstance(topic, str) and config.refine_query:
         print('> Refining query...')
-        topic_items = await refine_query(topic)
+        topic_items = await refine_query(topic, allow_original_language=True)
     else:
         topic_items = normalize_topic_items(topic)
     query_text = topic_query_text(topic_items)

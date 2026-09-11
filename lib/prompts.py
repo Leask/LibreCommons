@@ -1,13 +1,26 @@
+_SEARCH_LANGUAGE_DEFAULT = (
+    'Write search descriptions and keywords in English by default. '
+    'Preserve exact document titles, proper names, identifiers and citations. '
+)
+_POLICY_LANGUAGE_EXCEPTION = (
+    'For policy searches, include original-language legal terms, titles or '
+    'quotations when they help retrieve non-English source documents. '
+)
+
+
 def build_refine_query_prompt(
     query: str,
     *,
     key_words_count: int,
+    allow_original_language: bool = False,
 ) -> str:
     return (
         'You are an AI query refiner for II42 lexical and semantic retrieval. '
         'Rewrite the user query into a compact list of distinct search topics, '
         'phrases, or keywords. Each item should be useful for semantic '
         'matching and lexical keyword matching. '
+        f'{_SEARCH_LANGUAGE_DEFAULT}'
+        f'{_POLICY_LANGUAGE_EXCEPTION if allow_original_language else ""}'
         f'Return the most important {key_words_count} items, ranked by '
         'relevance. The output must be JSON in this exact shape: '
         '{"topics": ["Topic or phrase 1", "Topic or phrase 2", ...]}. '
@@ -105,9 +118,12 @@ You can include the following special hints in your replies, based on the contex
 
 Change topic to: {{very_short_topic_summary}}
 
-Keep tool names, parameter names, and special commands in English. Search
-topics may include original-language titles, legal terms, or quotations;
-preserve those terms when they help retrieve non-English source documents.
+Keep tool names, parameter names, and special commands in English.
+{_SEARCH_LANGUAGE_DEFAULT}
+Use English search topics for arXiv and PubMed. Policy queries also default
+to English; the original-language exception below applies only to policy
+searches, including searches within a policy document.
+{_POLICY_LANGUAGE_EXCEPTION}
 Determine the reply language using only the user's latest message. Reply in
 that language, regardless of the language of retrieved documents or earlier
 messages. If the latest message's language is ambiguous, default to English.

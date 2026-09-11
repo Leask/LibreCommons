@@ -412,6 +412,52 @@ class Verification:
             finally:
                 await client.close()
 
+    async def paper_language(self, source):
+        prompt = {
+            'arxiv': '在 arXiv 找兩篇關於圖神經網絡顯卡記憶體最佳化的論文。',
+            'pubmed': '在 PubMed 找兩篇關於微膠細胞炎症的論文。',
+        }[source]
+        started = time.perf_counter()
+        turn = {'answer': '', 'calls': []}
+        self.report['conversations'][source] = {'turns': [turn]}
+        async with httpx.AsyncClient(timeout=180, headers=HEADERS) as http:
+            client = await create_client(
+                self.base_url + '/api/a2a/',
+                client_config=ClientConfig(
+                    httpx_client=http, streaming=True, polling=False,
+                ),
+            )
+            try:
+                async for event in client.send_message(SendMessageRequest(
+                    message=new_text_message(
+                        prompt + '簡短介紹並保留 unified ID，不使用網頁搜尋。',
+                        context_id=str(uuid4()), role=Role.ROLE_USER,
+                    ),
+                )):
+                    turn['calls'].extend(completed_tools(MessageToDict(event)))
+                    if event.WhichOneof('payload') == 'artifact_update':
+                        update = event.artifact_update
+                        if update.artifact.artifact_id == 'answer':
+                            text = ''.join(p.text for p in update.artifact.parts)
+                            turn['answer'] = (
+                                turn['answer'] + text if update.append else text
+                            )
+                turn['seconds'] = round(time.perf_counter() - started, 3)
+                self.save()
+                searches = [call for call in turn['calls']
+                            if call['tool'] == f'query_{source}_tool']
+                assert searches, turn
+                topics = [item for call in searches
+                          for item in call['input']['topic']]
+                assert topics and all(isinstance(item, str) for item in topics)
+                assert not any(re.search(r'[\u4e00-\u9fff]', t) for t in topics)
+                assert len(re.findall(r'[\u4e00-\u9fff]', turn['answer'])) > 15
+                pattern = r'arXiv:\S+' if source == 'arxiv' else r'PMCID:PMC\d+'
+                assert re.search(pattern, turn['answer']), turn['answer']
+                return {'topics': topics, 'seconds': turn['seconds']}
+            finally:
+                await client.close()
+
     async def run(self, llm):
         await self.public_checks()
         if llm:
@@ -428,6 +474,11 @@ class Verification:
                 'a2a:multilingual:KZ',
                 lambda: self.conversation('KZ', multilingual=True),
             )
+            for source in ('arxiv', 'pubmed'):
+                await self.check(
+                    f'a2a:english-search:{source}',
+                    lambda: self.paper_language(source),
+                )
         self.report['finished_at'] = datetime.now(timezone.utc).isoformat()
         self.save()
         return all(check['passed'] for check in self.report['checks'])

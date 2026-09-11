@@ -102,6 +102,12 @@ traffic if any production index is missing or not `query_ready`.
 `gpt-5.4-mini`; REST and MCP refine calls use that fast deployment while the
 main conversational agent continues to use the stronger main deployment.
 
+Agent search topics and optional query refinement default to English while
+preserving exact titles, names and identifiers. Policy searches may also use
+original-language legal terms or quotations. Replies follow the user's latest
+message language. With refinement disabled, REST/MCP pass the caller's query
+through unchanged.
+
 `sample.env` is kept as a synchronized mirror of `.env.example`.
 
 Optionally set `API_PUBLIC_ROOT` to the public API service origin, without a

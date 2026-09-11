@@ -757,6 +757,43 @@ def _policy_score_rows(
 
 
 @pytest.mark.anyio
+@pytest.mark.parametrize(
+    ('module', 'query', 'configuration', 'template', 'allow_original'),
+    [
+        (arxiv, arxiv.query_arxiv, arxiv.QueryConfigurationArxiv,
+         'template_hybrid_search_arxiv', False),
+        (pubmed, pubmed.query_pubmed, pubmed.QueryConfigurationPubMed,
+         'template_hybrid_search_pubmed', False),
+        (policy, policy.query_policy, policy.QueryConfigurationPolicy,
+         'template_hybrid_search_policy', True),
+    ],
+)
+async def test_only_policy_refinement_allows_source_language(
+    monkeypatch, module, query, configuration, template, allow_original,
+):
+    captured = []
+
+    async def refine(topic, *, allow_original_language=False):
+        captured.append((topic, allow_original_language))
+        return ['data protection']
+
+    async def execute(*_args, **_kwargs):
+        return []
+
+    monkeypatch.setattr(module, 'refine_query', refine)
+    monkeypatch.setattr(module, 'execute_query', execute)
+    monkeypatch.setattr(
+        module, template, lambda *_args, **_kwargs: ('SELECT 1 WHERE false', ()),
+    )
+    result = await query(
+        '資料保護', max_results=2,
+        config=configuration(refine_query=True, rerank=False, refresh=True),
+    )
+    assert result == []
+    assert captured == [('資料保護', allow_original)]
+
+
+@pytest.mark.anyio
 async def test_query_policy_normalizes_each_corpus_before_rerank(
     monkeypatch,
 ):
