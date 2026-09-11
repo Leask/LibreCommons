@@ -58,7 +58,8 @@ CREATE TYPE commons.binding_scope AS ENUM (
 CREATE TYPE commons.bindingness AS ENUM (
     'binding',
     'persuasive',
-    'informative'
+    'informative',
+    'unknown'
 );
 
 
@@ -1237,3 +1238,24 @@ ALTER TABLE ONLY commons.sys_cache ALTER COLUMN id SET DEFAULT nextval('commons.
 --
 
 \unrestrict LCDCUUiEUY83HRfZ7BGKQvXMMh1V9j0sakIJTiSazOzaH7DEyaZCQ9tjfIffOjt
+
+-- All policy corpora share the same flattened document/chunk contract.
+-- Data import and II42 construction remain separate administrative phases.
+DO $policy_schema$
+DECLARE
+    corpus text;
+BEGIN
+    FOREACH corpus IN ARRAY ARRAY[
+        'fl','miami','miami_dade','us','sg','uk','kz','eaeu','eu','unsc'
+    ] LOOP
+        EXECUTE format('CREATE TABLE commons.%I '
+            '(LIKE commons.data_policy_ca INCLUDING DEFAULTS INCLUDING CONSTRAINTS)',
+            'data_policy_'||corpus);
+        EXECUTE format('CREATE TABLE commons.%I '
+            '(LIKE commons.data_policy_ca_chunks INCLUDING DEFAULTS INCLUDING CONSTRAINTS)',
+            'data_policy_'||corpus||'_chunks');
+        EXECUTE format('ALTER TABLE commons.%I RENAME COLUMN policy_ca_doc_id TO %I',
+            'data_policy_'||corpus||'_chunks','policy_'||corpus||'_doc_id');
+    END LOOP;
+END
+$policy_schema$;

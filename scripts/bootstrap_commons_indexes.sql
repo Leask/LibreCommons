@@ -1092,3 +1092,59 @@ ALTER TABLE ONLY commons.data_pubmed
 --
 
 \unrestrict ITKxu6BfgXSZYvGIFvodKJrhROYOSCGYbxmfuNILf4Bb7VP7A0pPatGGWPsrc3C
+
+DO $policy_indexes$
+DECLARE
+    corpus text;
+    docs text;
+    chunks text;
+    doc_fk text;
+    column_name text;
+    reference_table text;
+BEGIN
+    FOREACH corpus IN ARRAY ARRAY[
+        'fl','miami','miami_dade','us','sg','uk','kz','eaeu','eu','unsc'
+    ] LOOP
+        docs := 'data_policy_'||corpus;
+        chunks := docs||'_chunks';
+        doc_fk := 'policy_'||corpus||'_doc_id';
+        EXECUTE format('ALTER TABLE commons.%I ADD PRIMARY KEY(id)',docs);
+        EXECUTE format('ALTER TABLE commons.%I ADD UNIQUE(jurisdiction_id,canonical_key)',docs);
+        EXECUTE format('ALTER TABLE commons.%I ADD PRIMARY KEY(id)',chunks);
+        EXECUTE format('ALTER TABLE commons.%I ADD UNIQUE(%I,ordinal)',chunks,doc_fk);
+        EXECUTE format('ALTER TABLE commons.%I ADD FOREIGN KEY(%I) '
+            'REFERENCES commons.%I(id) ON DELETE CASCADE',chunks,doc_fk,docs);
+        FOR column_name,reference_table IN VALUES
+            ('jurisdiction_id','data_policy_jurisdiction'),
+            ('origin_source_id','data_policy_source'),
+            ('issuing_body_id','data_policy_issuing_body')
+        LOOP
+            EXECUTE format('ALTER TABLE commons.%I ADD FOREIGN KEY(%I) REFERENCES commons.%I(id)',
+                docs,column_name,reference_table);
+            EXECUTE format('CREATE INDEX %I ON commons.%I(%I)',
+                docs||'__'||column_name||'__idx',docs,column_name);
+        END LOOP;
+        EXECUTE format('CREATE INDEX %I ON commons.%I(publish_date)',
+            docs||'__publish_date__idx',docs);
+        EXECUTE format('CREATE INDEX %I ON commons.%I USING ii42(title,description) '
+            'WITH(sae=true,field_aware=true,consistency=eventual,runtime_precision=fp16,'
+            'semantic_impact_precision=u8,semantic_alpha_mass=0.50,auto_preload=50) '
+            'WHERE btrim(COALESCE(title,'''') )<>'''' OR btrim(COALESCE(description,'''') )<>''''',
+            docs||'__title_description__field_aware_bm25_idx',docs);
+        EXECUTE format('CREATE INDEX %I ON commons.%I USING ii42(content) INCLUDE(%I) '
+            'WITH(sae=true,consistency=eventual,runtime_precision=fp16,'
+            'semantic_impact_precision=u8,semantic_alpha_mass=0.50,auto_preload=80) '
+            'WHERE btrim(COALESCE(content,'''') )<>''''',
+            chunks||'__content__bm25_idx',chunks,doc_fk);
+        EXECUTE format('CREATE TRIGGER %I BEFORE INSERT OR UPDATE OF content ON commons.%I '
+            'FOR EACH ROW EXECUTE FUNCTION commons.set_chunk_content_chars()',
+            chunks||'_content_chars_trg',chunks);
+        EXECUTE format('CREATE TRIGGER %I BEFORE INSERT ON commons.%I '
+            'FOR EACH ROW EXECUTE FUNCTION commons.set_chunk_source_slug()',
+            chunks||'_set_slug_trg',chunks);
+        EXECUTE format('CREATE TRIGGER %I BEFORE UPDATE ON commons.%I '
+            'FOR EACH ROW EXECUTE FUNCTION commons.set_policy_ca_chunks_updated_at()',
+            chunks||'_updated_at_trg',chunks);
+    END LOOP;
+END
+$policy_indexes$;

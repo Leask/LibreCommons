@@ -553,14 +553,15 @@ async def query_policy_tool(
     jurisdictions: Optional[list[PolicyJurisdiction]] = None,
 ):
     """
-Search US state policy documents using query topics prepared by the agent.
+Search legal, policy, guidance and public-register documents across jurisdictions.
 
 Args:
     topic: One or more concise search descriptions, phrases, or keywords.
     max_results: Maximum number of documents to return.
     jurisdictions: Optional jurisdiction filters. Use only when the user
-        explicitly asks for a state. Supported values are `US-CA`, `US-TX`,
-        and `US-WA`.
+        identifies a jurisdiction. Select from the provided enum; omit to
+        search all available corpora. AIFC is included in KZ, but its legal
+        regime remains distinct in the returned document metadata.
 
 Returns:
     List of unified policy document metadata.

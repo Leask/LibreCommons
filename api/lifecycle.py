@@ -3,6 +3,7 @@
 import logging
 import os
 from dataclasses import dataclass
+from decimal import Decimal, InvalidOperation
 
 from lib.db import (
     clean_db,
@@ -247,11 +248,24 @@ def _contract_problems(
     mismatched_options = [
         f'{key}={actual_options.get(key) or "missing"}'
         for key, expected in contract.reloptions.items()
-        if actual_options.get(key) != expected
+        if not _reloption_matches(key, actual_options.get(key), expected)
     ]
     if mismatched_options:
         problems.append('reloptions(' + ','.join(mismatched_options) + ')')
     return problems
+
+
+def _reloption_matches(key: str, actual: str | None, expected: str) -> bool:
+    if actual is None:
+        return False
+    if key == 'semantic_alpha_mass':
+        # pg_class.reloptions preserves SQL spelling (0.50 versus 0.5).
+        # Compare the numeric contract without weakening value validation.
+        try:
+            return Decimal(actual) == Decimal(expected)
+        except InvalidOperation:
+            return False
+    return actual == expected
 
 
 async def ensure_ii42_indexes_ready() -> None:

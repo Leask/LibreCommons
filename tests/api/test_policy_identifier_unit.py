@@ -1,6 +1,7 @@
 import pytest
 
 from lib.retrieval import normalize_doi, parse_identifier
+from lib.policy_catalog import POLICY_CATALOG
 
 
 pytestmark = pytest.mark.unit
@@ -16,7 +17,7 @@ def test_parse_identifier_accepts_policy_us_ca_document_id():
     assert value == doc_id
 
 
-@pytest.mark.parametrize('jurisdiction', ['us-ca', 'us-tx', 'us-wa'])
+@pytest.mark.parametrize('jurisdiction', [item.public_code.lower() for item in POLICY_CATALOG])
 def test_parse_identifier_accepts_supported_policy_jurisdictions(
     jurisdiction,
 ):

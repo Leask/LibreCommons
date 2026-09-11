@@ -496,6 +496,16 @@ class KnowledgeCutoffResponse(BaseModel):
     policy_ca_cutoff_date: Optional[str]
     policy_tx_cutoff_date: Optional[str] = None
     policy_wa_cutoff_date: Optional[str] = None
+    policy_fl_cutoff_date: Optional[str] = None
+    policy_miami_cutoff_date: Optional[str] = None
+    policy_miami_dade_cutoff_date: Optional[str] = None
+    policy_us_cutoff_date: Optional[str] = None
+    policy_sg_cutoff_date: Optional[str] = None
+    policy_uk_cutoff_date: Optional[str] = None
+    policy_kz_cutoff_date: Optional[str] = None
+    policy_eaeu_cutoff_date: Optional[str] = None
+    policy_eu_cutoff_date: Optional[str] = None
+    policy_unsc_cutoff_date: Optional[str] = None
     timezone: str = '+00:00'
     model_config = ConfigDict(
         json_schema_extra={
@@ -1026,10 +1036,11 @@ async def query_policy(
     auth_user: dict = Depends(auth_manager.auth_dependency(QUERY_AUTH_METHODS)),
 ):
     """
-    Query US state policy documents by topic.
+    Query legal and public-sector policy documents by topic.
 
     Use options.jurisdictions to restrict the search to one or more supported
-    state corpora: US-CA, US-TX, US-WA.
+    corpora. The optional jurisdictions enum limits geographical/legal scope;
+    omission searches all available policy corpora.
     """
     return await _query_policy_endpoint(request, auth_user)
 
@@ -1106,9 +1117,6 @@ async def get_knowledge_cutoff():
         cutoffs = await _get_knowledge_cutoff_dates()
         arxiv_cutoff = cutoffs.get("arxiv_cutoff_date")
         pubmed_cutoff = cutoffs.get("pubmed_cutoff_date")
-        policy_ca_cutoff = cutoffs.get("policy_ca_cutoff_date")
-        policy_tx_cutoff = cutoffs.get("policy_tx_cutoff_date")
-        policy_wa_cutoff = cutoffs.get("policy_wa_cutoff_date")
         missing = []
         if not arxiv_cutoff:
             missing.append("arXiv")
@@ -1120,14 +1128,7 @@ async def get_knowledge_cutoff():
                 status_code=404,
                 detail=f"Knowledge cutoff date not available for {missing_str}",
             )
-        return {
-            "arxiv_cutoff_date": arxiv_cutoff,
-            "pubmed_cutoff_date": pubmed_cutoff,
-            "policy_ca_cutoff_date": policy_ca_cutoff,
-            "policy_tx_cutoff_date": policy_tx_cutoff,
-            "policy_wa_cutoff_date": policy_wa_cutoff,
-            "timezone": cutoffs.get("timezone", "+00:00"),
-        }
+        return cutoffs
     except HTTPException:
         raise
     except Exception as e:
@@ -1151,8 +1152,8 @@ async def get_md_plain(identifier: str):
     Get an article's markdown as plain text by its unified identifier.
     Format examples: 'DOI:10.xxxx/yyyy', 'arXiv:2501.01234',
     'PMCID:PMC10554290', 'PMID:12345678',
-    'Policy:US-CA:<document_id>', 'Policy:US-TX:<document_id>', or
-    'Policy:US-WA:<document_id>'.
+    or 'Policy:<jurisdiction>:<document_id>', for example Policy:SG:<uuid>.
+    Use the exact policy identifier returned by search or metadata.
     Returns the markdown content, a redirect, or an error.
     """
     try:
@@ -1194,8 +1195,8 @@ async def get_md_json(identifier: str):
     Get an article's markdown as JSON by its unified identifier.
     Format examples: 'DOI:10.xxxx/yyyy', 'arXiv:2501.01234',
     'PMCID:PMC10554290', 'PMID:12345678',
-    'Policy:US-CA:<document_id>', 'Policy:US-TX:<document_id>', or
-    'Policy:US-WA:<document_id>'.
+    or 'Policy:<jurisdiction>:<document_id>', for example Policy:SG:<uuid>.
+    Use the exact policy identifier returned by search or metadata.
     Returns a JSON object with the markdown content.
     """
     try:

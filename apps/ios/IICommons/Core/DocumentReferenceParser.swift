@@ -6,7 +6,7 @@ enum DocumentReferenceParser {
         #"\bPMCID:PMC\d+\b"#,
         #"\bPMID:\d+\b"#,
         #"\bDOI:[^\s,\)\]]+\b"#,
-        #"\bPolicy:[A-Z]{2}-[A-Z]{2}:[0-9a-fA-F-]{36}\b"#,
+        #"\bPolicy:[A-Z]{2,4}(?:-[A-Z0-9]+)*:[0-9a-fA-F-]{36}\b"#,
     ]
 
     static func firstReference(in text: String) -> String? {

@@ -10,12 +10,16 @@ load_dotenv(dotenv_path=REPO_ROOT / '.env')
 
 from lib.db import execute_query
 from lib.policy import policy_table
+from lib.policy_catalog import POLICY_CATALOG
 
 
 POLICY_TABLES = {
-    'US-CA': ('data_policy_ca', 'data_policy_ca_chunks', 'policy_ca_doc_id'),
-    'US-TX': ('data_policy_tx', 'data_policy_tx_chunks', 'policy_tx_doc_id'),
-    'US-WA': ('data_policy_wa', 'data_policy_wa_chunks', 'policy_wa_doc_id'),
+    item.public_code: (
+        f'data_policy_{item.key}',
+        f'data_policy_{item.key}_chunks',
+        f'policy_{item.key}_doc_id',
+    )
+    for item in POLICY_CATALOG
 }
 
 

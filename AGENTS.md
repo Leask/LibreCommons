@@ -20,7 +20,8 @@ In this repository, a key production surface is the API agent service
 Current search-oriented sources include:
 - `arxiv` (research papers)
 - `pubmed` (biomedical literature)
-- `policy` (US state policy/legal documents for California, Texas, Washington)
+- `policy` (legal/policy and public-register corpora registered centrally in
+  `lib/policy_catalog.py`, with shared document/chunk retrieval)
 
 ## 2. Core Architecture Principles
 

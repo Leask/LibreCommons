@@ -13,7 +13,9 @@ The current corpora are:
 
 - arXiv
 - PubMed / PMC
-- US state policy documents for California, Texas, and Washington
+- Policy/legal documents and public registers across US jurisdictions,
+  Singapore, the UK, Kazakhstan, EAEU, historical EUR-Lex and the UN Security
+  Council. See [the policy catalog](DATABASE.md#policy) for exact coverage.
 
 The current runtime is intentionally simplified:
 
@@ -194,12 +196,8 @@ Primary corpus tables:
 - `commons.data_pubmed`
 - `commons.data_pubmed_journals`
 - `commons.data_pubmed_citation`
-- `commons.data_policy_ca`
-- `commons.data_policy_ca_chunks`
-- `commons.data_policy_tx`
-- `commons.data_policy_tx_chunks`
-- `commons.data_policy_wa`
-- `commons.data_policy_wa_chunks`
+- `commons.data_policy_<corpus>` and `commons.data_policy_<corpus>_chunks`
+  for each registered corpus in `lib/policy_catalog.py`
 - `commons.data_policy_issuing_body`
 - `commons.data_policy_jurisdiction`
 - `commons.data_policy_source`

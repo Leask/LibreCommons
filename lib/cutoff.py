@@ -3,6 +3,8 @@ from __future__ import annotations
 from datetime import date, datetime, time, timezone
 from zoneinfo import ZoneInfo
 
+from lib.policy_catalog import POLICY_CATALOG
+
 
 UTC = timezone.utc
 UTC_OFFSET = '+00:00'
@@ -60,23 +62,15 @@ def normalize_knowledge_cutoffs(
             'source_timezone': 'UTC',
             'source_time': DATE_ONLY_TIME,
         },
-        'policy_ca_cutoff_date': {
-            'key': 'policy_ca_cutoff_date',
-            'source_timezone': 'UTC',
-            'source_time': DATE_ONLY_TIME,
-        },
-        'policy_tx_cutoff_date': {
-            'key': 'policy_tx_cutoff_date',
-            'source_timezone': 'UTC',
-            'source_time': DATE_ONLY_TIME,
-        },
-        'policy_wa_cutoff_date': {
-            'key': 'policy_wa_cutoff_date',
-            'source_timezone': 'UTC',
-            'source_time': DATE_ONLY_TIME,
-        },
     }
     normalized: dict[str, str | None] = dict(cutoffs)
+    for corpus in POLICY_CATALOG:
+        key = f'policy_{corpus.key}_cutoff_date'
+        strategies[key] = {
+            'key': key,
+            'source_timezone': 'UTC',
+            'source_time': DATE_ONLY_TIME,
+        }
     for strategy in strategies.values():
         key = strategy['key']
         cutoff = normalize_cutoff_date(

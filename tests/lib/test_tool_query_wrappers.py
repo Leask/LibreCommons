@@ -809,6 +809,7 @@ async def test_query_policy_normalizes_each_corpus_before_rerank(
         refine_query=False,
         rerank=True,
         refresh=True,
+        jurisdictions=list(rows_by_corpus),
     )
     result = await policy.query_policy(
         ['water rights', 'agency guidance'],
@@ -874,6 +875,7 @@ async def test_query_policy_without_rerank_uses_normalized_corpus_scores(
         refine_query=False,
         rerank=False,
         refresh=True,
+        jurisdictions=list(rows_by_corpus),
     )
     result = await policy.query_policy(
         ['water rights', 'agency guidance'],

@@ -279,11 +279,13 @@ def parse_identifier(identifier: str) -> tuple[IdentifierSource, IdentifierType,
         id_type = 'doi'
         value = identifier[4:].strip()
     elif source == 'policy':
-        supported_policy_codes = {'us-ca', 'us-tx', 'us-wa'}
+        from lib.policy_catalog import POLICY_CODES
+
+        supported_policy_codes = POLICY_CODES
         if len(parts) != 3 or parts[1].lower() not in supported_policy_codes:
             raise ValueError(
                 'Policy identifiers must be '
-                'policy:<us-ca|us-tx|us-wa>:<document_id>'
+                'policy:<supported-jurisdiction>:<document_id>'
             )
         source = 'policy'
         id_type = 'doc_id'

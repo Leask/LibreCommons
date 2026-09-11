@@ -4,8 +4,10 @@ This repository now assumes one active PostgreSQL schema:
 
 - `commons`
 
-The application no longer supports in-repo migration from older layouts such
-as `public.*`, `sage_us_ca.*`, or stage-based document pipelines.
+The application does not query older layouts such as `public.*`,
+`sage_us_ca.*`, or stage-based document pipelines. Offline corpus release
+adapters may read these sources into isolated, validated `commons` candidates;
+they are not runtime compatibility or request-time schema creation.
 
 ## Ownership model
 
@@ -50,22 +52,51 @@ There are three kinds of tables:
 
 ### policy
 
-- `commons.data_policy_ca`, `commons.data_policy_tx`,
-  `commons.data_policy_wa`
-  - main US state policy document tables
-  - public ID contracts are `Policy:US-CA:<uuid>`,
-    `Policy:US-TX:<uuid>`, and `Policy:US-WA:<uuid>`
+- `commons.data_policy_<key>`
+  - one flattened document table per corpus below
+  - public ID contract is `Policy:<code>:<uuid>`; existing IDs are preserved
   - full text lives in `text_content`
   - `publish_date INTEGER NULL`
-- `commons.data_policy_ca_chunks`, `commons.data_policy_tx_chunks`,
-  `commons.data_policy_wa_chunks`
-  - precomputed policy chunks
+- `commons.data_policy_<key>_chunks`
+  - precomputed text chunks, linked through `policy_<key>_doc_id`
+  - ordinal, exact Unicode character offsets and content length are retained
 - `commons.data_policy_issuing_body`
   - issuing-body dimension
 - `commons.data_policy_jurisdiction`
   - jurisdiction dimension
 - `commons.data_policy_source`
   - source dimension
+
+| Key | Public code | Scope |
+|---|---|---|
+| ca / tx / wa | US-CA / US-TX / US-WA | California / Texas / Washington |
+| fl | US-FL | Florida |
+| miami | US-FL-MIAMI | City of Miami |
+| miami_dade | US-FL-MIAMI-DADE | Miami-Dade County |
+| us | US | Selected federal guidance captured by the Florida source |
+| sg | SG | Singapore |
+| uk | UK | United Kingdom, including public-register records |
+| kz | KZ | Kazakhstan, including the distinct AIFC regime |
+| eaeu | EAEU | Eurasian Economic Union |
+| eu | EU | Historical EUR-Lex snapshot, not a current-law feed |
+| unsc | UN | Security Council resolutions, drafts and meeting records |
+
+`lib/policy_catalog.py` is the shared registry for identifiers, queries,
+readiness checks and sitemaps. The actual document jurisdiction can differ
+from the routing code: AIFC uses a `Policy:KZ:*` ID while retaining `KZ-AIFC`
+in metadata. These are not interchangeable legal regimes.
+
+Each released document has one selected valid language/version and matching
+full text/chunks. English is preferred; other languages are retained when no
+valid English representation exists. Known non-indexable shells and failed
+extractions are excluded. Missing publication dates remain NULL; effective,
+expiry and extraction dates do not substitute for publication. `bindingness`
+supports `unknown` where the source does not establish legal effect.
+
+Historical relations, source aliases and selection provenance are retained in
+JSON metadata rather than reconstructing the legacy ingestion table hierarchy.
+See [the September release record](docs/policy-corpus-release-2026-09.md) for
+preparation, transport, validation and deployment status.
 
 ## Runtime operational tables
 
@@ -111,9 +142,7 @@ There are three kinds of tables:
   - `arXiv:*`
   - `PMCID:PMC*`
   - `PMID:*`
-  - `Policy:US-CA:*`
-  - `Policy:US-TX:*`
-  - `Policy:US-WA:*`
+  - `Policy:<registered-jurisdiction>:*`
 - policy chunk IDs are internal only
 - `commons.sys_chunks` is safe to clear and rebuild on demand
 - `commons.sys_cache` is an operational cache, not source-of-truth data

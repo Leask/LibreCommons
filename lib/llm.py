@@ -614,10 +614,15 @@ def _compact_extended_field(value: Any, tool_name: str) -> dict[str, Any]:
             'issuing_body',
             'jurisdiction_code',
             'jurisdiction_name',
+            'corpus_code',
+            'language',
             'instrument',
             'bindingness',
             'binding_scope',
             'doc_status',
+            'effective_from',
+            'effective_to',
+            'as_of_date',
         }
     elif tool_name == 'query_pubmed_tool':
         keep_keys = {

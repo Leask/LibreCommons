@@ -15,7 +15,8 @@ proxy retrieval through a separate search microservice.
 
 - arXiv
 - PubMed / PMC
-- US state policy documents for California, Texas, and Washington
+- Policy/legal documents and public registers from the jurisdictions listed
+  in [DATABASE.md](../DATABASE.md#policy).
 
 Unified public identifiers:
 
@@ -23,9 +24,15 @@ Unified public identifiers:
 - `DOI:<doi>`
 - `PMCID:PMC<pmcid>`
 - `PMID:<pmid>`
-- `Policy:US-CA:<uuid>`
-- `Policy:US-TX:<uuid>`
-- `Policy:US-WA:<uuid>`
+- `Policy:<jurisdiction>:<uuid>`, including `Policy:SG:<uuid>`,
+  `Policy:US-FL-MIAMI:<uuid>` and the existing US state IDs
+
+Policy retains one REST `/api/query/policy` and one MCP `query_policy` tool.
+The optional `options.jurisdictions` enum selects corpus partitions; omitting
+it searches all registered corpora. Selecting Florida alone does not implicitly
+include the separately selectable Miami/Miami-Dade corpora. KZ includes AIFC,
+but `extended.jurisdiction_code` preserves that distinct legal regime.
+Full text and chunks are prepared before publication, not generated on demand.
 
 ## Architecture
 

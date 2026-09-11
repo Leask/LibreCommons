@@ -21,6 +21,7 @@ from lib.tools import (
     query_chunks_in_document,
 )
 from tests.api.policy_data import (
+    POLICY_TABLES,
     build_topic_from_content,
     get_policy_sample,
 )
@@ -43,7 +44,7 @@ def policy_sample() -> dict:
 def policy_state_samples() -> dict[str, dict]:
     return {
         jurisdiction: get_policy_sample(jurisdiction)
-        for jurisdiction in ('US-CA', 'US-TX', 'US-WA')
+        for jurisdiction in POLICY_TABLES
     }
 
 
@@ -92,6 +93,7 @@ async def test_query_policy_ii42_real(policy_sample):
     config = QueryConfigurationPolicy(
         refine_query=False,
         rerank=False,
+        jurisdictions=['US-CA'],
         refresh=True,
     )
     result = await query_policy(
@@ -105,7 +107,7 @@ async def test_query_policy_ii42_real(policy_sample):
 
 
 @pytest.mark.anyio
-@pytest.mark.parametrize('jurisdiction', ['US-CA', 'US-TX', 'US-WA'])
+@pytest.mark.parametrize('jurisdiction', list(POLICY_TABLES))
 async def test_query_policy_state_ii42_real(
     policy_state_samples,
     jurisdiction,
@@ -128,7 +130,7 @@ async def test_query_policy_state_ii42_real(
 
 
 @pytest.mark.anyio
-@pytest.mark.parametrize('jurisdiction', ['US-CA', 'US-TX', 'US-WA'])
+@pytest.mark.parametrize('jurisdiction', list(POLICY_TABLES))
 async def test_policy_state_meta_markdown_and_chunks_dispatch_real(
     policy_state_samples,
     jurisdiction,
@@ -162,6 +164,7 @@ async def test_query_policy_cache_write_handles_date_fields(policy_sample):
         refine_query=False,
         rerank=False,
         snippet_chars=331,
+        jurisdictions=['US-CA'],
         refresh=False,
     )
     result = await query_policy(

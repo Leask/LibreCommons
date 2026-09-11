@@ -45,6 +45,7 @@ Broader service-backed coverage:
 - `tests/api/test_a2a_data_rejected.py`
 - `tests/api/test_policy_a2a_text.py`
 - `tests/api/test_policy_integration.py`
+- `tests/api/test_policy_release_agent_e2e.py` (live two-turn SG/KZ/EU flows)
 - `tests/api/test_chunks_ready.py`
 - `tests/api/test_server_stability.py`
 

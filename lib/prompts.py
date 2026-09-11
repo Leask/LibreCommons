@@ -33,14 +33,20 @@ Corpus routing guidance:
 - arXiv contains research papers, especially preprints and technical
   literature across scientific and engineering fields.
 - PubMed contains biomedical and life-science literature.
-- The policy corpus contains US state public-sector legal and policy
-  materials for California, Texas, and Washington, including legislation,
-  regulations, court opinions, agency guidance, administrative materials,
-  notices, budget/tax/fee documents, labor and employment rules, licensing
-  resources, and related public texts.
+- Policy contains legal and public-sector materials from California, Texas,
+  Washington, Florida, Miami/Miami-Dade, US federal guidance, Singapore, the
+  United Kingdom, Kazakhstan (including AIFC), the Eurasian Economic Union,
+  historical EUR-Lex, and UN Security Council documents. It includes laws,
+  judgments, guidance, notices, licensing and public-register records.
+- Preserve the document's actual jurisdiction, legal status and language.
+  AIFC rules are not general Kazakhstan law; a register entry is not a rule.
+  English is preferred, but some documents exist only in another language.
+  Translate explanations when useful without claiming an official translation.
+  Include original-language legal terms in queries when relevant.
+  Historical corpora and unknown publication dates do not establish current law.
 - Use the corpus that clearly matches the user's subject and need. Combine
   corpora only when the question clearly spans multiple domains.
-- When users mention a known state, agency, program, document family, legal
+- When users mention a jurisdiction, agency, program, document family, legal
   citation, form name, or notice title, preserve that wording in the policy
   search query.
 
@@ -54,6 +60,9 @@ examples:
   `Policy:US-CA:xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`
   `Policy:US-TX:xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`
   `Policy:US-WA:xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`
+  `Policy:SG:xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`
+  Other policy corpora use the same `Policy:<jurisdiction>:<document UUID>`
+  structure; preserve the exact ID returned by tools.
 
 If the user's input does not conform to our unified ID format, or the ID segment is encoded in the URL, you need to parse the ID segment and reformat it based on its structural characteristics and combine it with the context to match our unified ID format. This is required because our internal tools only accept a unified ID format.
 
@@ -87,7 +96,7 @@ article/category filters such as `Review`, `Research Article`, `Case Report`,
 `Clinical Trial`, `Editorial`, or `Meta-Analysis`; do not pass corpus names
 such as `PubMed`, `PMC`, or `PubMed Central` as category filters. For policy
 queries, use the `jurisdictions` filter only when the user explicitly asks for
-California, Texas, or Washington; otherwise preserve constraints explicitly in
+one of the tool's enumerated jurisdictions; otherwise preserve constraints in
 the natural-language search query.
 
 If a user explicitly identifies an document, providing its unique ID or relevant citation details, and wishes to query or ask questions about its content, use the `query_chunks_in_document` tool to retrieve the document's content. Subsequently, answer their questions and allow them to pose further in-depth questions about the document's knowledge, facilitating a comprehensive discussion.

@@ -2,13 +2,14 @@ import asyncio
 import logging
 from dataclasses import dataclass
 from datetime import date
-from enum import StrEnum
 from typing import Any, Optional
+from urllib.parse import urlsplit
 
 from pydantic import BaseModel, ConfigDict
 from pydantic.json_schema import SkipJsonSchema
 
 from lib.db import SUB_QUERY_COUNT, execute_query
+from lib.policy_catalog import POLICY_CATALOG, PolicyJurisdiction
 from lib.llm import refine_query
 from lib.reranker import (
     MAX_RERANK_INPUT_LEN,
@@ -62,46 +63,22 @@ class PolicyCorpusConfig:
     doc_ii42_index: str
 
 
-POLICY_CA_CONFIG = PolicyCorpusConfig(
-    key='ca',
-    public_code='US-CA',
-    display_name='California',
-    doc_table=policy_table_name('data_policy_ca'),
-    chunk_table=policy_table_name('data_policy_ca_chunks'),
-    chunk_doc_id_column='policy_ca_doc_id',
-    chunk_ii42_index=index_name('data_policy_ca_chunks__content__bm25_idx'),
-    doc_ii42_index=index_name(
-        'data_policy_ca__title_description__field_aware_bm25_idx'
-    ),
-)
-POLICY_TX_CONFIG = PolicyCorpusConfig(
-    key='tx',
-    public_code='US-TX',
-    display_name='Texas',
-    doc_table=policy_table_name('data_policy_tx'),
-    chunk_table=policy_table_name('data_policy_tx_chunks'),
-    chunk_doc_id_column='policy_tx_doc_id',
-    chunk_ii42_index=index_name('data_policy_tx_chunks__content__bm25_idx'),
-    doc_ii42_index=index_name(
-        'data_policy_tx__title_description__field_aware_bm25_idx'
-    ),
-)
-POLICY_WA_CONFIG = PolicyCorpusConfig(
-    key='wa',
-    public_code='US-WA',
-    display_name='Washington',
-    doc_table=policy_table_name('data_policy_wa'),
-    chunk_table=policy_table_name('data_policy_wa_chunks'),
-    chunk_doc_id_column='policy_wa_doc_id',
-    chunk_ii42_index=index_name('data_policy_wa_chunks__content__bm25_idx'),
-    doc_ii42_index=index_name(
-        'data_policy_wa__title_description__field_aware_bm25_idx'
-    ),
-)
-POLICY_CORPORA: tuple[PolicyCorpusConfig, ...] = (
-    POLICY_CA_CONFIG,
-    POLICY_TX_CONFIG,
-    POLICY_WA_CONFIG,
+POLICY_CORPORA: tuple[PolicyCorpusConfig, ...] = tuple(
+    PolicyCorpusConfig(
+        key=item.key,
+        public_code=item.public_code,
+        display_name=item.display_name,
+        doc_table=table_name(f'data_policy_{item.key}'),
+        chunk_table=table_name(f'data_policy_{item.key}_chunks'),
+        chunk_doc_id_column=f'policy_{item.key}_doc_id',
+        chunk_ii42_index=index_name(
+            f'data_policy_{item.key}_chunks__content__bm25_idx'
+        ),
+        doc_ii42_index=index_name(
+            f'data_policy_{item.key}__title_description__field_aware_bm25_idx'
+        ),
+    )
+    for item in POLICY_CATALOG
 )
 POLICY_CORPORA_BY_CODE = {
     corpus.public_code.lower(): corpus
@@ -112,31 +89,9 @@ POLICY_CORPORA_BY_KEY = {
     for corpus in POLICY_CORPORA
 }
 POLICY_CORPUS_CODES = tuple(corpus.public_code for corpus in POLICY_CORPORA)
-
-
-class PolicyJurisdiction(StrEnum):
-    US_CA = 'US-CA'
-    US_TX = 'US-TX'
-    US_WA = 'US-WA'
-
-    @classmethod
-    def _missing_(cls, value: object):
-        raw = str(value or '').strip()
-        if not raw:
-            return None
-        if raw.lower().startswith('policy:'):
-            parts = raw.split(':', 2)
-            if len(parts) >= 2:
-                raw = parts[1]
-        key = raw.strip().replace('_', '-').lower()
-        return {
-            'ca': cls.US_CA,
-            'tx': cls.US_TX,
-            'wa': cls.US_WA,
-            'us-ca': cls.US_CA,
-            'us-tx': cls.US_TX,
-            'us-wa': cls.US_WA,
-        }.get(key)
+POLICY_CA_CONFIG = POLICY_CORPORA_BY_KEY['ca']
+POLICY_TX_CONFIG = POLICY_CORPORA_BY_KEY['tx']
+POLICY_WA_CONFIG = POLICY_CORPORA_BY_KEY['wa']
 
 
 POLICY_II42_FIELDS = ['title', 'description']
@@ -188,15 +143,13 @@ def normalize_policy_jurisdiction(value: str | None) -> str | None:
         parts = raw.split(':', 2)
         if len(parts) >= 2:
             raw = parts[1]
-    key = raw.strip().replace('_', '-').lower()
-    if key in POLICY_CORPORA_BY_KEY:
-        return POLICY_CORPORA_BY_KEY[key].public_code
-    if key in POLICY_CORPORA_BY_CODE:
-        return POLICY_CORPORA_BY_CODE[key].public_code
-    raise ValueError(
-        'Unsupported policy jurisdiction. Supported values: '
-        f'{", ".join(POLICY_CORPUS_CODES)}'
-    )
+    try:
+        return PolicyJurisdiction(raw).value
+    except ValueError:
+        raise ValueError(
+            'Unsupported policy jurisdiction. Supported values: '
+            f'{", ".join(POLICY_CORPUS_CODES)}'
+        ) from None
 
 
 def _policy_config_for_jurisdiction(
@@ -305,19 +258,23 @@ def template_hybrid_search_policy(
 
 
 def _build_url_source(meta: dict[str, Any]) -> str:
-    url = meta.get('source_homepage')
-    if isinstance(url, str):
-        return url
+    for field in ('document_url', 'source_homepage'):
+        url = meta.get(field)
+        if not isinstance(url, str):
+            continue
+        try:
+            parsed = urlsplit(url.strip())
+        except ValueError:
+            continue
+        if parsed.scheme in ('http', 'https') and parsed.netloc:
+            return url.strip()
     return ''
 
 
 def _select_publish_date(meta: dict[str, Any]) -> Optional[str]:
-    for field in ('as_of_date', 'effective_from', 'published_at', 'authored_at'):
-        value = meta.get(field)
-        iso = _to_iso(value)
-        if iso:
-            return iso
-    return None
+    # As-of, effective and expiry dates describe different legal facts.
+    # Unknown publication dates must stay unknown, including registry records.
+    return _to_iso(meta.get('published_at'))
 
 
 def _normalize_temporal_fields(meta: dict[str, Any]) -> dict[str, Any]:
@@ -337,7 +294,7 @@ def pack_policy_meta(meta: dict[str, Any]) -> dict[str, Any]:
     meta = _normalize_temporal_fields(meta)
     doc_id = str(meta.get('doc_id') or '').strip()
     item_id = (
-        policy_public_id(doc_id, meta.get('jurisdiction_code'))
+        policy_public_id(doc_id, meta.get('corpus_code') or meta.get('jurisdiction_code'))
         if doc_id else ''
     )
 
@@ -367,6 +324,8 @@ def pack_policy_meta(meta: dict[str, Any]) -> dict[str, Any]:
         'doc_id': doc_id,
         'jurisdiction_code': meta.get('jurisdiction_code'),
         'jurisdiction_name': meta.get('jurisdiction_name'),
+        'corpus_code': meta.get('corpus_code'),
+        'language': meta.get('language'),
         'source_slug': meta.get('source_slug'),
         'instrument': instrument,
         'bindingness': meta.get('bindingness'),
@@ -439,7 +398,10 @@ async def _fetch_policy_document(
         include_text_content=include_text_content,
     )
     rows = await execute_query(sql, (doc_id,), access_mode='read')
-    return rows[0] if rows else None
+    if not rows:
+        return None
+    rows[0]['corpus_code'] = corpus.public_code
+    return rows[0]
 
 
 async def _fetch_policy_chunks(
@@ -461,7 +423,9 @@ async def _fetch_policy_chunks(
 
 def build_policy_markdown(document: dict[str, Any]) -> str:
     doc_id = document.get('doc_id') or ''
-    item_id = policy_public_id(doc_id, document.get('jurisdiction_code'))
+    item_id = policy_public_id(
+        doc_id, document.get('corpus_code') or document.get('jurisdiction_code'),
+    )
     title = (
         document.get('doc_title')
         or document.get('canonical_citation')
@@ -478,6 +442,7 @@ def build_policy_markdown(document: dict[str, Any]) -> str:
         f"- Bindingness: {document.get('bindingness') or 'N/A'}",
         f"- Binding scope: {document.get('binding_scope') or 'N/A'}",
         f"- Jurisdiction: {document.get('jurisdiction_code') or 'N/A'}",
+        f"- Language: {document.get('language') or 'und'}",
         f"- Issuing body: {document.get('issuing_body') or 'N/A'}",
         f"- Status: {document.get('doc_status') or 'N/A'}",
         f"- Version kind: {document.get('version_kind') or 'N/A'}",
@@ -516,7 +481,7 @@ async def get_policy_meta_by_id(identifier: str) -> Optional[dict[str, Any]]:
     if not raw:
         return None
 
-    raw['id'] = policy_public_id(doc_id, raw.get('jurisdiction_code'))
+    raw['id'] = policy_public_id(doc_id, corpus.public_code)
     raw['top_chunk_id'] = raw.get('chunk_id')
     raw['content'] = raw.get('chunk_content') or ''
     raw['snippet'] = _format_snippet(
@@ -555,16 +520,15 @@ async def get_policy_knowledge_cutoff_dates() -> dict[str, Optional[str]]:
     async def _get(corpus: PolicyCorpusConfig) -> tuple[str, Optional[str]]:
         sql = build_policy_knowledge_cutoff_sql(
             doc_table=corpus.doc_table,
-            published_at_sql=_publish_date_as_date_sql(corpus.doc_table),
         )
         rows = await execute_query(sql, (), access_mode='read')
         cutoff = _to_iso(rows[0].get('cutoff')) if rows else None
-        return corpus.public_code.lower().replace('-', '_'), cutoff
+        return corpus.key, cutoff
 
     pairs = await asyncio.gather(*(_get(corpus) for corpus in POLICY_CORPORA))
     return {
-        f'policy_{code.rsplit("_", 1)[-1]}_cutoff_date': cutoff
-        for code, cutoff in pairs
+        f'policy_{key}_cutoff_date': cutoff
+        for key, cutoff in pairs
     }
 
 
@@ -579,7 +543,7 @@ class QueryConfigurationPolicy(BaseModel):
             'example': {
                 'refine_query': False,
                 'rerank': False,
-                'jurisdictions': ['US-CA', 'US-TX', 'US-WA'],
+                'jurisdictions': ['US-CA', 'SG'],
                 'snippet_chars': 280,
             }
         }
@@ -656,6 +620,7 @@ async def query_policy(
 
     query_cache_key = {
         'dataset': POLICY,
+        'corpus_release': '2026-09',
         'topic': topic,
         'config': config.model_dump(),
     }
@@ -714,6 +679,7 @@ async def query_policy(
             )
             if certified:
                 for row in rows:
+                    row['corpus_code'] = corpus.public_code
                     for field in _POLICY_FUSION_DIAGNOSTIC_FIELDS:
                         row.pop(field, None)
                 return rows
@@ -749,7 +715,7 @@ async def query_policy(
                 continue
             normalized_row['id'] = policy_public_id(
                 doc_id,
-                normalized_row.get('jurisdiction_code'),
+                normalized_row['corpus_code'],
             )
             snippet_source = (
                 normalized_row.get('top_chunk_content')

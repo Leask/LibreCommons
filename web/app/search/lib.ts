@@ -289,7 +289,7 @@ export function enrichDocumentReferences(content: string): string {
     },
   )
   protectedContent = protectedContent.replace(
-    /`Policy:[A-Z]{2}-[A-Z]{2}:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}`/gi,
+    /`Policy:[A-Z]{2,4}(?:-[A-Z0-9]+)*:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}`/gi,
     (m) => {
       const id = m.slice(1, -1)
       return documentReferenceLink(id)
@@ -314,7 +314,7 @@ export function enrichDocumentReferences(content: string): string {
     (m) => documentReferenceLink(m),
   )
   protectedContent = protectedContent.replace(
-    /\bPolicy:[A-Z]{2}-[A-Z]{2}:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi,
+    /\bPolicy:[A-Z]{2,4}(?:-[A-Z0-9]+)*:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi,
     (m) => documentReferenceLink(m),
   )
 

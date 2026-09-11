@@ -10,14 +10,12 @@ from fastapi import HTTPException, Request
 from lib.db import execute_query
 from lib.db import table_name
 from lib.env import get_api_public_root
+from lib.policy_catalog import POLICY_CATALOG
 
 SITEMAP_NS = 'http://www.sitemaps.org/schemas/sitemap/0.9'
 MAX_URLS_PER_SITEMAP = 1000
 ARXIV_TABLE = table_name('data_arxiv')
 PUBMED_TABLE = table_name('data_pubmed')
-POLICY_CA_TABLE = table_name('data_policy_ca')
-POLICY_TX_TABLE = table_name('data_policy_tx')
-POLICY_WA_TABLE = table_name('data_policy_wa')
 
 
 async def _run_query(sql: str, values: list) -> list[dict]:
@@ -375,9 +373,7 @@ def policy_document_url_builder(
     value: str,
 ) -> list[str]:
     jurisdiction_codes = {
-        'policy_ca': 'US-CA',
-        'policy_tx': 'US-TX',
-        'policy_wa': 'US-WA',
+        f'policy_{item.key}': item.public_code for item in POLICY_CATALOG
     }
     jurisdiction_code = jurisdiction_codes[source]
     base = get_base_url(request)
@@ -405,37 +401,22 @@ DATASETS: dict[str, SitemapDataset] = {
         lastmod_expression=f'{PUBMED_TABLE}.updated_at',
         url_builder=pubmed_document_url_builder,
     ),
-    'policy_ca': SitemapDataset(
-        key='policy_ca',
-        table=POLICY_CA_TABLE,
-        id_column=f'{POLICY_CA_TABLE}.id',
-        id_text_expression=f'{POLICY_CA_TABLE}.id::text',
-        order_expression=f'{POLICY_CA_TABLE}.id',
-        publish_date_column=f'{POLICY_CA_TABLE}.publish_date',
-        lastmod_expression=f'{POLICY_CA_TABLE}.extracted_at',
-        url_builder=policy_document_url_builder,
-    ),
-    'policy_tx': SitemapDataset(
-        key='policy_tx',
-        table=POLICY_TX_TABLE,
-        id_column=f'{POLICY_TX_TABLE}.id',
-        id_text_expression=f'{POLICY_TX_TABLE}.id::text',
-        order_expression=f'{POLICY_TX_TABLE}.id',
-        publish_date_column=f'{POLICY_TX_TABLE}.publish_date',
-        lastmod_expression=f'{POLICY_TX_TABLE}.extracted_at',
-        url_builder=policy_document_url_builder,
-    ),
-    'policy_wa': SitemapDataset(
-        key='policy_wa',
-        table=POLICY_WA_TABLE,
-        id_column=f'{POLICY_WA_TABLE}.id',
-        id_text_expression=f'{POLICY_WA_TABLE}.id::text',
-        order_expression=f'{POLICY_WA_TABLE}.id',
-        publish_date_column=f'{POLICY_WA_TABLE}.publish_date',
-        lastmod_expression=f'{POLICY_WA_TABLE}.extracted_at',
-        url_builder=policy_document_url_builder,
-    ),
 }
+
+
+for corpus in POLICY_CATALOG:
+    key = f'policy_{corpus.key}'
+    relation = table_name(f'data_policy_{corpus.key}')
+    DATASETS[key] = SitemapDataset(
+        key=key,
+        table=relation,
+        id_column=f'{relation}.id',
+        id_text_expression=f'{relation}.id::text',
+        order_expression=f'{relation}.id',
+        publish_date_column=f'{relation}.publish_date',
+        lastmod_expression=f'{relation}.extracted_at',
+        url_builder=policy_document_url_builder,
+    )
 
 
 def get_dataset(dataset_key: str) -> SitemapDataset:

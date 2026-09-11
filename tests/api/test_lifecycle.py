@@ -274,3 +274,39 @@ async def test_ii42_readiness_rejects_wrong_profile(monkeypatch):
     assert 'definition-mismatch' in message
     assert 'semantic_impact_precision=f32' in message
     assert 'semantic_alpha_mass=1' in message
+
+
+@pytest.mark.parametrize(
+    ('alpha', 'valid'),
+    [
+        ('0.5', True),
+        ('0.50', True),
+        ('5e-1', True),
+        ('0.5001', False),
+        ('1', False),
+        ('NaN', False),
+        ('invalid', False),
+        (None, False),
+    ],
+)
+def test_readiness_compares_numeric_reloptions_by_value(alpha, valid):
+    contract = lifecycle.II42IndexContract(
+        definition_fragment='USING ii42 (content)',
+        predicate_columns=('content',),
+        reloptions={'semantic_alpha_mass': '0.5'},
+    )
+    row = {
+        'extension_version': lifecycle.REQUIRED_II42_VERSION,
+        'valid': True,
+        'ready': True,
+        'query_ready': True,
+        'index_definition': 'USING ii42 (content)',
+        'predicate': "btrim(COALESCE(content, '')) <> ''",
+        'reloptions': [] if alpha is None else [f'semantic_alpha_mass={alpha}'],
+    }
+    problems = lifecycle._contract_problems(row, contract)
+    if valid:
+        assert problems == []
+    else:
+        assert len(problems) == 1
+        assert problems[0].startswith('reloptions(semantic_alpha_mass=')

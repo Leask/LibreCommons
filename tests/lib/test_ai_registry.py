@@ -164,17 +164,16 @@ def test_query_policy_tool_schema_exposes_jurisdiction_filter():
         jurisdiction_schema = parameters['properties']['jurisdictions']
         jurisdiction_items = jurisdiction_schema['anyOf'][0]['items']
         assert jurisdiction_items['$ref'] == '#/$defs/PolicyJurisdiction'
+        from lib.policy_catalog import POLICY_CATALOG
+
         assert parameters['$defs']['PolicyJurisdiction']['enum'] == [
-            'US-CA',
-            'US-TX',
-            'US-WA',
+            item.public_code for item in POLICY_CATALOG
         ]
         jurisdiction_description = (
             parameters['properties']['jurisdictions']['description']
         )
-        assert 'US-CA' in jurisdiction_description
-        assert 'US-TX' in jurisdiction_description
-        assert 'US-WA' in jurisdiction_description
+        assert 'provided enum' in jurisdiction_description
+        assert 'AIFC' in jurisdiction_description
     finally:
         tools[:] = original_tools
 
@@ -277,8 +276,9 @@ def test_main_agent_prompt_keeps_corpus_routing_concise():
     assert 'Corpus routing guidance:' in prompt
     assert 'arXiv contains research papers' in prompt
     assert 'PubMed contains biomedical and life-science literature' in prompt
-    assert 'policy corpus contains US state public-sector' in prompt
-    assert 'California, Texas, and Washington' in prompt
+    assert 'Policy contains legal and public-sector' in prompt
+    assert 'United Kingdom, Kazakhstan (including AIFC)' in prompt
+    assert 'AIFC rules are not general Kazakhstan law' in prompt
     assert 'increase BM25 weight' not in prompt
     assert 'uneven embedding coverage' not in prompt
 

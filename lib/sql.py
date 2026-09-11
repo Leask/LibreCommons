@@ -1568,6 +1568,15 @@ def build_resolve_policy_doc_id_sql(
     """.strip()
 
 
+POLICY_DOCUMENT_URL_SQL = """
+COALESCE(NULLIF(d.extras->>'url',''),
+         NULLIF(d.version_extras->>'source_url',''),
+         NULLIF(d.version_extras->>'url',''),
+         NULLIF(d.version_extras->>'canonical_url',''),
+         NULLIF(d.work_extras->>'canonical_url',''))
+""".strip()
+
+
 def build_fetch_policy_document_sql(
     *,
     doc_table: str,
@@ -1608,6 +1617,8 @@ def build_fetch_policy_document_sql(
                fc.content AS chunk_content,
                fc.content_chars,
                src.homepage_url AS source_homepage,
+               d.language,
+               {POLICY_DOCUMENT_URL_SQL} AS document_url,
                {text_content_select}
         FROM {doc_table} AS d
         LEFT JOIN {jurisdiction_table} AS j ON j.id = d.jurisdiction_id
@@ -1654,18 +1665,13 @@ def build_fetch_policy_chunks_sql(
 def build_policy_knowledge_cutoff_sql(
     *,
     doc_table: str,
-    published_at_sql: str,
 ) -> str:
+    # Use the ordinary date index before converting a single scalar value.
+    # Effective/as-of dates are different legal facts, not publication dates.
+    published_at_sql = build_policy_publish_date_as_date_sql('latest')
     return f"""
-        SELECT MAX(
-            coalesce(
-                as_of_date,
-                effective_from,
-                {published_at_sql},
-                authored_at
-            )
-        ) AS cutoff
-        FROM {doc_table}
+        SELECT {published_at_sql} AS cutoff
+        FROM (SELECT MAX(publish_date) AS publish_date FROM {doc_table}) AS latest
     """.strip()
 
 
@@ -2672,6 +2678,8 @@ def build_hybrid_search_policy_sql(
                 d.as_of_date,
                 src.slug AS source_slug,
                 src.homepage_url AS source_homepage,
+                d.language,
+                {POLICY_DOCUMENT_URL_SQL} AS document_url,
                 doc_scores.doc_ii42_score
             FROM candidate_pool AS pool
             JOIN {doc_table} AS d ON d.id = pool.doc_id
@@ -2832,6 +2840,8 @@ def build_hybrid_search_policy_sql(
             ranked.effective_to,
             ranked.as_of_date,
             ranked.source_homepage,
+            ranked.language,
+            ranked.document_url,
             ranked.top_chunk_id::text AS top_chunk_id,
             ranked.top_chunk_content,
             ranked.top_chunk_chars,
@@ -2884,6 +2894,8 @@ def build_hybrid_search_policy_sql(
         d.effective_to,
         d.as_of_date,
         src.homepage_url AS source_homepage,
+        d.language,
+        {POLICY_DOCUMENT_URL_SQL} AS document_url,
         NULL::text AS top_chunk_id,
         NULL::text AS top_chunk_content,
         NULL::integer AS top_chunk_chars,

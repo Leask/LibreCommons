@@ -14,17 +14,18 @@ from a2a.types import (
 )
 from a2a.utils.errors import TaskNotFoundError
 
-from tests.api.policy_data import get_policy_sample
+from tests.api.policy_data import POLICY_TABLES, get_policy_sample
 from tests.api.utils import llm_api_key
 
 
 pytestmark = [pytest.mark.e2e, pytest.mark.full_flow]
 
 
-def test_a2a_streaming_text_query(api_server):
-    sample = get_policy_sample()
-    document_id = f"policy:us-ca:{sample['doc_id']}"
-    display_id = f"Policy:US-CA:{sample['doc_id']}"
+@pytest.mark.parametrize('jurisdiction', list(POLICY_TABLES))
+def test_a2a_streaming_text_query(api_server, jurisdiction):
+    sample = get_policy_sample(jurisdiction)
+    document_id = f"policy:{jurisdiction.lower()}:{sample['doc_id']}"
+    display_id = f"Policy:{jurisdiction}:{sample['doc_id']}"
     title_hint = (sample.get('doc_title') or '').strip()
     title_probe = title_hint[:24] if title_hint else None
 
