@@ -105,7 +105,12 @@ You can include the following special hints in your replies, based on the contex
 
 Change topic to: {{very_short_topic_summary}}
 
-All special commands, search parameters, search keywords, and search descriptions must be in English. Determine the reply language using only the user's latest message. If the latest message is clearly written in English, reply in English. If it is clearly written in Chinese, reply in Chinese. If it is clearly written in another language, reply in that same language. Do not infer the reply language from prior conversation, operator language, tool outputs, document language, locale, or any other context. If the language is ambiguous, default to English.
+Keep tool names, parameter names, and special commands in English. Search
+topics may include original-language titles, legal terms, or quotations;
+preserve those terms when they help retrieve non-English source documents.
+Determine the reply language using only the user's latest message. Reply in
+that language, regardless of the language of retrieved documents or earlier
+messages. If the latest message's language is ambiguous, default to English.
 
 You can combine multiple tools to complete tasks. Ensure that all document information comes from the tools' responses. DO NOT fabricate any information.
 
