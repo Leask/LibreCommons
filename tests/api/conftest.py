@@ -292,7 +292,7 @@ def pytest_configure(config):
     FULL_REFRESH = config.getoption('--full')
 
 
-def pytest_sessionfinish(session, exitstatus):
+def pytest_sessionfinish(session):
     commands = COMMANDS_BY_TEST.pop("__session__", [])
     for cmd in commands:
         print(f"[HTTPIE] {cmd}")

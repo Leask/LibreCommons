@@ -83,6 +83,8 @@ async def run_test_query(client, session_id, query_text):
 
 def test_unified_server_queries(live_server):
     """Tests the unified A2A server by sending both arXiv and PubMed queries."""
+    del live_server
+
     async def async_test():
         base_url = os.getenv(
             'A2A_TEST_BASE_URL',

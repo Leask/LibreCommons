@@ -12,7 +12,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 from uuid import UUID
 from collections.abc import Mapping, Sequence
-from typing import Any, Literal, Union
+from typing import Any, Literal, Optional, Union
 from a2a.server.agent_execution import RequestContext
 
 from lib.db import execute_query, table_name

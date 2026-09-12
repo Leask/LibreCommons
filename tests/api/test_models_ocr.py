@@ -21,7 +21,7 @@ class _FakeClient:
     async def __aenter__(self):
         return self
 
-    async def __aexit__(self, exc_type, exc, tb):
+    async def __aexit__(self, _exc_type, _exc, _tb):
         return False
 
     async def post(self, api_url, headers=None, json=None, timeout=None):
@@ -32,6 +32,7 @@ class _FakeClient:
         )
         url = json['document']['document_url']
         _FakeClient.posted_urls.append(url)
+        await asyncio.sleep(0)
         response = _FakeResponse(url.rsplit('/', 1)[-1])
         _FakeClient.active_posts -= 1
         return response
@@ -58,6 +59,17 @@ def test_ocr_processes_chunks_serially(monkeypatch):
         ocr_module.httpx,
         'AsyncClient',
         lambda: _FakeClient(),
+    )
+
+    async def fake_upstream_operation(spec, callback):
+        # This test checks OCR sequencing, not the database-backed gate.
+        del spec
+        return await callback()
+
+    monkeypatch.setattr(
+        ocr_module,
+        'run_upstream_operation',
+        fake_upstream_operation,
     )
 
     result = asyncio.run(ocr_module.ocr(b'pdf-bytes', text_only=True))

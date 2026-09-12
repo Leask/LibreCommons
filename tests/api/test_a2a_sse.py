@@ -45,7 +45,7 @@ def _build_app() -> A2AHttpApplication:
 async def _single_item_stream():
     yield SimpleNamespace(
         root=SimpleNamespace(
-            model_dump_json=lambda exclude_none=True: '{"ok": true}',
+            model_dump_json=lambda **_: '{"ok": true}',
         )
     )
 
