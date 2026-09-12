@@ -1,15 +1,14 @@
 """Minimal smoketest for the PubMed handler.
 
 This script keeps dependencies light so we can validate the handler without
-requiring optional services (local refine, embeddings, reranker). Use the CLI
-flags below to probe specific combinations such as category/date filters.
+requiring optional services (local refine or reranker). Use the CLI flags below
+to probe specific combinations such as category/date filters.
 """
 
 from __future__ import annotations
 
 import argparse
 import asyncio
-import os
 import sys
 from datetime import date
 from pathlib import Path
@@ -33,11 +32,11 @@ try:
     from lib.pubmed import (
         query_pubmed,
         QueryConfigurationPubMed,
-        get_article_info_by_id,
-        get_article_markdown_by_id,
-        MAX_DISTANCE,
+        get_pubmed_article_info_by_id,
+        normalize_date_range,
         range_value_to_date,
     )
+    from lib.tools import get_markdown_by_id
 except ModuleNotFoundError:
     print(
         "Could not import handler modules. Please run this script from the "
@@ -128,16 +127,6 @@ def build_parser() -> argparse.ArgumentParser:
         help="skip verifying that all results match the requested journal filter",
     )
     parser.add_argument(
-        "--enable-embeddings",
-        action="store_true",
-        help="re-enable embedding searches (off by default for lightweight runs)",
-    )
-    parser.add_argument(
-        "--require-vector-results",
-        action="store_true",
-        help="fail if no result includes embedding scores (implies --enable-embeddings)",
-    )
-    parser.add_argument(
         "--require-reranker",
         action="store_true",
         help="fail if reranker scores do not differ from fusion scores",
@@ -166,20 +155,21 @@ def summarize_row(row: dict, index: int, verbose: int) -> str:
     url = row.get("url")
     if url:
         parts.append(f"   URL: {url}")
-    pub_year = row.get("pub_date_year")
+    publish_date = row.get("publish_date")
     categories = row.get("categories") or []
     journal = row.get("journal")
-    if pub_year is not None:
-        parts.append(f"   Year: {pub_year}")
+    if publish_date:
+        parts.append(f"   Publish date: {publish_date}")
     if journal:
         parts.append(f"   Journal: {journal}")
     if categories:
         parts.append(f"   Categories: {', '.join(categories)}")
     if verbose:
         parts.append(
-            "   Scores: BM25(title/abstract/intro)="
-            f"{row.get('title_bm25_score')}/{row.get('abstract_bm25_score')}/{row.get('introduction_bm25_score')} "
-            f"fusion={row.get('fusion_score')}"
+            "   Scores: "
+            f"ii42={row.get('extended', {}).get('ii42_score')} "
+            f"fusion={row.get('extended', {}).get('fusion_score')} "
+            f"rank={row.get('extended', {}).get('rank_score')}"
         )
     if verbose > 1:
         parts.append(f"   Full row: {row}")
@@ -210,6 +200,8 @@ def determine_precision(raw_value: Optional[int]) -> Optional[str]:
 def get_bound_info(
     raw_value: Optional[int],
     normalized_value: Optional[int],
+    *,
+    is_start: bool,
 ) -> tuple[Optional[int], Optional[date], Optional[str]]:
     if not raw_value and not normalized_value:
         return None, None, None
@@ -218,7 +210,7 @@ def get_bound_info(
     bound_date: Optional[date] = None
     if normalized:
         try:
-            bound_date = range_value_to_date(normalized)
+            bound_date = range_value_to_date(normalized, is_start=is_start)
         except Exception:
             bound_date = None
     return normalized, bound_date, precision
@@ -236,6 +228,10 @@ def coerce_result_date(row: dict, key: str) -> Optional[date]:
         except ValueError:
             return None
     return None
+
+
+def coerce_publish_date(row: dict) -> Optional[date]:
+    return coerce_result_date(row, "publish_date")
 
 
 def ensure_date(value: Optional[date], fallback: Optional[date]) -> Optional[date]:
@@ -263,8 +259,6 @@ async def smoketest(
     assert_category: bool,
     assert_journal: bool,
     assert_markdown: bool,
-    enable_embeddings: bool,
-    require_vector_results: bool,
     require_reranker: bool,
     label: str,
 ) -> dict:
@@ -287,13 +281,22 @@ async def smoketest(
 
     raw_start_value = raw_date_start if raw_date_start is not None else date_start
     raw_end_value = raw_date_end if raw_date_end is not None else date_end
+    normalized_start_value = (
+        normalize_date_range(cfg.date_range_start, is_start=True)
+        if cfg.date_range_start
+        else 0
+    )
+    normalized_end_value = (
+        normalize_date_range(cfg.date_range_end, is_start=False)
+        if cfg.date_range_end
+        else 0
+    )
 
     query_summary = (
         f"label={label!r}, topic={topic!r}, max_results={max_results}, "
         f"categories={cfg.categories}, journal={cfg.journal}, "
         f"date_range=({cfg.date_range_start}, {cfg.date_range_end}), "
-        f"refresh={cfg.refresh}, embeddings_enabled={enable_embeddings}, "
-        f"require_reranker={require_reranker}"
+        f"refresh={cfg.refresh}, require_reranker={require_reranker}"
     )
 
     if verbosity:
@@ -306,10 +309,7 @@ async def smoketest(
     print(query_summary + "\n")
 
     results = await query_pubmed(
-        topic if enable_embeddings else {
-            'sentences': [],
-            'keywords': [topic],
-        },
+        topic,
         max_results=max_results,
         config=cfg,
         debug=verbosity > 1,
@@ -328,10 +328,14 @@ async def smoketest(
 
     failures = False
     normalized_start, start_date_obj, start_precision = get_bound_info(
-        raw_start_value, cfg.date_range_start
+        raw_start_value,
+        normalized_start_value,
+        is_start=True,
     )
     normalized_end, end_date_obj, end_precision = get_bound_info(
-        raw_end_value, cfg.date_range_end
+        raw_end_value,
+        normalized_end_value,
+        is_start=False,
     )
 
     print("=== Assertions ===")
@@ -344,17 +348,8 @@ async def smoketest(
             missing_day_precision = []
             day_precision_required = any(precision == "day" for precision in (start_precision, end_precision))
             for row in results:
-                first_day = coerce_result_date(row, "pub_date_first_day")
-                last_day = coerce_result_date(row, "pub_date_last_day")
-                row_year = row.get("pub_date_year")
-                if row_year and (first_day is None or last_day is None):
-                    try:
-                        fallback_first = date(row_year, 1, 1)
-                        fallback_last = date(row_year, 12, 31)
-                    except ValueError:
-                        fallback_first = fallback_last = None
-                    first_day = ensure_date(first_day, fallback_first)
-                    last_day = ensure_date(last_day, fallback_last)
+                first_day = coerce_publish_date(row)
+                last_day = first_day
                 if first_day is None or last_day is None:
                     missing_bounds.append(row)
                     continue
@@ -373,7 +368,7 @@ async def smoketest(
                     range_failures.append((row, first_day, last_day))
                     continue
 
-                raw_day_value = row.get("pub_date_day")
+                raw_day_value = first_day.day if first_day else 0
                 try:
                     normalized_day_value = int(raw_day_value)
                 except (TypeError, ValueError):
@@ -398,8 +393,8 @@ async def smoketest(
                     )
                     for row in missing_bounds[:5]:
                         print(
-                            f"   - id={row.get('id')} pub_date_year={row.get('pub_date_year')} "
-                            f"raw_first={row.get('pub_date_first_day')} raw_last={row.get('pub_date_last_day')}"
+                            f"   - id={row.get('id')} "
+                            f"publish_date={row.get('publish_date')}"
                         )
                 if missing_day_precision:
                     print(
@@ -408,8 +403,8 @@ async def smoketest(
                     )
                     for row in missing_day_precision[:5]:
                         print(
-                            f"   - id={row.get('id')} date_day={row.get('pub_date_day')} "
-                            f"span=({row.get('pub_date_first_day')}, {row.get('pub_date_last_day')})"
+                            f"   - id={row.get('id')} "
+                            f"publish_date={row.get('publish_date')}"
                         )
             else:
                 print(
@@ -417,13 +412,18 @@ async def smoketest(
                     f"({format_date(start_date_obj)} .. {format_date(end_date_obj)})"
                 )
                 sample = results[0]
-                first_day = coerce_result_date(sample, "pub_date_first_day")
+                first_day = coerce_publish_date(sample)
                 print(
                     f"   e.g. id={sample.get('id')} span=({format_date(first_day)}.."
-                    f"{format_date(coerce_result_date(sample, 'pub_date_last_day'))})"
+                    f"{format_date(first_day)})"
                 )
         # Legacy compatibility: also surface the set of years returned.
-        years = {row.get("pub_date_year") for row in results if row.get("pub_date_year") is not None}
+        years = {
+            published.year
+            for row in results
+            for published in [coerce_publish_date(row)]
+            if published is not None
+        }
         if years:
             print(f"   Result years observed: {sorted(years)}")
 
@@ -490,10 +490,7 @@ async def smoketest(
     # Sanity-check article metadata retrieval for the first result
     sample_id = str(results[0]["id"])
     try:
-        article_detail = await get_article_info_by_id(
-            sample_id,
-            id_type="pmcid",
-        )
+        article_detail = await get_pubmed_article_info_by_id(sample_id)
     except Exception as exc:
         print(f"❌ Article detail lookup failed for id={sample_id}: {exc}")
         raise SystemExit(1) from exc
@@ -522,7 +519,11 @@ async def smoketest(
 
     if assert_markdown:
         try:
-            markdown_blob = await get_article_markdown_by_id(sample_id)
+            _, markdown_blob = await get_markdown_by_id(
+                sample_id,
+                return_content=True,
+                fast=True,
+            )
         except Exception as exc:
             print(f"❌ Markdown lookup failed for id={sample_id}: {exc}")
             raise SystemExit(1) from exc
@@ -545,32 +546,15 @@ async def smoketest(
     else:
         print("⚠️  Markdown assertion skipped by flag.")
 
-    if require_vector_results:
-        vector_hits = [
-            row for row in results
-            if (
-                row.get("abstract_vector_distance") not in (None, MAX_DISTANCE)
-                or row.get("introduction_vector_distance") not in (None, MAX_DISTANCE)
-                or (row.get("abstract_vector_similarity") or 0) > 0
-                or (row.get("introduction_vector_similarity") or 0) > 0
-            )
-        ]
-        if not vector_hits:
-            print(
-                "❌ Vector assertion failed: no results populated embedding metrics. "
-                "Confirm the embedding backend is available and --enable-embeddings is set."
-            )
-            raise SystemExit(1)
-        print(
-            f"✅ Vector assertion passed: {len(vector_hits)} result(s) include embedding scores."
-        )
-
     if require_reranker:
         rerank_span = [
             row for row in results
-            if row.get("rank_score") is not None
-            and row.get("fusion_score") is not None
-            and abs((row["rank_score"] or 0) - (row["fusion_score"] or 0)) > 1e-6
+            if row.get("extended", {}).get("rank_score") is not None
+            and row.get("extended", {}).get("fusion_score") is not None
+            and abs(
+                (row["extended"]["rank_score"] or 0)
+                - (row["extended"]["fusion_score"] or 0)
+            ) > 1e-6
         ]
         if not rerank_span:
             print(
@@ -595,7 +579,6 @@ async def run_day_range_regression(
     verbosity: int,
     assert_year: bool,
     assert_markdown: bool,
-    enable_embeddings: bool,
 ) -> dict:
     print(
         "\n\n=== Running default day-range regression ==="
@@ -616,8 +599,6 @@ async def run_day_range_regression(
         assert_category=False,
         assert_journal=False,
         assert_markdown=assert_markdown,
-        enable_embeddings=enable_embeddings,
-        require_vector_results=False,
         require_reranker=False,
         label="day-range regression",
     )
@@ -628,7 +609,6 @@ async def run_month_range_regression(
     verbosity: int,
     assert_year: bool,
     assert_markdown: bool,
-    enable_embeddings: bool,
 ) -> dict:
     print(
         "\n\n=== Running default month-range regression ==="
@@ -649,8 +629,6 @@ async def run_month_range_regression(
         assert_category=False,
         assert_journal=False,
         assert_markdown=assert_markdown,
-        enable_embeddings=enable_embeddings,
-        require_vector_results=False,
         require_reranker=False,
         label="month-range regression",
     )
@@ -659,16 +637,23 @@ async def run_month_range_regression(
 def main(argv: Optional[list[str]] = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
-    # Default test configuration when no categories were supplied
-    categories = args.categories if args.categories else ["Insulin resistance"]
-    journals = args.journals if args.journals else ["Diabetes"]
     assert_year = not args.skip_assert_year
     assert_category = not args.skip_assert_category
     assert_journal = not args.skip_assert_journal
     assert_markdown = not args.skip_assert_markdown
-    enable_embeddings = args.enable_embeddings or args.require_vector_results
-    require_vector_results = args.require_vector_results
     require_reranker = args.require_reranker
+    # Default test configuration when no filters were supplied. If the
+    # assertion is disabled, do not silently add a corresponding filter.
+    categories = (
+        args.categories
+        if args.categories or not assert_category
+        else ["Insulin resistance"]
+    )
+    journals = (
+        args.journals
+        if args.journals or not assert_journal
+        else ["Diabetes"]
+    )
 
     async def runner() -> list[dict]:
         summaries: list[dict] = []
@@ -688,8 +673,6 @@ def main(argv: Optional[list[str]] = None) -> int:
                 assert_category=assert_category,
                 assert_journal=assert_journal,
                 assert_markdown=assert_markdown,
-                enable_embeddings=enable_embeddings,
-                require_vector_results=require_vector_results,
                 require_reranker=require_reranker,
                 label="primary query",
             )
@@ -702,7 +685,6 @@ def main(argv: Optional[list[str]] = None) -> int:
                     verbosity=args.verbose,
                     assert_year=assert_year,
                     assert_markdown=assert_markdown,
-                    enable_embeddings=enable_embeddings,
                 )
             )
         if assert_year and not args.skip_month_range_smoke:
@@ -712,7 +694,6 @@ def main(argv: Optional[list[str]] = None) -> int:
                     verbosity=args.verbose,
                     assert_year=assert_year,
                     assert_markdown=assert_markdown,
-                    enable_embeddings=enable_embeddings,
                 )
             )
 

@@ -1,79 +1,30 @@
+import calendar
 import json
-from datetime import date
-from typing import Any, Callable, Literal, Optional, Sequence
+from datetime import date, datetime
+from typing import Any, Callable, Literal, Mapping, Optional, Sequence
 
 from lib.db import build_phrase_query, execute_query, normalize_keywords
 
 
-def range_value_to_date(range_value: int) -> Optional[date]:
+def range_value_to_date(
+    range_value: int,
+    *,
+    is_start: bool,
+) -> Optional[date]:
     if not range_value:
         return None
     digits = f'{int(range_value):08d}'
     year = int(digits[:4])
-    month = int(digits[4:6])
-    day = int(digits[6:8])
+    raw_month = int(digits[4:6])
+    month = raw_month or (1 if is_start else 12)
+    raw_day = int(digits[6:8])
+    if raw_day:
+        day = raw_day
+    elif is_start:
+        day = 1
+    else:
+        day = calendar.monthrange(year, month)[1]
     return date(year, month, day)
-
-
-def hybrid_vector_component_sql(
-    distance_expr: str = 'vector_distance',
-    vector_sim_expr: str = 'vector_sim',
-    *,
-    full_distance: float,
-    zero_distance: float,
-) -> str:
-    full_distance_sql = f'{float(full_distance):.2f}'
-    zero_distance_sql = f'{float(zero_distance):.2f}'
-    return (
-        'COALESCE(\n'
-        '        (\n'
-        '            CASE\n'
-        f'                WHEN {distance_expr} <= {full_distance_sql}::real\n'
-        '                    THEN 1.0::double precision\n'
-        f'                WHEN {distance_expr} >= {zero_distance_sql}::real\n'
-        '                    THEN 0.0::double precision\n'
-        '                ELSE (\n'
-        f'                    {zero_distance_sql}::double precision\n'
-        f'                        - {distance_expr}::double precision\n'
-        '                ) / (\n'
-        f'                    {zero_distance_sql}::double precision\n'
-        f'                        - {full_distance_sql}::double precision\n'
-        '                )\n'
-        '            END\n'
-        '        ) * COALESCE(\n'
-        f'            SQRT({vector_sim_expr}),\n'
-        '            0.0::double precision\n'
-        '        ),\n'
-        '        0.0::double precision\n'
-        '        )'
-    )
-
-
-def hybrid_bm25_component_sql(
-    bm25_norm_expr: str = 'bm25_norm',
-    *,
-    weight: float,
-) -> str:
-    return (
-        f'{float(weight):.1f}::double precision * COALESCE('
-        f'{bm25_norm_expr}::double precision, '
-        '0.0::double precision)'
-    )
-
-
-def hybrid_semantic_score_sql(
-    vector_component_expr: str,
-    bm25_component_expr: str,
-    *,
-    semantic_score_max: float,
-) -> str:
-    return (
-        '(\n'
-        f'            ({vector_component_expr})\n'
-        f'                + ({bm25_component_expr})\n'
-        '        ) / '
-        f'{float(semantic_score_max):.1f}::double precision'
-    )
 
 
 def hybrid_linear_recency_score_sql(
@@ -102,15 +53,15 @@ def hybrid_linear_recency_score_sql(
 
 
 def hybrid_weighted_fusion_sql(
-    semantic_score_expr: str,
+    retrieval_score_expr: str,
     recency_score_expr: str,
     *,
-    semantic_weight: float,
+    retrieval_weight: float,
     recency_weight: float,
 ) -> str:
     return (
-        f'{float(semantic_weight):.2f}::double precision * '
-        f'({semantic_score_expr})\n'
+        f'{float(retrieval_weight):.2f}::double precision * '
+        f'({retrieval_score_expr})\n'
         f'                + {float(recency_weight):.2f}::double precision * '
         f'({recency_score_expr})'
     )
@@ -879,80 +830,6 @@ def build_reset_oai_progress_sql(
     """.strip()
 
 
-def build_upstream_gate_storage_statements(
-    *,
-    table_name: str,
-) -> list[str]:
-    return [
-        f"""
-        CREATE TABLE IF NOT EXISTS {table_name} (
-            lock_key TEXT PRIMARY KEY,
-            next_allowed_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
-            last_acquired_at TIMESTAMPTZ NULL,
-            updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
-            last_error_at TIMESTAMPTZ NULL,
-            last_error_message TEXT NULL,
-            last_owner TEXT NULL
-        )
-        """.strip(),
-        f"""
-        ALTER TABLE {table_name}
-        ADD COLUMN IF NOT EXISTS last_owner TEXT NULL
-        """.strip(),
-    ]
-
-
-def build_markdown_priority_queue_storage_statements(
-    *,
-    table_name: str,
-) -> list[str]:
-    return [
-        f"""
-        CREATE TABLE IF NOT EXISTS {table_name} (
-            unified_id TEXT PRIMARY KEY,
-            dataset TEXT NOT NULL,
-            requested_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
-            priority INTEGER NOT NULL DEFAULT 0,
-            CHECK (btrim(unified_id) <> ''),
-            CHECK (btrim(dataset) <> ''),
-            CHECK (priority >= 0)
-        )
-        """.strip(),
-        f"""
-        CREATE INDEX IF NOT EXISTS sys_md_queue__dataset_priority_requested__idx
-        ON {table_name} (dataset, priority, requested_at)
-        """.strip(),
-    ]
-
-
-def build_worker_claim_storage_statements(
-    *,
-    table_name: str,
-) -> list[str]:
-    return [
-        f"""
-        CREATE TABLE IF NOT EXISTS {table_name} (
-            task_key TEXT PRIMARY KEY,
-            task_type TEXT NOT NULL,
-            worker_id UUID NOT NULL,
-            claimed_until TIMESTAMPTZ NOT NULL,
-            created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
-            updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
-            CHECK (btrim(task_key) <> ''),
-            CHECK (btrim(task_type) <> '')
-        )
-        """.strip(),
-        f"""
-        CREATE INDEX IF NOT EXISTS sys_worker_claims__type_until__idx
-        ON {table_name} (task_type, claimed_until)
-        """.strip(),
-        f"""
-        CREATE INDEX IF NOT EXISTS sys_worker_claims__claimed_until__idx
-        ON {table_name} (claimed_until)
-        """.strip(),
-    ]
-
-
 def build_try_claim_worker_task_sql(
     *,
     table_name: str,
@@ -989,65 +866,6 @@ def build_release_worker_claim_sql(
         DELETE FROM {table_name}
         WHERE task_key = %s
           AND worker_id = %s::uuid
-    """.strip()
-
-
-def build_claim_preprocess_item_sql(
-    *,
-    item_table_name: str,
-    claim_table_name: str,
-    pk_field: str,
-) -> str:
-    task_key_expr = f"(%s || ':' || item.{pk_field}::text)"
-    return f"""
-        WITH candidate AS MATERIALIZED (
-            SELECT
-                item.{pk_field} AS id,
-                item.title,
-                item.abstract,
-                item.introduction,
-                {task_key_expr} AS claim_key
-            FROM {item_table_name} AS item
-            WHERE item.vector IS NULL
-              AND NOT EXISTS (
-                  SELECT 1
-                  FROM {claim_table_name} AS active_claim
-                  WHERE active_claim.task_key = {task_key_expr}
-                    AND active_claim.claimed_until > CURRENT_TIMESTAMP
-              )
-            ORDER BY item.updated_at ASC, item.{pk_field} ASC
-            LIMIT 1
-        ),
-        claimed AS (
-            INSERT INTO {claim_table_name} AS claims (
-                task_key,
-                task_type,
-                worker_id,
-                claimed_until
-            )
-            SELECT
-                candidate.claim_key,
-                %s,
-                %s::uuid,
-                CURRENT_TIMESTAMP + (%s * interval '1 second')
-            FROM candidate
-            ON CONFLICT (task_key) DO UPDATE
-            SET task_type = EXCLUDED.task_type,
-                worker_id = EXCLUDED.worker_id,
-                claimed_until = EXCLUDED.claimed_until,
-                updated_at = CURRENT_TIMESTAMP
-            WHERE claims.claimed_until <= CURRENT_TIMESTAMP
-               OR claims.worker_id = EXCLUDED.worker_id
-            RETURNING task_key
-        )
-        SELECT
-            candidate.id,
-            candidate.title,
-            candidate.abstract,
-            candidate.introduction,
-            candidate.claim_key
-        FROM candidate
-        JOIN claimed ON claimed.task_key = candidate.claim_key
     """.strip()
 
 
@@ -1294,44 +1112,6 @@ def build_delay_upstream_start_slot_sql(
     """.strip()
 
 
-def build_oai_progress_storage_statements(
-    *,
-    table_name: str,
-) -> list[str]:
-    return [
-        f"""
-        CREATE TABLE IF NOT EXISTS {table_name} (
-            worker TEXT PRIMARY KEY,
-            cursor_date DATE NOT NULL,
-            resumption_token TEXT NULL,
-            completed BOOLEAN NOT NULL DEFAULT FALSE,
-            last_attempt_at TIMESTAMPTZ NULL,
-            updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
-            CHECK (
-                resumption_token IS NULL
-                OR btrim(resumption_token) <> ''
-            )
-        )
-        """.strip(),
-        f"""
-        CREATE INDEX IF NOT EXISTS sys_oai__completed__idx
-        ON {table_name} (completed)
-        """.strip(),
-        f"""
-        CREATE INDEX IF NOT EXISTS sys_oai__cursor_date__idx
-        ON {table_name} (cursor_date)
-        """.strip(),
-        f"""
-        CREATE INDEX IF NOT EXISTS sys_oai__last_attempt_at__idx
-        ON {table_name} (last_attempt_at)
-        """.strip(),
-        f"""
-        CREATE INDEX IF NOT EXISTS sys_oai__updated_at__idx
-        ON {table_name} (updated_at)
-        """.strip(),
-    ]
-
-
 def build_load_oai_task_sql(
     *,
     table_name: str,
@@ -1414,53 +1194,6 @@ def build_mark_oai_completed_sql(
     """.strip()
 
 
-def build_sys_chunks_storage_statements(
-    *,
-    table_name: str,
-) -> list[str]:
-    return [
-        'CREATE EXTENSION IF NOT EXISTS vchord CASCADE',
-        f"""
-        CREATE TABLE IF NOT EXISTS {table_name} (
-            id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-            document_id TEXT NOT NULL,
-            chunk_id INTEGER NOT NULL,
-            content TEXT NOT NULL,
-            updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-        )
-        """.strip(),
-        f"""
-        ALTER TABLE {table_name}
-        ADD COLUMN IF NOT EXISTS vector rabitq8(256)
-        """.strip(),
-        f"""
-        DELETE FROM {table_name}
-        WHERE vector IS NULL
-        """.strip(),
-        f"""
-        ALTER TABLE {table_name}
-        ALTER COLUMN vector SET NOT NULL
-        """.strip(),
-        f"""
-        CREATE UNIQUE INDEX IF NOT EXISTS
-            sys_chunks__document_id_chunk_id__uidx
-        ON {table_name} (document_id, chunk_id)
-        """.strip(),
-        f"""
-        CREATE INDEX IF NOT EXISTS sys_chunks__document_id__idx
-        ON {table_name} (document_id)
-        """.strip(),
-        f"""
-        CREATE INDEX IF NOT EXISTS sys_chunks__chunk_id__idx
-        ON {table_name} (chunk_id)
-        """.strip(),
-        f"""
-        CREATE INDEX IF NOT EXISTS sys_chunks__updated_at__idx
-        ON {table_name} (updated_at)
-        """.strip(),
-    ]
-
-
 def build_get_chunk_readiness_stats_sql(
     *,
     table_name: str,
@@ -1480,14 +1213,12 @@ def build_upsert_document_chunk_sql(
         INSERT INTO {table_name} (
             document_id,
             chunk_id,
-            content,
-            vector
+            content
         )
-        VALUES (%s, %s, %s, quantize_to_rabitq8(%s::vector))
+        VALUES (%s, %s, %s)
         ON CONFLICT (document_id, chunk_id)
         DO UPDATE SET
             content = EXCLUDED.content,
-            vector = EXCLUDED.vector,
             updated_at = NOW()
     """.strip()
 
@@ -1501,94 +1232,6 @@ def build_delete_stale_document_chunks_sql(
         WHERE document_id = %s
           AND chunk_id >= %s
     """.strip()
-
-
-def build_session_schema_statements(
-    *,
-    session_table: str,
-    history_table: str,
-) -> dict[str, Any]:
-    return {
-        'extension': 'CREATE EXTENSION IF NOT EXISTS citext',
-        'tables': [
-            f"""
-            CREATE TABLE IF NOT EXISTS {session_table} (
-                id BIGSERIAL PRIMARY KEY,
-                session_id UUID NOT NULL UNIQUE,
-                topic public.citext NOT NULL,
-                token INTEGER NOT NULL DEFAULT 0,
-                created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
-                updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
-                CONSTRAINT agent_sessions_topic_length_check
-                    CHECK (char_length(topic::text) <= 140)
-            )
-            """.strip(),
-            f"""
-            CREATE TABLE IF NOT EXISTS {history_table} (
-                id BIGSERIAL PRIMARY KEY,
-                session_id UUID NOT NULL,
-                user_message TEXT NOT NULL,
-                agent_message TEXT NOT NULL,
-                token INTEGER NOT NULL DEFAULT 0,
-                created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
-                CONSTRAINT agent_history_session_id_fkey
-                    FOREIGN KEY (session_id)
-                    REFERENCES {session_table} (session_id)
-                    ON DELETE CASCADE
-            )
-            """.strip(),
-        ],
-        'triggers': [
-            """
-            CREATE OR REPLACE FUNCTION commons.touch_agent_sessions_updated_at()
-            RETURNS trigger
-            LANGUAGE plpgsql
-            AS $$
-            BEGIN
-                NEW.updated_at := clock_timestamp();
-                RETURN NEW;
-            END;
-            $$
-            """.strip(),
-            f"""
-            DO $$
-            BEGIN
-                IF NOT EXISTS (
-                    SELECT 1
-                    FROM pg_trigger
-                    WHERE tgname = 'trig_touch_agent_sessions'
-                      AND tgrelid = '{session_table}'::regclass
-                      AND NOT tgisinternal
-                ) THEN
-                    CREATE TRIGGER trig_touch_agent_sessions
-                    BEFORE UPDATE ON {session_table}
-                    FOR EACH ROW
-                    EXECUTE FUNCTION commons.touch_agent_sessions_updated_at();
-                END IF;
-            EXCEPTION
-                WHEN duplicate_object THEN
-                    NULL;
-            END;
-            $$;
-            """.strip(),
-        ],
-        'indexes': [
-            'CREATE INDEX IF NOT EXISTS agent_sessions__session_id__idx '
-            f'ON {session_table} (session_id)',
-            'CREATE INDEX IF NOT EXISTS agent_sessions__created_at__idx '
-            f'ON {session_table} (created_at)',
-            'CREATE INDEX IF NOT EXISTS agent_sessions__updated_at__idx '
-            f'ON {session_table} (updated_at)',
-            'CREATE INDEX IF NOT EXISTS agent_sessions__topic__idx '
-            f'ON {session_table} (topic)',
-            'CREATE INDEX IF NOT EXISTS agent_history__session_id__idx '
-            f'ON {history_table} (session_id)',
-            'CREATE INDEX IF NOT EXISTS agent_history__created_at__idx '
-            f'ON {history_table} (created_at)',
-            'CREATE INDEX IF NOT EXISTS agent_history__token__idx '
-            f'ON {history_table} (token)',
-        ],
-    }
 
 
 def build_create_session_sql(
@@ -1679,112 +1322,134 @@ def build_get_chat_history_sql(
     """.strip()
 
 
-def build_usage_storage_statements(
+def build_upsert_agent_task_sql(
     *,
-    usage_table: str,
-    limits_table: str,
-) -> list[str]:
-    return [
-        'CREATE SCHEMA IF NOT EXISTS commons',
-        f"""
-        CREATE TABLE IF NOT EXISTS {usage_table} (
-            user_sub text NOT NULL,
-            period_start date NOT NULL,
-            search_requests integer NOT NULL DEFAULT 0,
-            search_tokens bigint NOT NULL DEFAULT 0,
-            a2a_messages integer NOT NULL DEFAULT 0,
-            a2a_tokens bigint NOT NULL DEFAULT 0,
-            updated_at timestamptz NOT NULL DEFAULT now(),
-            PRIMARY KEY (user_sub, period_start),
-            CONSTRAINT user_usage_search_requests_nonnegative
-                CHECK (search_requests >= 0),
-            CONSTRAINT user_usage_search_tokens_nonnegative
-                CHECK (search_tokens >= 0),
-            CONSTRAINT user_usage_a2a_messages_nonnegative
-                CHECK (a2a_messages >= 0),
-            CONSTRAINT user_usage_a2a_tokens_nonnegative
-                CHECK (a2a_tokens >= 0)
+    table_name: str,
+) -> str:
+    return f"""
+        INSERT INTO {table_name} (
+            owner,
+            task_id,
+            context_id,
+            status,
+            last_updated,
+            task_data
         )
-        """.strip(),
-        f"""
-        CREATE INDEX IF NOT EXISTS user_usage__period_start__idx
-        ON {usage_table} (period_start)
-        """.strip(),
-        f"""
-        CREATE TABLE IF NOT EXISTS {limits_table} (
-            user_sub text PRIMARY KEY,
-            plan_code text NOT NULL DEFAULT 'free',
-            search_request_limit integer,
-            search_token_limit bigint,
-            a2a_message_limit integer,
-            a2a_token_limit bigint,
-            updated_at timestamptz NOT NULL DEFAULT now(),
-            CONSTRAINT user_usage_limits_search_request_limit_positive
-                CHECK (
-                    search_request_limit IS NULL
-                    OR search_request_limit >= 0
-                ),
-            CONSTRAINT user_usage_limits_search_token_limit_positive
-                CHECK (
-                    search_token_limit IS NULL
-                    OR search_token_limit >= 0
-                ),
-            CONSTRAINT user_usage_limits_a2a_message_limit_positive
-                CHECK (
-                    a2a_message_limit IS NULL
-                    OR a2a_message_limit >= 0
-                ),
-            CONSTRAINT user_usage_limits_a2a_token_limit_positive
-                CHECK (
-                    a2a_token_limit IS NULL
-                    OR a2a_token_limit >= 0
-                )
-        )
-        """.strip(),
-        """
-        CREATE OR REPLACE FUNCTION commons.touch_user_usage_updated_at()
-        RETURNS TRIGGER AS $$
-        BEGIN
-            NEW.updated_at := now();
-            RETURN NEW;
-        END;
-        $$ LANGUAGE plpgsql
-        """.strip(),
-        f"""
-        DO $$
-        BEGIN
-            IF NOT EXISTS (
-                SELECT 1
-                FROM pg_trigger
-                WHERE tgname = 'trig_touch_user_usage'
-                  AND tgrelid = '{usage_table}'::regclass
-                  AND NOT tgisinternal
-            ) THEN
-                CREATE TRIGGER trig_touch_user_usage
-                BEFORE UPDATE ON {usage_table}
-                FOR EACH ROW
-                EXECUTE FUNCTION commons.touch_user_usage_updated_at();
-            END IF;
-        END $$;
-        """.strip(),
-        f"""
-        DO $$
-        BEGIN
-            IF NOT EXISTS (
-                SELECT 1
-                FROM pg_trigger
-                WHERE tgname = 'trig_touch_user_usage_limits'
-                  AND tgrelid = '{limits_table}'::regclass
-                  AND NOT tgisinternal
-            ) THEN
-                CREATE TRIGGER trig_touch_user_usage_limits
-                BEFORE UPDATE ON {limits_table}
-                FOR EACH ROW
-                EXECUTE FUNCTION commons.touch_user_usage_updated_at();
-            END IF;
-        END $$;
-        """.strip(),
-    ]
+        VALUES (%s, %s, %s, %s, %s, %s)
+        ON CONFLICT (owner, task_id)
+        DO UPDATE SET
+            context_id = EXCLUDED.context_id,
+            status = EXCLUDED.status,
+            last_updated = EXCLUDED.last_updated,
+            task_data = EXCLUDED.task_data,
+            updated_at = NOW()
+    """.strip()
+
+
+def build_get_agent_task_sql(
+    *,
+    table_name: str,
+) -> str:
+    return f"""
+        SELECT task_data
+        FROM {table_name}
+        WHERE owner = %s AND task_id = %s
+    """.strip()
+
+
+def build_delete_agent_task_sql(
+    *,
+    table_name: str,
+) -> str:
+    return f"""
+        DELETE FROM {table_name}
+        WHERE owner = %s AND task_id = %s
+    """.strip()
+
+
+def _build_agent_task_filters(
+    *,
+    owner: str,
+    context_id: str | None,
+    status: int | None,
+    timestamp_after: datetime | None,
+) -> tuple[list[str], list[Any]]:
+    clauses = ['owner = %s']
+    values: list[Any] = [owner]
+    if context_id is not None:
+        clauses.append('context_id = %s')
+        values.append(context_id)
+    if status is not None:
+        clauses.append('status = %s')
+        values.append(status)
+    if timestamp_after is not None:
+        clauses.append('last_updated >= %s')
+        values.append(timestamp_after)
+    return clauses, values
+
+
+def build_count_agent_tasks_sql(
+    *,
+    table_name: str,
+    owner: str,
+    context_id: str | None,
+    status: int | None,
+    timestamp_after: datetime | None,
+) -> tuple[str, tuple[Any, ...]]:
+    clauses, values = _build_agent_task_filters(
+        owner=owner,
+        context_id=context_id,
+        status=status,
+        timestamp_after=timestamp_after,
+    )
+    sql = f"""
+        SELECT COUNT(*)::int AS total_size
+        FROM {table_name}
+        WHERE {' AND '.join(clauses)}
+    """.strip()
+    return sql, tuple(values)
+
+
+def build_list_agent_tasks_sql(
+    *,
+    table_name: str,
+    owner: str,
+    context_id: str | None,
+    status: int | None,
+    timestamp_after: datetime | None,
+    page_task_id: str | None,
+    page_timestamp: datetime | None,
+    limit: int,
+) -> tuple[str, tuple[Any, ...]]:
+    clauses, values = _build_agent_task_filters(
+        owner=owner,
+        context_id=context_id,
+        status=status,
+        timestamp_after=timestamp_after,
+    )
+    if page_task_id is not None:
+        if page_timestamp is None:
+            clauses.append('last_updated IS NULL AND task_id <= %s')
+            values.append(page_task_id)
+        else:
+            clauses.append(
+                '((last_updated = %s AND task_id <= %s) '
+                'OR last_updated < %s OR last_updated IS NULL)'
+            )
+            values.extend([
+                page_timestamp,
+                page_task_id,
+                page_timestamp,
+            ])
+    values.append(limit)
+    sql = f"""
+        SELECT task_id, task_data
+        FROM {table_name}
+        WHERE {' AND '.join(clauses)}
+        ORDER BY last_updated DESC NULLS LAST, task_id DESC
+        LIMIT %s
+    """.strip()
+    return sql, tuple(values)
 
 
 def build_get_usage_plan_sql(
@@ -1831,43 +1496,6 @@ def build_increment_usage_sql(
             a2a_tokens = usage.a2a_tokens + EXCLUDED.a2a_tokens
         RETURNING search_requests, search_tokens, a2a_messages, a2a_tokens
     """.strip()
-
-
-def build_api_key_storage_statements(
-    *,
-    table_name: str,
-) -> list[str]:
-    return [
-        'CREATE EXTENSION IF NOT EXISTS pgcrypto',
-        'CREATE SCHEMA IF NOT EXISTS commons',
-        f"""
-        CREATE TABLE IF NOT EXISTS {table_name} (
-            id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-            user_sub text NOT NULL,
-            key_prefix varchar(32) NOT NULL,
-            key_hash text NOT NULL,
-            created_at timestamptz NOT NULL DEFAULT now(),
-            last_used_at timestamptz,
-            revoked_at timestamptz,
-            CONSTRAINT user_keys_key_prefix_key UNIQUE (key_prefix),
-            CONSTRAINT user_keys_revoked_after_created
-                CHECK (revoked_at IS NULL OR revoked_at >= created_at)
-        )
-        """.strip(),
-        f"""
-        CREATE INDEX IF NOT EXISTS user_keys__user_sub__idx
-        ON {table_name} (user_sub)
-        """.strip(),
-        f"""
-        CREATE INDEX IF NOT EXISTS user_keys__active__idx
-        ON {table_name} (user_sub)
-        WHERE revoked_at IS NULL
-        """.strip(),
-        f"""
-        CREATE INDEX IF NOT EXISTS user_keys__key_prefix__idx
-        ON {table_name} (key_prefix)
-        """.strip(),
-    ]
 
 
 def build_insert_api_key_sql(
@@ -1940,6 +1568,15 @@ def build_resolve_policy_doc_id_sql(
     """.strip()
 
 
+POLICY_DOCUMENT_URL_SQL = """
+COALESCE(NULLIF(d.extras->>'url',''),
+         NULLIF(d.version_extras->>'source_url',''),
+         NULLIF(d.version_extras->>'url',''),
+         NULLIF(d.version_extras->>'canonical_url',''),
+         NULLIF(d.work_extras->>'canonical_url',''))
+""".strip()
+
+
 def build_fetch_policy_document_sql(
     *,
     doc_table: str,
@@ -1980,6 +1617,8 @@ def build_fetch_policy_document_sql(
                fc.content AS chunk_content,
                fc.content_chars,
                src.homepage_url AS source_homepage,
+               d.language,
+               {POLICY_DOCUMENT_URL_SQL} AS document_url,
                {text_content_select}
         FROM {doc_table} AS d
         LEFT JOIN {jurisdiction_table} AS j ON j.id = d.jurisdiction_id
@@ -2026,18 +1665,13 @@ def build_fetch_policy_chunks_sql(
 def build_policy_knowledge_cutoff_sql(
     *,
     doc_table: str,
-    published_at_sql: str,
 ) -> str:
+    # Use the ordinary date index before converting a single scalar value.
+    # Effective/as-of dates are different legal facts, not publication dates.
+    published_at_sql = build_policy_publish_date_as_date_sql('latest')
     return f"""
-        SELECT MAX(
-            coalesce(
-                as_of_date,
-                effective_from,
-                {published_at_sql},
-                authored_at
-            )
-        ) AS cutoff
-        FROM {doc_table}
+        SELECT {published_at_sql} AS cutoff
+        FROM (SELECT MAX(publish_date) AS publish_date FROM {doc_table}) AS latest
     """.strip()
 
 
@@ -2054,21 +1688,54 @@ def build_update_document_intro_sql(
     """.strip()
 
 
-def build_update_document_vector_sql(
-    *,
-    table_name: str,
-    id_column: str,
-) -> str:
-    return f"""
-        UPDATE {table_name}
-        SET vector = quantize_to_rabitq8(%s::vector),
-            updated_at = CURRENT_TIMESTAMP
-        WHERE {id_column} = %s
-    """.strip()
-
-
 def _build_hybrid_query_text(keywords: Sequence[str]) -> str:
-    return ' '.join(normalize_keywords(keywords))
+    return ', '.join(normalize_keywords(keywords))
+
+
+def _jsonb_param(value: Mapping[str, Any]) -> str:
+    return json.dumps(value, separators=(',', ':'))
+
+
+def _ilike_patterns(values: Sequence[str]) -> list[str]:
+    return [f'%{value}%' for value in values if value]
+
+
+def _range_filter(
+    start: Optional[int],
+    end: Optional[int],
+) -> Optional[dict[str, int]]:
+    bounds: dict[str, int] = {}
+    if start:
+        bounds['gte'] = int(start)
+    if end:
+        bounds['lte'] = int(end)
+    return bounds or None
+
+
+def _build_arxiv_ii42_filters(
+    *,
+    categories: list[str],
+    organizations: list[str],
+    date_range_start: int,
+    date_range_end: int,
+    min_date_range: int,
+    max_date_range: int,
+) -> dict[str, Any]:
+    filters: dict[str, Any] = {}
+    if (
+        date_range_start != min_date_range
+        or date_range_end != max_date_range
+    ):
+        date_filter = _range_filter(date_range_start, date_range_end)
+        if date_filter:
+            filters['publish_date'] = {'range': date_filter}
+    category_patterns = _ilike_patterns(categories)
+    if category_patterns:
+        filters['categories'] = {'ilike_any': category_patterns}
+    organization_patterns = _ilike_patterns(organizations)
+    if organization_patterns:
+        filters['organizations'] = {'ilike_any': organization_patterns}
+    return filters
 
 
 def build_arxiv_filter_sql(
@@ -2130,24 +1797,27 @@ def _build_arxiv_recency_score_sql(
     )
 
 
+def _ii42_score_norm_sql(
+    score_expr: str = 'docs.ii42_score',
+    max_expr: str = 'max_scores.max_ii42_score',
+) -> str:
+    return (
+        f'CASE WHEN {max_expr} > 0.0::real '
+        f'THEN COALESCE({score_expr}, 0.0::real) / {max_expr} '
+        'ELSE 0.0::real END'
+    )
+
+
 def build_hybrid_search_arxiv_sql(
     *,
     table_name: str,
-    vector_column: str,
-    bm25_index_name: str,
-    bm25_fields: list[str],
-    bm25_field_weights: list[float],
-    vector_candidate_k: int,
-    bm25_candidate_k: int,
-    hybrid_vector_component_sql: str,
-    hybrid_bm25_component_sql: str,
-    vector_only_sim_sql: str,
-    vector_only_component_sql: str,
-    semantic_score_max: float,
-    semantic_weight: float,
+    ii42_index_name: str,
+    ii42_fields: list[str],
+    ii42_field_weights: list[float],
+    ii42_candidate_k: int,
+    retrieval_weight: float,
     recency_weight: float,
     recency_window_days: int,
-    vector: Optional[str],
     keywords: Sequence[str],
     categories: list[str],
     organizations: list[str],
@@ -2165,334 +1835,106 @@ def build_hybrid_search_arxiv_sql(
         min_date_range=min_date_range,
         max_date_range=max_date_range,
     )
-    filter_clause = f'WHERE {filter_sql}' if filter_sql else ''
     query_text = _build_hybrid_query_text(keywords)
-    has_vector = bool(vector)
-    has_bm25 = bool(query_text)
     limit = max(int(final_k or 0), 1)
-    vector_limit = max(int(vector_candidate_k or 0), limit)
-    filter_candidate_limit = max(
-        vector_limit,
-        int(bm25_candidate_k or 0),
-        limit,
-    )
-    filter_candidates_sql = ''
-    filter_candidates_union_sql = ''
-    if filter_sql:
-        filter_candidates_sql = f""",
-        filter_candidates AS MATERIALIZED (
-            SELECT arxiv.id
-            FROM {table_name} AS arxiv
-            WHERE {filter_sql}
-            ORDER BY arxiv.publish_date DESC NULLS LAST,
-                arxiv.citation_count DESC NULLS LAST,
-                arxiv.id DESC
-            LIMIT {filter_candidate_limit}
-        )"""
-        filter_candidates_union_sql = """
-            UNION
-            SELECT id FROM filter_candidates"""
-    filter_candidate_values = tuple(filter_values) if filter_sql else ()
-    filtered_values = tuple(filter_values)
+    candidate_k = max(int(ii42_candidate_k or 0), limit)
 
-    if has_vector and has_bm25:
-        sql = f"""WITH params AS (
+    if query_text:
+        ii42_filters = _build_arxiv_ii42_filters(
+            categories=categories,
+            organizations=organizations,
+            date_range_start=date_range_start,
+            date_range_end=date_range_end,
+            min_date_range=min_date_range,
+            max_date_range=max_date_range,
+        )
+        ii42_norm_sql = _ii42_score_norm_sql()
+        if ii42_filters:
+            candidate_sql = f"""WITH params AS (
             SELECT
-                %s::text AS bm25_query,
+                %s::text AS query_text,
                 %s::text[] AS field_names,
                 %s::real[] AS field_weights,
-                %s::int4 AS vector_candidate_k,
-                %s::int4 AS bm25_candidate_k,
-                %s::int4 AS final_k
+                %s::jsonb AS filters
         ),
-        query_vector AS (
-            SELECT quantize_to_rabitq8(%s::vector) AS qv
-        ),
-        vector_candidates AS (
-            SELECT
-                arxiv.id,
-                (
-                    arxiv.{vector_column}
-                    <-> (SELECT qv FROM query_vector)
-                )::real
-                    AS vector_distance
-            FROM {table_name} AS arxiv
-            WHERE arxiv.{vector_column} IS NOT NULL
-            ORDER BY arxiv.{vector_column} <-> (SELECT qv FROM query_vector)
-            LIMIT {vector_limit}
-        ),
-        bm25_candidates AS (
-            SELECT
-                arxiv.id,
-                h.score AS bm25_score
-            FROM params AS p
-            CROSS JOIN LATERAL psql_bm25s_field_aware_query(
-                '{bm25_index_name}'::regclass,
-                p.bm25_query,
-                p.field_names,
-                p.field_weights,
-                p.bm25_candidate_k
-            ) AS h
-            JOIN {table_name} AS arxiv ON arxiv.ctid = h.ctid
-        ){filter_candidates_sql},
-        candidate_pool AS (
-            SELECT id FROM vector_candidates
-            UNION
-            SELECT id FROM bm25_candidates
-            {filter_candidates_union_sql}
-        ),
-        filtered_docs AS (
-            SELECT arxiv.id, arxiv.publish_date
-            FROM candidate_pool AS pool
-            JOIN {table_name} AS arxiv ON arxiv.id = pool.id
-            {filter_clause}
-        ),
-        pool_max AS (
-            SELECT COALESCE(
-                MAX(b.bm25_score),
-                0.0::real
-            ) AS max_bm25_score
-            FROM filtered_docs AS docs
-            LEFT JOIN bm25_candidates AS b ON b.id = docs.id
-        ),
-        scored AS (
-            SELECT
-                docs.id,
-                docs.publish_date,
-                v.vector_distance,
-                COALESCE(b.bm25_score, 0.0::real)
-                    AS bm25_score,
-                GREATEST(
-                    0.0::double precision,
-                    1.0::double precision
-                        - (
-                            (
-                                v.vector_distance::double precision
-                                * v.vector_distance::double precision
-                            ) / 2.0::double precision
-                        )
-                ) AS vector_sim,
-                CASE
-                    WHEN max_scores.max_bm25_score > 0.0::real
-                        THEN COALESCE(
-                            b.bm25_score,
-                            0.0::real
-                        ) / max_scores.max_bm25_score
-                    ELSE 0.0::real
-                END AS bm25_norm
-            FROM filtered_docs AS docs
-            LEFT JOIN vector_candidates AS v ON v.id = docs.id
-            LEFT JOIN bm25_candidates AS b ON b.id = docs.id
-            CROSS JOIN pool_max AS max_scores
-        )
-        SELECT
-            scored.id,
-            scored.vector_distance,
-            scored.bm25_score,
-            scored.vector_sim,
-            scored.bm25_norm,
-            (
-                {hybrid_weighted_fusion_sql(
-                    hybrid_semantic_score_sql(
-                        hybrid_vector_component_sql,
-                        hybrid_bm25_component_sql,
-                        semantic_score_max=semantic_score_max,
-                    ),
-                    _build_arxiv_recency_score_sql(
-                        'scored.publish_date',
-                        window_days=recency_window_days,
-                    ),
-                    semantic_weight=semantic_weight,
-                    recency_weight=recency_weight,
-                )}
-            ) AS fusion_score
-        FROM scored
-        ORDER BY fusion_score DESC, scored.id
-        LIMIT {limit}"""
-        values = (
-            query_text,
-            bm25_fields,
-            bm25_field_weights,
-            vector_candidate_k,
-            bm25_candidate_k,
-            limit,
-            vector,
-            *filter_candidate_values,
-            *filtered_values,
-        )
-        return sql, values
-
-    if has_bm25:
-        sql = f"""WITH params AS (
-            SELECT
-                %s::text AS bm25_query,
-                %s::text[] AS field_names,
-                %s::real[] AS field_weights,
-                %s::int4 AS bm25_candidate_k,
-                %s::int4 AS final_k
-        ),
-        bm25_candidates AS (
-            SELECT
-                arxiv.id,
-                h.score AS bm25_score
-            FROM params AS p
-            CROSS JOIN LATERAL psql_bm25s_field_aware_query(
-                '{bm25_index_name}'::regclass,
-                p.bm25_query,
-                p.field_names,
-                p.field_weights,
-                p.bm25_candidate_k
-            ) AS h
-            JOIN {table_name} AS arxiv ON arxiv.ctid = h.ctid
-        ){filter_candidates_sql},
-        candidate_pool AS (
-            SELECT id FROM bm25_candidates
-            {filter_candidates_union_sql}
-        ),
-        filtered_docs AS (
+        ii42_candidates AS MATERIALIZED (
             SELECT
                 arxiv.id,
                 arxiv.publish_date,
-                COALESCE(candidates.bm25_score, 0.0::real)
-                    AS bm25_score
-            FROM candidate_pool AS pool
-            JOIN {table_name} AS arxiv ON arxiv.id = pool.id
-            LEFT JOIN bm25_candidates AS candidates
-                ON candidates.id = pool.id
-            {filter_clause}
-        ),
+                hits.score AS ii42_score
+            FROM params
+            CROSS JOIN LATERAL ii42_query(
+                '{ii42_index_name}'::regclass,
+                params.query_text,
+                params.field_names,
+                params.field_weights,
+                params.filters,
+                {candidate_k}::int4
+            ) AS hits
+            JOIN {table_name} AS arxiv ON arxiv.ctid = hits.ctid
+        )"""
+            values = (
+                query_text,
+                ii42_fields,
+                ii42_field_weights,
+                _jsonb_param(ii42_filters),
+            )
+        else:
+            candidate_sql = f"""WITH ii42_candidates AS MATERIALIZED (
+            SELECT
+                arxiv.id,
+                arxiv.publish_date,
+                ii42_query(
+                    '{ii42_index_name}'::regclass,
+                    %s::text,
+                    %s::text[],
+                    %s::real[]
+                ) AS ii42_score
+            FROM {table_name} AS arxiv
+            ORDER BY ii42_score DESC
+            LIMIT {candidate_k}
+        )"""
+            values = (
+                query_text,
+                ii42_fields,
+                ii42_field_weights,
+            )
+        sql = f"""{candidate_sql},
         pool_max AS (
             SELECT COALESCE(
-                MAX(bm25_score),
+                MAX(ii42_score),
                 0.0::real
-            ) AS max_bm25_score
-            FROM filtered_docs
+            ) AS max_ii42_score
+            FROM ii42_candidates
         )
         SELECT
             docs.id,
-            NULL::real AS vector_distance,
-            docs.bm25_score,
-            0.0::double precision AS vector_sim,
-            CASE
-                WHEN max_scores.max_bm25_score > 0.0::real
-                    THEN docs.bm25_score
-                        / max_scores.max_bm25_score
-                ELSE 0.0::real
-            END AS bm25_norm,
+            docs.ii42_score,
+            {ii42_norm_sql} AS ii42_norm,
             (
                 {hybrid_weighted_fusion_sql(
-                    hybrid_semantic_score_sql(
-                        '0.0::double precision',
-                        'CASE\n'
-                        '                    WHEN max_scores.max_bm25_score > 0.0::real\n'
-                        '                        THEN docs.bm25_score\n'
-                        '                            / max_scores.max_bm25_score\n'
-                        '                    ELSE 0.0::real\n'
-                        '                END',
-                        semantic_score_max=semantic_score_max,
-                    ),
+                    ii42_norm_sql,
                     _build_arxiv_recency_score_sql(
                         'docs.publish_date',
                         window_days=recency_window_days,
                     ),
-                    semantic_weight=semantic_weight,
+                    retrieval_weight=retrieval_weight,
                     recency_weight=recency_weight,
                 )}
             ) AS fusion_score
-        FROM filtered_docs AS docs
+        FROM ii42_candidates AS docs
         CROSS JOIN pool_max AS max_scores
         ORDER BY fusion_score DESC, docs.id
         LIMIT {limit}"""
-        values = (
-            query_text,
-            bm25_fields,
-            bm25_field_weights,
-            bm25_candidate_k,
-            limit,
-            *filter_candidate_values,
-            *filtered_values,
-        )
-        return sql, values
-
-    if has_vector:
-        sql = f"""WITH params AS (
-            SELECT
-                %s::int4 AS vector_candidate_k,
-                %s::int4 AS final_k
-        ),
-        query_vector AS (
-            SELECT quantize_to_rabitq8(%s::vector) AS qv
-        ),
-        vector_candidates AS (
-            SELECT
-                arxiv.id,
-                (
-                    arxiv.{vector_column}
-                    <-> (SELECT qv FROM query_vector)
-                )::real
-                    AS vector_distance
-            FROM {table_name} AS arxiv
-            WHERE arxiv.{vector_column} IS NOT NULL
-            ORDER BY arxiv.{vector_column} <-> (SELECT qv FROM query_vector)
-            LIMIT {vector_limit}
-        ){filter_candidates_sql},
-        candidate_pool AS (
-            SELECT id FROM vector_candidates
-            {filter_candidates_union_sql}
-        ),
-        filtered_docs AS (
-            SELECT
-                arxiv.id,
-                arxiv.publish_date,
-                candidates.vector_distance
-            FROM candidate_pool AS pool
-            JOIN {table_name} AS arxiv ON arxiv.id = pool.id
-            LEFT JOIN vector_candidates AS candidates
-                ON candidates.id = pool.id
-            {filter_clause}
-        )
-        SELECT
-            docs.id,
-            docs.vector_distance,
-            0.0::real AS bm25_score,
-            {vector_only_sim_sql} AS vector_sim,
-            0.0::real AS bm25_norm,
-            (
-                {hybrid_weighted_fusion_sql(
-                    hybrid_semantic_score_sql(
-                        vector_only_component_sql,
-                        '0.0::double precision',
-                        semantic_score_max=semantic_score_max,
-                    ),
-                    _build_arxiv_recency_score_sql(
-                        'docs.publish_date',
-                        window_days=recency_window_days,
-                    ),
-                    semantic_weight=semantic_weight,
-                    recency_weight=recency_weight,
-                )}
-            ) AS fusion_score
-        FROM filtered_docs AS docs
-        ORDER BY fusion_score DESC, docs.id
-        LIMIT {limit}"""
-        values = (
-            vector_candidate_k,
-            limit,
-            vector,
-            *filter_candidate_values,
-            *filtered_values,
-        )
         return sql, values
 
     sql = f"""SELECT
         arxiv.id,
-        NULL::real AS vector_distance,
-        0.0::real AS bm25_score,
-        0.0::double precision AS vector_sim,
-        0.0::real AS bm25_norm,
+        0.0::real AS ii42_score,
+        0.0::real AS ii42_norm,
         0.0::double precision AS fusion_score
         FROM {table_name} AS arxiv
-        {filter_clause}
+        {'WHERE ' + filter_sql if filter_sql else ''}
         ORDER BY arxiv.publish_date DESC NULLS LAST,
             arxiv.citation_count DESC NULLS LAST,
             arxiv.id DESC
@@ -2562,10 +2004,8 @@ def build_enriched_arxiv_search_sql(
             COALESCE(arxiv.introduction, '') AS introduction,
             arxiv.orgs_ror,
             arxiv.orgs_nk,
-            hybrid.vector_distance,
-            hybrid.bm25_score,
-            hybrid.vector_sim,
-            hybrid.bm25_norm,
+            hybrid.ii42_score,
+            hybrid.ii42_norm,
             hybrid.fusion_score,
             hybrid.search_ordinal
         FROM hybrid_ranked AS hybrid
@@ -2631,10 +2071,8 @@ def build_enriched_arxiv_search_sql(
         base.orgs_ror,
         base.orgs_nk,
         COALESCE(orgs.organizations, ARRAY[]::text[]) AS organizations,
-        base.vector_distance,
-        base.bm25_score,
-        base.vector_sim,
-        base.bm25_norm,
+        base.ii42_score,
+        base.ii42_norm,
         base.fusion_score
     FROM enriched_base AS base
     LEFT JOIN orgs ON orgs.id = base.id
@@ -2650,15 +2088,12 @@ def build_pubmed_filter_sql(
     date_range_end: int,
     date_range_start_precision: Optional[str],
     date_range_end_precision: Optional[str],
-    publish_date_start_sql: Callable[[str], str],
-    publish_date_end_sql: Callable[[str], str],
-    publish_date_day_sql: Callable[[str], str],
     article_alias: str = 'base',
 ) -> tuple[str, list[Any]]:
     filters: list[str] = []
     values: list[Any] = []
-    start_date = range_value_to_date(date_range_start)
-    end_date = range_value_to_date(date_range_end)
+    start_date = range_value_to_date(date_range_start, is_start=True)
+    end_date = range_value_to_date(date_range_end, is_start=False)
     if start_date or end_date:
         if start_date and end_date and start_date > end_date:
             raise ValueError(
@@ -2673,12 +2108,16 @@ def build_pubmed_filter_sql(
             filters.append(f'{article_alias}.publish_date BETWEEN %s AND %s')
             values.extend([date_range_start, date_range_end])
         else:
-            publish_date_expr = f'{article_alias}.publish_date'
-            filters.append(
-                f'{publish_date_end_sql(publish_date_expr)} >= %s '
-                f'AND {publish_date_start_sql(publish_date_expr)} <= %s'
-            )
-            values.extend([start_date or date.min, end_date or date.max])
+            if start_date:
+                filters.append(
+                    f'{article_alias}.publish_date_end_bound >= %s'
+                )
+                values.append(int(start_date.strftime('%Y%m%d')))
+            if end_date:
+                filters.append(
+                    f'{article_alias}.publish_date_start_bound <= %s'
+                )
+                values.append(int(end_date.strftime('%Y%m%d')))
             requires_day_precision = any(
                 precision == 'day'
                 for precision in (
@@ -2687,9 +2126,7 @@ def build_pubmed_filter_sql(
                 )
             )
             if requires_day_precision:
-                filters.append(
-                    f'{publish_date_day_sql(publish_date_expr)} <> 0'
-                )
+                filters.append(f'{article_alias}.publish_date_has_day IS TRUE')
     if categories:
         filters.append(f'cardinality({article_alias}.categories) > 0')
         filters.append(
@@ -2706,6 +2143,58 @@ def build_pubmed_filter_sql(
         )
         values.extend([f'%{name}%' for name in journals])
     return ' AND '.join(filters) if filters else 'TRUE', values
+
+
+def _build_pubmed_ii42_filters(
+    *,
+    categories: list[str],
+    journals: list[str],
+    date_range_start: int,
+    date_range_end: int,
+    date_range_start_precision: Optional[str],
+    date_range_end_precision: Optional[str],
+) -> dict[str, Any]:
+    filters: dict[str, Any] = {}
+    start_date = range_value_to_date(date_range_start, is_start=True)
+    end_date = range_value_to_date(date_range_end, is_start=False)
+    if start_date or end_date:
+        if start_date and end_date and start_date > end_date:
+            raise ValueError(
+                'date_range_start must be less than or equal to date_range_end'
+            )
+        if (
+            start_date
+            and end_date
+            and date_range_start_precision == 'day'
+            and date_range_end_precision == 'day'
+        ):
+            filters['publish_date'] = {
+                'range': {
+                    'gte': int(date_range_start),
+                    'lte': int(date_range_end),
+                },
+            }
+        else:
+            if start_date:
+                filters['publish_date_end_bound'] = {
+                    'range': {'gte': int(start_date.strftime('%Y%m%d'))},
+                }
+            if end_date:
+                filters['publish_date_start_bound'] = {
+                    'range': {'lte': int(end_date.strftime('%Y%m%d'))},
+                }
+            if 'day' in {
+                date_range_start_precision,
+                date_range_end_precision,
+            }:
+                filters['publish_date_has_day'] = {'eq': True}
+    category_patterns = _ilike_patterns(categories)
+    if category_patterns:
+        filters['categories'] = {'ilike_any': category_patterns}
+    journal_patterns = _ilike_patterns(journals)
+    if journal_patterns:
+        filters['journal_title'] = {'ilike_any': journal_patterns}
+    return filters
 
 
 def _build_pubmed_recency_date_sql(
@@ -2848,10 +2337,8 @@ def build_enriched_pubmed_search_sql(
         COALESCE(a.impact_meta, '{{}}'::jsonb) AS impact_meta,
         COALESCE(a.journal_title::text, '') AS journal,
         COALESCE(a.authors, ARRAY[]::text[]) AS authors,
-        hybrid.vector_distance,
-        hybrid.bm25_score,
-        hybrid.vector_sim,
-        hybrid.bm25_norm,
+        hybrid.ii42_score,
+        hybrid.ii42_norm,
         hybrid.fusion_score
     FROM hybrid_ranked AS hybrid
     JOIN {table_name} AS a ON a.pmcid = hybrid.id
@@ -2862,26 +2349,16 @@ def build_enriched_pubmed_search_sql(
 def build_hybrid_search_pubmed_sql(
     *,
     table_name: str,
-    vector_column: str,
-    bm25_index_name: str,
-    bm25_fields: list[str],
-    bm25_field_weights: list[float],
-    vector_candidate_k: int,
-    bm25_candidate_k: int,
-    hybrid_vector_component_sql: str,
-    hybrid_bm25_component_sql: str,
-    vector_only_sim_sql: str,
-    vector_only_component_sql: str,
-    semantic_score_max: float,
-    semantic_weight: float,
+    ii42_index_name: str,
+    ii42_fields: list[str],
+    ii42_field_weights: list[float],
+    ii42_candidate_k: int,
+    retrieval_weight: float,
     recency_weight: float,
     recency_window_days: int,
     publish_date_year_sql: Callable[[str], str],
     publish_date_month_sql: Callable[[str], str],
     publish_date_day_sql: Callable[[str], str],
-    publish_date_start_sql: Callable[[str], str],
-    publish_date_end_sql: Callable[[str], str],
-    vector: Optional[str],
     keywords: Sequence[str],
     categories: list[str],
     journals: list[str],
@@ -2898,253 +2375,87 @@ def build_hybrid_search_pubmed_sql(
         date_range_end=date_range_end,
         date_range_start_precision=date_range_start_precision,
         date_range_end_precision=date_range_end_precision,
-        publish_date_start_sql=publish_date_start_sql,
-        publish_date_end_sql=publish_date_end_sql,
-        publish_date_day_sql=publish_date_day_sql,
         article_alias='art',
     )
     query_text = _build_hybrid_query_text(keywords)
-    has_vector = bool(vector)
-    has_bm25 = bool(query_text)
     limit = max(int(final_k or 0), 1)
-    vector_limit = max(int(vector_candidate_k or 0), limit)
-    filter_candidate_limit = max(
-        vector_limit,
-        int(bm25_candidate_k or 0),
-        limit,
-    )
-    has_filter = bool(filter_values)
-    filter_candidates_sql = ''
-    filter_candidates_union_sql = ''
-    if has_filter:
-        filter_candidates_sql = f""",
-        filter_candidates AS MATERIALIZED (
-            SELECT art.pmcid AS id
-            FROM {table_name} AS art
-            WHERE {filter_sql}
-            ORDER BY art.publish_date DESC NULLS LAST,
-                art.citation_count DESC NULLS LAST,
-                art.reference_count DESC NULLS LAST,
-                art.pmcid DESC
-            LIMIT {filter_candidate_limit}
-        )"""
-        filter_candidates_union_sql = """
-            UNION
-            SELECT id FROM filter_candidates"""
-    filter_candidate_values = tuple(filter_values) if has_filter else ()
-    filtered_values = tuple(filter_values)
+    candidate_k = max(int(ii42_candidate_k or 0), limit)
 
-    if has_vector and has_bm25:
-        sql = f"""WITH params AS (
+    if query_text:
+        ii42_filters = _build_pubmed_ii42_filters(
+            categories=categories,
+            journals=journals,
+            date_range_start=date_range_start,
+            date_range_end=date_range_end,
+            date_range_start_precision=date_range_start_precision,
+            date_range_end_precision=date_range_end_precision,
+        )
+        ii42_norm_sql = _ii42_score_norm_sql()
+        if ii42_filters:
+            candidate_sql = f"""WITH params AS (
             SELECT
-                %s::text AS bm25_query,
+                %s::text AS query_text,
                 %s::text[] AS field_names,
                 %s::real[] AS field_weights,
-                %s::int4 AS vector_candidate_k,
-                %s::int4 AS bm25_candidate_k,
-                %s::int4 AS final_k
+                %s::jsonb AS filters
         ),
-        query_vector AS (
-            SELECT quantize_to_rabitq8(%s::vector) AS qv
-        ),
-        vector_candidates AS (
-            SELECT
-                art.pmcid AS id,
-                (
-                    art.{vector_column}
-                    <-> (SELECT qv FROM query_vector)
-                )::real
-                    AS vector_distance
-            FROM {table_name} AS art
-            WHERE art.{vector_column} IS NOT NULL
-            ORDER BY art.{vector_column} <-> (SELECT qv FROM query_vector)
-            LIMIT {vector_limit}
-        ),
-        bm25_candidates AS (
-            SELECT
-                art.pmcid AS id,
-                h.score AS bm25_score
-            FROM params AS p
-            CROSS JOIN LATERAL psql_bm25s_field_aware_query(
-                '{bm25_index_name}'::regclass,
-                p.bm25_query,
-                p.field_names,
-                p.field_weights,
-                p.bm25_candidate_k
-            ) AS h
-            JOIN {table_name} AS art ON art.ctid = h.ctid
-        ){filter_candidates_sql},
-        candidate_pool AS MATERIALIZED (
-            SELECT id FROM vector_candidates
-            UNION
-            SELECT id FROM bm25_candidates
-            {filter_candidates_union_sql}
-        ),
-        filtered_docs AS MATERIALIZED (
-            SELECT
-                art.pmcid AS id,
-                art.publish_date
-            FROM candidate_pool AS pool
-            JOIN LATERAL (
-                SELECT art.pmcid, art.publish_date
-                FROM {table_name} AS art
-                WHERE art.pmcid = pool.id
-                  AND {filter_sql}
-                OFFSET 0
-            ) AS art ON TRUE
-        ),
-        pool_max AS MATERIALIZED (
-            SELECT COALESCE(
-                MAX(b.bm25_score),
-                0.0::real
-            ) AS max_bm25_score
-            FROM filtered_docs AS docs
-            LEFT JOIN bm25_candidates AS b ON b.id = docs.id
-        ),
-        scored AS (
-            SELECT
-                docs.id,
-                docs.publish_date,
-                v.vector_distance,
-                COALESCE(b.bm25_score, 0.0::real)
-                    AS bm25_score,
-                GREATEST(
-                    0.0::double precision,
-                    1.0::double precision
-                        - (
-                            (
-                                v.vector_distance::double precision
-                                * v.vector_distance::double precision
-                            ) / 2.0::double precision
-                        )
-                ) AS vector_sim,
-                CASE
-                    WHEN max_scores.max_bm25_score > 0.0::real
-                        THEN COALESCE(
-                            b.bm25_score,
-                            0.0::real
-                        ) / max_scores.max_bm25_score
-                    ELSE 0.0::real
-                END AS bm25_norm
-            FROM filtered_docs AS docs
-            LEFT JOIN vector_candidates AS v ON v.id = docs.id
-            LEFT JOIN bm25_candidates AS b ON b.id = docs.id
-            CROSS JOIN pool_max AS max_scores
-        )
-        SELECT
-            scored.id,
-            scored.vector_distance,
-            scored.bm25_score,
-            scored.vector_sim,
-            scored.bm25_norm,
-            (
-                {hybrid_weighted_fusion_sql(
-                    hybrid_semantic_score_sql(
-                        hybrid_vector_component_sql,
-                        hybrid_bm25_component_sql,
-                        semantic_score_max=semantic_score_max,
-                    ),
-                    _build_pubmed_recency_score_sql(
-                        'scored.publish_date',
-                        publish_date_year_sql=publish_date_year_sql,
-                        publish_date_month_sql=publish_date_month_sql,
-                        publish_date_day_sql=publish_date_day_sql,
-                        window_days=recency_window_days,
-                    ),
-                    semantic_weight=semantic_weight,
-                    recency_weight=recency_weight,
-                )}
-            ) AS fusion_score
-        FROM scored
-        ORDER BY fusion_score DESC, scored.id
-        LIMIT {limit}"""
-        values = (
-            query_text,
-            bm25_fields,
-            bm25_field_weights,
-            vector_candidate_k,
-            bm25_candidate_k,
-            limit,
-            vector,
-            *filter_candidate_values,
-            *filtered_values,
-        )
-        return sql, values
-
-    if has_bm25:
-        sql = f"""WITH params AS (
-            SELECT
-                %s::text AS bm25_query,
-                %s::text[] AS field_names,
-                %s::real[] AS field_weights,
-                %s::int4 AS bm25_candidate_k,
-                %s::int4 AS final_k
-        ),
-        bm25_candidates AS (
-            SELECT
-                art.pmcid AS id,
-                h.score AS bm25_score
-            FROM params AS p
-            CROSS JOIN LATERAL psql_bm25s_field_aware_query(
-                '{bm25_index_name}'::regclass,
-                p.bm25_query,
-                p.field_names,
-                p.field_weights,
-                p.bm25_candidate_k
-            ) AS h
-            JOIN {table_name} AS art ON art.ctid = h.ctid
-        ){filter_candidates_sql},
-        candidate_pool AS MATERIALIZED (
-            SELECT id FROM bm25_candidates
-            {filter_candidates_union_sql}
-        ),
-        filtered_docs AS MATERIALIZED (
+        ii42_candidates AS MATERIALIZED (
             SELECT
                 art.pmcid AS id,
                 art.publish_date,
-                COALESCE(candidates.bm25_score, 0.0::real)
-                    AS bm25_score
-            FROM candidate_pool AS pool
-            LEFT JOIN bm25_candidates AS candidates
-                ON candidates.id = pool.id
-            JOIN LATERAL (
-                SELECT art.pmcid, art.publish_date
-                FROM {table_name} AS art
-                WHERE art.pmcid = pool.id
-                  AND {filter_sql}
-                OFFSET 0
-            ) AS art ON TRUE
-        ),
+                hits.score AS ii42_score
+            FROM params
+            CROSS JOIN LATERAL ii42_query(
+                '{ii42_index_name}'::regclass,
+                params.query_text,
+                params.field_names,
+                params.field_weights,
+                params.filters,
+                {candidate_k}::int4
+            ) AS hits
+            JOIN {table_name} AS art ON art.ctid = hits.ctid
+        )"""
+            values = (
+                query_text,
+                ii42_fields,
+                ii42_field_weights,
+                _jsonb_param(ii42_filters),
+            )
+        else:
+            candidate_sql = f"""WITH ii42_candidates AS MATERIALIZED (
+            SELECT
+                art.pmcid AS id,
+                art.publish_date,
+                ii42_query(
+                    '{ii42_index_name}'::regclass,
+                    %s::text,
+                    %s::text[],
+                    %s::real[]
+                ) AS ii42_score
+            FROM {table_name} AS art
+            ORDER BY ii42_score DESC
+            LIMIT {candidate_k}
+        )"""
+            values = (
+                query_text,
+                ii42_fields,
+                ii42_field_weights,
+            )
+        sql = f"""{candidate_sql},
         pool_max AS MATERIALIZED (
             SELECT COALESCE(
-                MAX(bm25_score),
+                MAX(ii42_score),
                 0.0::real
-            ) AS max_bm25_score
-            FROM filtered_docs
+            ) AS max_ii42_score
+            FROM ii42_candidates
         )
         SELECT
             docs.id,
-            NULL::real AS vector_distance,
-            docs.bm25_score,
-            0.0::double precision AS vector_sim,
-            CASE
-                WHEN max_scores.max_bm25_score > 0.0::real
-                    THEN docs.bm25_score
-                        / max_scores.max_bm25_score
-                ELSE 0.0::real
-            END AS bm25_norm,
+            docs.ii42_score,
+            {ii42_norm_sql} AS ii42_norm,
             (
                 {hybrid_weighted_fusion_sql(
-                    hybrid_semantic_score_sql(
-                        '0.0::double precision',
-                        '0.6::double precision * CASE\n'
-                        '                WHEN max_scores.max_bm25_score > 0.0::real\n'
-                        '                    THEN docs.bm25_score\n'
-                        '                        / max_scores.max_bm25_score\n'
-                        '                ELSE 0.0::real\n'
-                        '            END',
-                        semantic_score_max=semantic_score_max,
-                    ),
+                    ii42_norm_sql,
                     _build_pubmed_recency_score_sql(
                         'docs.publish_date',
                         publish_date_year_sql=publish_date_year_sql,
@@ -3152,112 +2463,24 @@ def build_hybrid_search_pubmed_sql(
                         publish_date_day_sql=publish_date_day_sql,
                         window_days=recency_window_days,
                     ),
-                    semantic_weight=semantic_weight,
+                    retrieval_weight=retrieval_weight,
                     recency_weight=recency_weight,
                 )}
             ) AS fusion_score
-        FROM filtered_docs AS docs
+        FROM ii42_candidates AS docs
         CROSS JOIN pool_max AS max_scores
         ORDER BY fusion_score DESC, docs.id
         LIMIT {limit}"""
-        values = (
-            query_text,
-            bm25_fields,
-            bm25_field_weights,
-            bm25_candidate_k,
-            limit,
-            *filter_candidate_values,
-            *filtered_values,
-        )
         return sql, values
 
-    if has_vector:
-        sql = f"""WITH params AS (
-            SELECT
-                %s::int4 AS vector_candidate_k,
-                %s::int4 AS final_k
-        ),
-        query_vector AS (
-            SELECT quantize_to_rabitq8(%s::vector) AS qv
-        ),
-        vector_candidates AS (
-            SELECT
-                art.pmcid AS id,
-                (
-                    art.{vector_column}
-                    <-> (SELECT qv FROM query_vector)
-                )::real
-                    AS vector_distance
-            FROM {table_name} AS art
-            WHERE art.{vector_column} IS NOT NULL
-            ORDER BY art.{vector_column} <-> (SELECT qv FROM query_vector)
-            LIMIT {vector_limit}
-        ){filter_candidates_sql},
-        candidate_pool AS MATERIALIZED (
-            SELECT id FROM vector_candidates
-            {filter_candidates_union_sql}
-        ),
-        filtered_docs AS MATERIALIZED (
-            SELECT
-                art.pmcid AS id,
-                art.publish_date,
-                candidates.vector_distance
-            FROM candidate_pool AS pool
-            LEFT JOIN vector_candidates AS candidates
-                ON candidates.id = pool.id
-            JOIN LATERAL (
-                SELECT art.pmcid, art.publish_date
-                FROM {table_name} AS art
-                WHERE art.pmcid = pool.id
-                  AND {filter_sql}
-                OFFSET 0
-            ) AS art ON TRUE
-        )
-        SELECT
-            docs.id,
-            docs.vector_distance,
-            0.0::real AS bm25_score,
-            {vector_only_sim_sql} AS vector_sim,
-            0.0::real AS bm25_norm,
-            (
-                {hybrid_weighted_fusion_sql(
-                    hybrid_semantic_score_sql(
-                        vector_only_component_sql,
-                        '0.0::double precision',
-                        semantic_score_max=semantic_score_max,
-                    ),
-                    _build_pubmed_recency_score_sql(
-                        'docs.publish_date',
-                        publish_date_year_sql=publish_date_year_sql,
-                        publish_date_month_sql=publish_date_month_sql,
-                        publish_date_day_sql=publish_date_day_sql,
-                        window_days=recency_window_days,
-                    ),
-                    semantic_weight=semantic_weight,
-                    recency_weight=recency_weight,
-                )}
-            ) AS fusion_score
-        FROM filtered_docs AS docs
-        ORDER BY fusion_score DESC, docs.id
-        LIMIT {limit}"""
-        values = (
-            vector_candidate_k,
-            limit,
-            vector,
-            *filter_candidate_values,
-            *filtered_values,
-        )
-        return sql, values
-
+    where_clause = f'WHERE {filter_sql}' if filter_sql else ''
     sql = f"""SELECT
         art.pmcid AS id,
-        NULL::real AS vector_distance,
-        0.0::real AS bm25_score,
-        0.0::double precision AS vector_sim,
-        0.0::real AS bm25_norm,
+        0.0::real AS ii42_score,
+        0.0::real AS ii42_norm,
         0.0::double precision AS fusion_score
         FROM {table_name} AS art
-        WHERE {filter_sql}
+        {where_clause}
         ORDER BY art.publish_date DESC NULLS LAST, art.pmcid DESC
         LIMIT %s"""
     values = (*filter_values, limit)
@@ -3339,41 +2562,45 @@ def build_hybrid_search_policy_sql(
     jurisdiction_table: str,
     issuing_body_table: str,
     source_table: str,
-    doc_bm25_index: str,
-    bm25_fields: list[str],
-    bm25_field_weights: list[float],
-    vector_chunk_candidate_k: int,
-    bm25_candidate_k: int,
-    hybrid_vector_component_sql: str,
-    hybrid_bm25_component_sql: str,
-    vector_only_sim_sql: str,
-    vector_only_component_sql: str,
+    doc_ii42_index: str,
+    chunk_ii42_index: str,
+    ii42_fields: list[str],
+    ii42_field_weights: list[float],
+    chunk_candidate_k: int,
+    ii42_candidate_k: int,
     published_at_sql: str,
     document_prior_penalty_sql: str,
-    vector: Optional[str],
     keywords: Sequence[str],
     final_k: int,
 ) -> tuple[str, tuple[Any, ...]]:
     query_text = _build_hybrid_query_text(keywords)
-    has_vector = bool(vector)
-    has_bm25 = bool(query_text)
     limit = max(int(final_k or 0), 1)
-    vector_chunk_limit = max(int(vector_chunk_candidate_k or 0), limit)
+    doc_candidate_k = max(int(ii42_candidate_k or 0), limit)
+    chunk_candidate_k = max(int(chunk_candidate_k or 0), limit)
 
-    if has_vector and has_bm25:
-        sql = f"""WITH params AS (
+    if query_text:
+        # Nonnegative priors make each source frontier an upper bound for any
+        # score omitted from the candidate pool. Strict comparison covers ties.
+        sql = f"""WITH doc_candidate_probe AS MATERIALIZED (
             SELECT
-                %s::text AS bm25_query,
-                %s::text[] AS field_names,
-                %s::real[] AS field_weights,
-                %s::int4 AS vector_chunk_candidate_k,
-                %s::int4 AS bm25_candidate_k,
-                %s::int4 AS final_k
+                d.id AS doc_id,
+                ii42_query(
+                    '{doc_ii42_index}'::regclass,
+                    %s::text,
+                    %s::text[],
+                    %s::real[]
+                ) AS doc_ii42_score
+            FROM {doc_table} AS d
+            ORDER BY doc_ii42_score DESC
+            LIMIT {doc_candidate_k + 1}
         ),
-        query_vector AS (
-            SELECT quantize_to_rabitq8(%s::vector) AS qv
+        doc_candidates AS MATERIALIZED (
+            SELECT *
+            FROM doc_candidate_probe
+            ORDER BY doc_ii42_score DESC
+            LIMIT {doc_candidate_k}
         ),
-        vector_chunk_candidates AS (
+        chunk_candidate_probe AS MATERIALIZED (
             SELECT
                 c.id AS chunk_id,
                 c.{chunk_doc_id_column} AS doc_id,
@@ -3381,76 +2608,51 @@ def build_hybrid_search_policy_sql(
                 c.content,
                 COALESCE(c.content_chars, length(c.content)) AS content_chars,
                 c.ordinal,
-                (c.vector <-> (SELECT qv FROM query_vector))::real
-                    AS vector_distance
+                ii42_query(
+                    '{chunk_ii42_index}'::regclass,
+                    %s::text
+                ) AS chunk_ii42_score
             FROM {chunk_table} AS c
-            ORDER BY c.vector <-> (SELECT qv FROM query_vector) ASC
-            LIMIT {vector_chunk_limit}
+            ORDER BY chunk_ii42_score DESC
+            LIMIT {chunk_candidate_k + 1}
         ),
-        vector_chunk_ranked AS (
+        chunk_candidates AS MATERIALIZED (
+            SELECT *
+            FROM chunk_candidate_probe
+            ORDER BY chunk_ii42_score DESC
+            LIMIT {chunk_candidate_k}
+        ),
+        candidate_pool AS (
+            SELECT doc_id FROM chunk_candidates
+            UNION
+            SELECT doc_id FROM doc_candidates
+        ),
+        chunk_ranked AS (
             SELECT
-                v.*,
+                c.*,
                 ROW_NUMBER() OVER (
-                    PARTITION BY v.doc_id
-                    ORDER BY v.vector_distance ASC, v.chunk_id
+                    PARTITION BY c.doc_id
+                    ORDER BY c.chunk_ii42_score DESC, c.ordinal ASC
                 ) AS rn
-            FROM vector_chunk_candidates AS v
+            FROM chunk_candidates AS c
         ),
-        vector_doc_scores AS (
+        chunk_doc_scores AS (
             SELECT
                 doc_id,
-                MIN(vector_distance) AS vector_distance,
+                MAX(chunk_ii42_score) AS chunk_ii42_score,
                 COUNT(*)::int AS matched_chunks
-            FROM vector_chunk_candidates
+            FROM chunk_candidates
             GROUP BY doc_id
         ),
-        vector_doc_best_chunk AS (
+        chunk_doc_best AS (
             SELECT
                 doc_id,
                 chunk_id,
                 source_slug,
                 content,
                 content_chars
-            FROM vector_chunk_ranked
+            FROM chunk_ranked
             WHERE rn = 1
-        ),
-        vector_doc_candidates AS (
-            SELECT
-                s.doc_id,
-                s.vector_distance,
-                s.matched_chunks,
-                b.chunk_id AS top_chunk_id,
-                b.source_slug AS source_slug,
-                b.content AS top_chunk_content,
-                b.content_chars AS top_chunk_chars
-            FROM vector_doc_scores AS s
-            JOIN vector_doc_best_chunk AS b
-              ON b.doc_id = s.doc_id
-        ),
-        bm25_candidates AS (
-            SELECT
-                d.id AS doc_id,
-                h.score AS bm25_score
-            FROM params AS p
-            CROSS JOIN LATERAL psql_bm25s_field_aware_query(
-                '{doc_bm25_index}'::regclass,
-                p.bm25_query,
-                p.field_names,
-                p.field_weights,
-                p.bm25_candidate_k
-            ) AS h
-            JOIN {doc_table} AS d ON d.ctid = h.ctid
-            LEFT JOIN {jurisdiction_table} AS j
-                ON j.id = d.jurisdiction_id
-            LEFT JOIN {issuing_body_table} AS ib
-                ON ib.id = d.issuing_body_id
-            LEFT JOIN {source_table} AS src
-                ON src.id = d.origin_source_id
-        ),
-        candidate_pool AS (
-            SELECT doc_id FROM vector_doc_candidates
-            UNION
-            SELECT doc_id FROM bm25_candidates
         ),
         filtered_docs AS (
             SELECT
@@ -3475,9 +2677,14 @@ def build_hybrid_search_policy_sql(
                 d.effective_to,
                 d.as_of_date,
                 src.slug AS source_slug,
-                src.homepage_url AS source_homepage
+                src.homepage_url AS source_homepage,
+                d.language,
+                {POLICY_DOCUMENT_URL_SQL} AS document_url,
+                doc_scores.doc_ii42_score
             FROM candidate_pool AS pool
             JOIN {doc_table} AS d ON d.id = pool.doc_id
+            LEFT JOIN doc_candidates AS doc_scores
+                ON doc_scores.doc_id = d.id
             LEFT JOIN {jurisdiction_table} AS j
                 ON j.id = d.jurisdiction_id
             LEFT JOIN {issuing_body_table} AS ib
@@ -3486,355 +2693,181 @@ def build_hybrid_search_policy_sql(
                 ON src.id = d.origin_source_id
         ),
         pool_max AS (
-            SELECT COALESCE(
-                MAX(b.bm25_score),
-                0.0::real
-            ) AS max_bm25_score
-            FROM filtered_docs AS docs
-            LEFT JOIN bm25_candidates AS b ON b.doc_id = docs.doc_id
+            SELECT
+                COALESCE(
+                    (SELECT MAX(doc_ii42_score) FROM doc_candidates),
+                    0.0::real
+                ) AS max_doc_score,
+                COALESCE(
+                    (SELECT MAX(chunk_ii42_score) FROM chunk_doc_scores),
+                    0.0::real
+                ) AS max_chunk_score
+        ),
+        candidate_frontier AS (
+            SELECT
+                (
+                    SELECT COUNT(*) > {doc_candidate_k}
+                    FROM doc_candidate_probe
+                ) AS doc_candidates_have_more,
+                (
+                    SELECT COUNT(*) > {chunk_candidate_k}
+                    FROM chunk_candidate_probe
+                ) AS chunk_candidates_have_more,
+                GREATEST(
+                    0.0::double precision,
+                    CASE
+                        WHEN (
+                            SELECT COUNT(*) > {doc_candidate_k}
+                            FROM doc_candidate_probe
+                        ) AND max_scores.max_doc_score > 0.0::real
+                            THEN COALESCE((
+                                SELECT MIN(doc_ii42_score)
+                                FROM doc_candidates
+                            ), 0.0::real)::double precision
+                                / max_scores.max_doc_score
+                        ELSE 0.0::double precision
+                    END,
+                    CASE
+                        WHEN (
+                            SELECT COUNT(*) > {chunk_candidate_k}
+                            FROM chunk_candidate_probe
+                        ) AND max_scores.max_chunk_score > 0.0::real
+                            THEN COALESCE((
+                                SELECT MIN(chunk_ii42_score)
+                                FROM chunk_candidates
+                            ), 0.0::real)::double precision
+                                / max_scores.max_chunk_score
+                        ELSE 0.0::double precision
+                    END
+                ) AS unseen_fusion_upper_bound
+            FROM pool_max AS max_scores
         ),
         scored AS (
             SELECT
                 docs.*,
-                v.top_chunk_id,
-                v.top_chunk_content,
-                v.top_chunk_chars,
-                v.matched_chunks,
-                v.vector_distance,
-                COALESCE(b.bm25_score, 0.0::real)
-                    AS bm25_score,
+                best.chunk_id AS top_chunk_id,
+                best.content AS top_chunk_content,
+                best.content_chars AS top_chunk_chars,
+                chunk_scores.matched_chunks,
                 GREATEST(
-                    0.0::double precision,
-                    1.0::double precision
-                        - (
-                            (
-                                v.vector_distance::double precision
-                                * v.vector_distance::double precision
-                            ) / 2.0::double precision
-                        )
-                ) AS vector_sim,
-                CASE
-                    WHEN max_scores.max_bm25_score > 0.0::real
-                        THEN COALESCE(
-                            b.bm25_score,
-                            0.0::real
-                        ) / max_scores.max_bm25_score
-                    ELSE 0.0::real
-                END AS bm25_norm,
+                    COALESCE(docs.doc_ii42_score, 0.0::real),
+                    COALESCE(chunk_scores.chunk_ii42_score, 0.0::real)
+                ) AS ii42_score,
+                GREATEST(
+                    CASE
+                        WHEN max_scores.max_doc_score > 0.0::real
+                            THEN COALESCE(docs.doc_ii42_score, 0.0::real)
+                                / max_scores.max_doc_score
+                        ELSE 0.0::real
+                    END,
+                    CASE
+                        WHEN max_scores.max_chunk_score > 0.0::real
+                            THEN COALESCE(
+                                chunk_scores.chunk_ii42_score,
+                                0.0::real
+                            ) / max_scores.max_chunk_score
+                        ELSE 0.0::real
+                    END
+                ) AS ii42_norm,
                 {document_prior_penalty_sql}
                     AS document_prior_penalty
             FROM filtered_docs AS docs
-            LEFT JOIN vector_doc_candidates AS v
-                ON v.doc_id = docs.doc_id
-            LEFT JOIN bm25_candidates AS b
-                ON b.doc_id = docs.doc_id
+            LEFT JOIN chunk_doc_scores AS chunk_scores
+                ON chunk_scores.doc_id = docs.doc_id
+            LEFT JOIN chunk_doc_best AS best
+                ON best.doc_id = docs.doc_id
             CROSS JOIN pool_max AS max_scores
-        )
-        SELECT
-            scored.doc_id::text AS doc_id,
-            scored.doc_title,
-            scored.description,
-            scored.source_slug,
-            scored.instrument,
-            scored.bindingness,
-            scored.binding_scope,
-            scored.canonical_citation,
-            scored.canonical_key,
-            scored.jurisdiction_code,
-            scored.jurisdiction_name,
-            scored.issuing_body_id::text AS issuing_body_id,
-            scored.issuing_body,
-            scored.doc_status,
-            scored.version_kind,
-            scored.authored_at,
-            scored.publish_date,
-            scored.published_at,
-            scored.effective_from,
-            scored.effective_to,
-            scored.as_of_date,
-            scored.source_homepage,
-            scored.top_chunk_id::text AS top_chunk_id,
-            scored.top_chunk_content,
-            scored.top_chunk_chars,
-            scored.matched_chunks,
-            scored.vector_distance,
-            scored.bm25_score,
-            scored.vector_sim,
-            scored.bm25_norm,
-            scored.document_prior_penalty,
-            (
-                {hybrid_vector_component_sql}
-                + {hybrid_bm25_component_sql}
-                - scored.document_prior_penalty
-            ) AS fusion_score
-        FROM scored
-        ORDER BY fusion_score DESC, scored.doc_id
-        LIMIT {limit}"""
-        values = (
-            query_text,
-            bm25_fields,
-            bm25_field_weights,
-            vector_chunk_candidate_k,
-            bm25_candidate_k,
-            limit,
-            vector,
-        )
-        return sql, values
-
-    if has_bm25:
-        sql = f"""WITH params AS (
-            SELECT
-                %s::text AS bm25_query,
-                %s::text[] AS field_names,
-                %s::real[] AS field_weights,
-                %s::int4 AS bm25_candidate_k,
-                %s::int4 AS final_k
         ),
-        bm25_candidates AS (
+        fused AS (
             SELECT
-                d.id AS doc_id,
-                h.score AS bm25_score
-            FROM params AS p
-            CROSS JOIN LATERAL psql_bm25s_field_aware_query(
-                '{doc_bm25_index}'::regclass,
-                p.bm25_query,
-                p.field_names,
-                p.field_weights,
-                p.bm25_candidate_k
-            ) AS h
-            JOIN {doc_table} AS d ON d.ctid = h.ctid
-            LEFT JOIN {jurisdiction_table} AS j
-                ON j.id = d.jurisdiction_id
-            LEFT JOIN {issuing_body_table} AS ib
-                ON ib.id = d.issuing_body_id
-            LEFT JOIN {source_table} AS src
-                ON src.id = d.origin_source_id
+                scored.*,
+                (
+                    scored.ii42_norm::double precision
+                    - scored.document_prior_penalty
+                ) AS fusion_score
+            FROM scored
         ),
-        filtered_docs AS (
+        ranked AS MATERIALIZED (
+            SELECT *
+            FROM fused
+            ORDER BY fusion_score DESC, doc_id
+            LIMIT {limit}
+        ),
+        fusion_certification AS (
             SELECT
-                d.id AS doc_id,
-                d.title AS doc_title,
-                d.description,
-                src.slug AS source_slug,
-                d.instrument::text AS instrument,
-                d.binding::text AS bindingness,
-                d.binding_scope::text AS binding_scope,
-                d.canonical_citation,
-                d.canonical_key,
-                j.code AS jurisdiction_code,
-                j.name AS jurisdiction_name,
-                ib.id AS issuing_body_id,
-                ib.name AS issuing_body,
-                d.status::text AS doc_status,
-                d.kind::text AS version_kind,
-                d.authored_at,
-                d.publish_date,
-                {published_at_sql} AS published_at,
-                d.effective_from,
-                d.effective_to,
-                d.as_of_date,
-                src.homepage_url AS source_homepage,
-                candidates.bm25_score
-            FROM bm25_candidates AS candidates
-            JOIN {doc_table} AS d ON d.id = candidates.doc_id
-            LEFT JOIN {jurisdiction_table} AS j
-                ON j.id = d.jurisdiction_id
-            LEFT JOIN {issuing_body_table} AS ib
-                ON ib.id = d.issuing_body_id
-            LEFT JOIN {source_table} AS src
-                ON src.id = d.origin_source_id
-        ),
-        pool_max AS (
-            SELECT COALESCE(
-                MAX(bm25_score),
-                0.0::real
-            ) AS max_bm25_score
-            FROM filtered_docs
-        ),
-        scored AS (
-            SELECT
-                docs.*,
+                frontier.doc_candidates_have_more,
+                frontier.chunk_candidates_have_more,
+                frontier.unseen_fusion_upper_bound,
+                COUNT(ranked.doc_id)::int AS result_count,
+                MIN(ranked.fusion_score) AS kth_fusion_score,
                 CASE
-                    WHEN max_scores.max_bm25_score > 0.0::real
-                        THEN docs.bm25_score
-                            / max_scores.max_bm25_score
-                    ELSE 0.0::real
-                END AS bm25_norm
-            FROM filtered_docs AS docs
-            CROSS JOIN pool_max AS max_scores
+                    WHEN NOT frontier.doc_candidates_have_more
+                         AND NOT frontier.chunk_candidates_have_more
+                        THEN TRUE
+                    WHEN COUNT(ranked.doc_id) >= {limit}
+                         AND MIN(ranked.fusion_score)
+                             > frontier.unseen_fusion_upper_bound
+                        THEN TRUE
+                    ELSE FALSE
+                END AS fusion_certified
+            FROM candidate_frontier AS frontier
+            LEFT JOIN ranked ON TRUE
+            GROUP BY
+                frontier.doc_candidates_have_more,
+                frontier.chunk_candidates_have_more,
+                frontier.unseen_fusion_upper_bound
         )
         SELECT
-            scored.doc_id::text AS doc_id,
-            scored.doc_title,
-            scored.description,
-            scored.source_slug,
-            scored.instrument,
-            scored.bindingness,
-            scored.binding_scope,
-            scored.canonical_citation,
-            scored.canonical_key,
-            scored.jurisdiction_code,
-            scored.jurisdiction_name,
-            scored.issuing_body_id::text AS issuing_body_id,
-            scored.issuing_body,
-            scored.doc_status,
-            scored.version_kind,
-            scored.authored_at,
-            scored.publish_date,
-            scored.published_at,
-            scored.effective_from,
-            scored.effective_to,
-            scored.as_of_date,
-            scored.source_homepage,
-            NULL::text AS top_chunk_id,
-            NULL::text AS top_chunk_content,
-            NULL::integer AS top_chunk_chars,
-            NULL::int4 AS matched_chunks,
-            NULL::real AS vector_distance,
-            scored.bm25_score,
-            0.0::double precision AS vector_sim,
-            scored.bm25_norm,
-            {hybrid_bm25_component_sql} AS fusion_score
-        FROM scored
-        ORDER BY fusion_score DESC, scored.doc_id
-        LIMIT {limit}"""
+            ranked.doc_id::text AS doc_id,
+            ranked.doc_title,
+            ranked.description,
+            ranked.source_slug,
+            ranked.instrument,
+            ranked.bindingness,
+            ranked.binding_scope,
+            ranked.canonical_citation,
+            ranked.canonical_key,
+            ranked.jurisdiction_code,
+            ranked.jurisdiction_name,
+            ranked.issuing_body_id::text AS issuing_body_id,
+            ranked.issuing_body,
+            ranked.doc_status,
+            ranked.version_kind,
+            ranked.authored_at,
+            ranked.publish_date,
+            ranked.published_at,
+            ranked.effective_from,
+            ranked.effective_to,
+            ranked.as_of_date,
+            ranked.source_homepage,
+            ranked.language,
+            ranked.document_url,
+            ranked.top_chunk_id::text AS top_chunk_id,
+            ranked.top_chunk_content,
+            ranked.top_chunk_chars,
+            ranked.matched_chunks,
+            ranked.ii42_score,
+            ranked.ii42_norm,
+            ranked.document_prior_penalty,
+            ranked.fusion_score,
+            {doc_candidate_k}::int AS policy_doc_candidate_k,
+            {chunk_candidate_k}::int AS policy_chunk_candidate_k,
+            certification.doc_candidates_have_more
+                AS policy_doc_candidates_have_more,
+            certification.chunk_candidates_have_more
+                AS policy_chunk_candidates_have_more,
+            certification.unseen_fusion_upper_bound
+                AS policy_unseen_fusion_upper_bound,
+            certification.kth_fusion_score AS policy_fusion_kth_score,
+            certification.fusion_certified AS policy_fusion_certified
+        FROM ranked
+        CROSS JOIN fusion_certification AS certification
+        ORDER BY ranked.fusion_score DESC, ranked.doc_id"""
         values = (
             query_text,
-            bm25_fields,
-            bm25_field_weights,
-            bm25_candidate_k,
-            limit,
-        )
-        return sql, values
-
-    if has_vector:
-        sql = f"""WITH params AS (
-            SELECT
-                %s::int4 AS vector_chunk_candidate_k,
-                %s::int4 AS final_k
-        ),
-        query_vector AS (
-            SELECT quantize_to_rabitq8(%s::vector) AS qv
-        ),
-        vector_chunk_candidates AS (
-            SELECT
-                c.id AS chunk_id,
-                c.{chunk_doc_id_column} AS doc_id,
-                c.source_slug,
-                c.content,
-                COALESCE(c.content_chars, length(c.content)) AS content_chars,
-                c.ordinal,
-                (c.vector <-> (SELECT qv FROM query_vector))::real
-                    AS vector_distance
-            FROM {chunk_table} AS c
-            ORDER BY c.vector <-> (SELECT qv FROM query_vector) ASC
-            LIMIT {vector_chunk_limit}
-        ),
-        vector_chunk_ranked AS (
-            SELECT
-                v.*,
-                ROW_NUMBER() OVER (
-                    PARTITION BY v.doc_id
-                    ORDER BY v.vector_distance ASC, v.chunk_id
-                ) AS rn
-            FROM vector_chunk_candidates AS v
-        ),
-        vector_doc_scores AS (
-            SELECT
-                doc_id,
-                MIN(vector_distance) AS vector_distance,
-                COUNT(*)::int AS matched_chunks
-            FROM vector_chunk_candidates
-            GROUP BY doc_id
-        ),
-        vector_doc_best_chunk AS (
-            SELECT
-                doc_id,
-                chunk_id,
-                source_slug,
-                content,
-                content_chars
-            FROM vector_chunk_ranked
-            WHERE rn = 1
-        ),
-        filtered_docs AS (
-            SELECT
-                d.id AS doc_id,
-                d.title AS doc_title,
-                d.description,
-                b.source_slug,
-                d.instrument::text AS instrument,
-                d.binding::text AS bindingness,
-                d.binding_scope::text AS binding_scope,
-                d.canonical_citation,
-                d.canonical_key,
-                j.code AS jurisdiction_code,
-                j.name AS jurisdiction_name,
-                ib.id AS issuing_body_id,
-                ib.name AS issuing_body,
-                d.status::text AS doc_status,
-                d.kind::text AS version_kind,
-                d.authored_at,
-                d.publish_date,
-                {published_at_sql} AS published_at,
-                d.effective_from,
-                d.effective_to,
-                d.as_of_date,
-                src.homepage_url AS source_homepage,
-                b.chunk_id AS top_chunk_id,
-                b.content AS top_chunk_content,
-                b.content_chars AS top_chunk_chars,
-                s.matched_chunks,
-                s.vector_distance
-            FROM vector_doc_scores AS s
-            JOIN vector_doc_best_chunk AS b ON b.doc_id = s.doc_id
-            JOIN {doc_table} AS d ON d.id = s.doc_id
-            LEFT JOIN {jurisdiction_table} AS j
-                ON j.id = d.jurisdiction_id
-            LEFT JOIN {issuing_body_table} AS ib
-                ON ib.id = d.issuing_body_id
-            LEFT JOIN {source_table} AS src
-                ON src.id = d.origin_source_id
-        )
-        SELECT
-            docs.doc_id::text AS doc_id,
-            docs.doc_title,
-            docs.description,
-            docs.source_slug,
-            docs.instrument,
-            docs.bindingness,
-            docs.binding_scope,
-            docs.canonical_citation,
-            docs.canonical_key,
-            docs.jurisdiction_code,
-            docs.jurisdiction_name,
-            docs.issuing_body_id::text AS issuing_body_id,
-            docs.issuing_body,
-            docs.doc_status,
-            docs.version_kind,
-            docs.authored_at,
-            docs.publish_date,
-            docs.published_at,
-            docs.effective_from,
-            docs.effective_to,
-            docs.as_of_date,
-            docs.source_homepage,
-            docs.top_chunk_id::text AS top_chunk_id,
-            docs.top_chunk_content,
-            docs.top_chunk_chars,
-            docs.matched_chunks,
-            docs.vector_distance,
-            0.0::real AS bm25_score,
-            {vector_only_sim_sql} AS vector_sim,
-            0.0::real AS bm25_norm,
-            {vector_only_component_sql} AS fusion_score
-        FROM filtered_docs AS docs
-        ORDER BY fusion_score DESC, docs.doc_id
-        LIMIT {limit}"""
-        values = (
-            vector_chunk_candidate_k,
-            limit,
-            vector,
+            ii42_fields,
+            ii42_field_weights,
+            query_text,
         )
         return sql, values
 
@@ -3861,14 +2894,14 @@ def build_hybrid_search_policy_sql(
         d.effective_to,
         d.as_of_date,
         src.homepage_url AS source_homepage,
+        d.language,
+        {POLICY_DOCUMENT_URL_SQL} AS document_url,
         NULL::text AS top_chunk_id,
         NULL::text AS top_chunk_content,
         NULL::integer AS top_chunk_chars,
         NULL::int4 AS matched_chunks,
-        NULL::real AS vector_distance,
-        0.0::real AS bm25_score,
-        0.0::double precision AS vector_sim,
-        0.0::real AS bm25_norm,
+        0.0::real AS ii42_score,
+        0.0::real AS ii42_norm,
         0.0::double precision AS fusion_score
     FROM {doc_table} AS d
     LEFT JOIN {jurisdiction_table} AS j
@@ -3888,272 +2921,88 @@ def build_hybrid_search_policy_sql(
     return sql, (limit,)
 
 
-CHUNK_HYBRID_VECTOR_CANDIDATE_K = 20
-CHUNK_HYBRID_BM25_CANDIDATE_K = 20
-
-
 def template_hybrid_chunks_in_document(
     *,
     table_name: str,
-    bm25_index_name: str,
+    ii42_index_name: str,
     document_filter_sql: str,
     candidate_id_column: str,
     order_column: str,
-    query_vector: Optional[str],
     query_text: Optional[str],
     document_id_value: Any,
     limit: int,
-    vector_candidate_k: int = CHUNK_HYBRID_VECTOR_CANDIDATE_K,
-    bm25_candidate_k: int = CHUNK_HYBRID_BM25_CANDIDATE_K,
-    vector_conf_full_distance: float,
-    vector_conf_zero_distance: float,
-    bm25_weight: float,
 ) -> tuple[str, tuple[Any, ...]]:
-    has_vector = bool(query_vector)
-    has_bm25 = bool(query_text)
     final_k = max(int(limit or 0), 1)
-    vector_k = max(int(vector_candidate_k or 0), final_k)
-    bm25_k = max(int(bm25_candidate_k or 0), final_k)
-    values: list[Any] = []
-
-    params_cte = [
-        '%s::int4 AS final_k',
-    ]
-    values.append(final_k)
-
-    if has_vector:
-        params_cte.append('%s::int4 AS vector_candidate_k')
-        values.append(vector_k)
-    if has_bm25:
-        params_cte.extend([
-            '%s::text AS bm25_query',
-            '%s::int4 AS bm25_candidate_k',
-        ])
-        values.extend([query_text, bm25_k])
-
-    ctes = [
-        'params AS (',
-        '    SELECT',
-        '        ' + ',\n        '.join(params_cte),
-        ')',
-    ]
-
-    if has_vector:
-        ctes.extend([
-            ', query_vector AS (',
-            '    SELECT quantize_to_rabitq8(%s::vector) AS qv',
-            ')',
-            ', vector_candidates AS (',
-            '    SELECT',
-            f'        c.{candidate_id_column} AS candidate_id,',
-            f'        c.{order_column} AS order_key,',
-            '        (c.vector <-> (SELECT qv FROM query_vector))::real',
-            '            AS vector_distance',
-            f'    FROM {table_name} AS c',
-            f'    WHERE {document_filter_sql.format(alias="c")}',
-            '    ORDER BY',
-            '        c.vector <-> (SELECT qv FROM query_vector) ASC,',
-            f'        c.{order_column} ASC',
-            f'    LIMIT {vector_k}',
-            ')',
-        ])
-        values.extend([
-            query_vector,
-            document_id_value,
-        ])
-
-    if has_bm25:
-        ctes.extend([
-            ', bm25_candidates AS (',
-            '    SELECT',
-            f'        c.{candidate_id_column} AS candidate_id,',
-            f'        c.{order_column} AS order_key,',
-            '        psql_bm25s_score_query(',
-            '            c.content,',
-            f"            '{bm25_index_name}'::regclass,",
-            '            (SELECT bm25_query FROM params),',
-            '            TRUE,',
-            '            NULL,',
-            '            FALSE,',
-            '            TRUE',
-            '        ) AS bm25_score',
-            f'    FROM {table_name} AS c',
-            f'    WHERE {document_filter_sql.format(alias="c")}',
-            '      AND psql_bm25s_match_query(',
-            '        c.content,',
-            f"        '{bm25_index_name}'::regclass,",
-            '        (SELECT bm25_query FROM params),',
-            '        TRUE,',
-            '        NULL,',
-            '        FALSE,',
-            '        TRUE',
-            '    )',
-            '    ORDER BY bm25_score DESC,',
-            f'        c.{order_column} ASC',
-            f'    LIMIT {bm25_k}',
-            ')',
-        ])
-        values.append(document_id_value)
-
-    if has_vector and has_bm25:
-        ctes.extend([
-            ', candidate_pool AS (',
-            '    SELECT candidate_id FROM vector_candidates',
-            '    UNION',
-            '    SELECT candidate_id FROM bm25_candidates',
-            ')',
-        ])
-    elif has_vector:
-        ctes.extend([
-            ', candidate_pool AS (',
-            '    SELECT candidate_id FROM vector_candidates',
-            ')',
-        ])
-    elif has_bm25:
-        ctes.extend([
-            ', candidate_pool AS (',
-            '    SELECT candidate_id FROM bm25_candidates',
-            ')',
-        ])
-    else:
+    query = query_text or ''
+    if not query:
         return '', tuple()
-
-    if has_bm25:
-        ctes.extend([
-            ', pool_max AS (',
-            '    SELECT COALESCE(MAX(bm25_score), 0.0::real)',
-            '        AS max_bm25_score',
-            '    FROM bm25_candidates',
-            ')',
-        ])
-
-    score_fields = [
-        '        c.content,',
-        f'        c.{order_column} AS order_key,',
-    ]
-    if has_vector:
-        score_fields.extend([
-            '        v.vector_distance,',
-            '        GREATEST(',
-            '            0.0::double precision,',
-            '            1.0::double precision',
-            '                - (',
-            '                    (',
-            '                        v.vector_distance::double precision',
-            '                        * v.vector_distance::double precision',
-            '                    ) / 2.0::double precision',
-            '                )',
-            '        ) AS vector_sim,',
-        ])
-    else:
-        score_fields.extend([
-            '        NULL::real AS vector_distance,',
-            '        0.0::double precision AS vector_sim,',
-        ])
-
-    if has_bm25:
-        score_fields.extend([
-            '        COALESCE(b.bm25_score, 0.0::real) AS bm25_score,',
-            '        CASE',
-            '            WHEN max_scores.max_bm25_score > 0.0::real',
-            '                THEN COALESCE(b.bm25_score, 0.0::real)',
-            '                    / max_scores.max_bm25_score',
-            '            ELSE 0.0::real',
-            '        END AS bm25_norm',
-        ])
-    else:
-        score_fields.extend([
-            '        0.0::real AS bm25_score,',
-            '        0.0::real AS bm25_norm',
-        ])
-
-    ctes.extend([
-        ', scored AS (',
-        '    SELECT',
-        '\n'.join(score_fields),
-        '    FROM candidate_pool AS pool',
-        f'    JOIN {table_name} AS c',
-        f'        ON c.{candidate_id_column} = pool.candidate_id',
-    ])
-
-    if has_vector:
-        ctes.extend([
-            '    LEFT JOIN vector_candidates AS v',
-            '        ON v.candidate_id = c.' + candidate_id_column,
-        ])
-    if has_bm25:
-        ctes.extend([
-            '    LEFT JOIN bm25_candidates AS b',
-            '        ON b.candidate_id = c.' + candidate_id_column,
-            '    CROSS JOIN pool_max AS max_scores',
-        ])
-    ctes.append(')')
-
-    vector_component_sql = hybrid_vector_component_sql(
-        full_distance=vector_conf_full_distance,
-        zero_distance=vector_conf_zero_distance,
-    )
-    bm25_component_sql = hybrid_bm25_component_sql(weight=bm25_weight)
-
-    if has_vector and has_bm25:
-        hybrid_score_sql = (
-            f'({vector_component_sql} + {bm25_component_sql})'
-        )
-    elif has_vector:
-        hybrid_score_sql = vector_component_sql
-    else:
-        hybrid_score_sql = bm25_component_sql
-
-    sql = f"""WITH {''.join(ctes)}
+    document_filter = document_filter_sql.format(alias='c')
+    ii42_norm_sql = _ii42_score_norm_sql()
+    sql = f"""WITH params AS (
+    SELECT
+        %s::text AS query_text,
+        {final_k}::int4 AS final_k
+),
+filter_scope AS MATERIALIZED (
+    SELECT ARRAY(
+        SELECT c.ctid
+        FROM {table_name} AS c
+        WHERE {document_filter}
+    ) AS allowed_tids
+),
+hits AS (
+    SELECT
+        c.{candidate_id_column} AS candidate_id,
+        c.content,
+        c.{order_column} AS order_key,
+        h.score AS ii42_score
+    FROM params AS p
+    CROSS JOIN filter_scope AS scope
+    CROSS JOIN LATERAL ii42_query(
+        '{ii42_index_name}'::regclass,
+        p.query_text,
+        scope.allowed_tids,
+        p.final_k
+    ) AS h
+    JOIN {table_name} AS c ON c.ctid = h.ctid
+),
+pool_max AS (
+    SELECT COALESCE(MAX(ii42_score), 0.0::real) AS max_ii42_score
+    FROM hits
+)
 SELECT
-    content,
-    vector_distance,
-    bm25_score,
-    vector_sim,
-    bm25_norm,
-    {hybrid_score_sql} AS hybrid_score
-FROM scored
-ORDER BY hybrid_score DESC,
-    COALESCE(vector_distance, 1.0e9::real) ASC,
-    order_key ASC
+    docs.content,
+    docs.ii42_score,
+    {ii42_norm_sql} AS ii42_norm,
+    {ii42_norm_sql} AS retrieval_score
+FROM hits AS docs
+CROSS JOIN pool_max AS max_scores
+ORDER BY retrieval_score DESC, docs.order_key ASC
 LIMIT {final_k}"""
-
-    return sql, tuple(values)
+    return sql, (query, document_id_value)
 
 
 async def query_hybrid_chunks_in_document(
     *,
     table_name: str,
-    bm25_index_name: str,
+    ii42_index_name: str,
     document_filter_sql: str,
     candidate_id_column: str,
     order_column: str,
-    query_vector: Optional[str],
     topic_or_keyword: str,
     document_id_value: Any,
     limit: int,
-    vector_candidate_k: int = CHUNK_HYBRID_VECTOR_CANDIDATE_K,
-    bm25_candidate_k: int = CHUNK_HYBRID_BM25_CANDIDATE_K,
-    vector_conf_full_distance: float,
-    vector_conf_zero_distance: float,
-    bm25_weight: float,
 ) -> list[str]:
     query_text = build_phrase_query(topic_or_keyword or '')
     sql, values = template_hybrid_chunks_in_document(
         table_name=table_name,
-        bm25_index_name=bm25_index_name,
+        ii42_index_name=ii42_index_name,
         document_filter_sql=document_filter_sql,
         candidate_id_column=candidate_id_column,
         order_column=order_column,
-        query_vector=query_vector,
         query_text=query_text,
         document_id_value=document_id_value,
         limit=limit,
-        vector_candidate_k=vector_candidate_k,
-        bm25_candidate_k=bm25_candidate_k,
-        vector_conf_full_distance=vector_conf_full_distance,
-        vector_conf_zero_distance=vector_conf_zero_distance,
-        bm25_weight=bm25_weight,
     )
     if not sql:
         return []
@@ -4163,11 +3012,12 @@ async def query_hybrid_chunks_in_document(
 
 __all__ = [
     'build_add_chat_history_sql',
-    'build_api_key_storage_statements',
     'build_arxiv_filter_sql',
     'build_cleanup_sys_cache_sql',
     'build_cleanup_sys_chunks_sql',
+    'build_count_agent_tasks_sql',
     'build_create_session_sql',
+    'build_delete_agent_task_sql',
     'build_delete_stale_document_chunks_sql',
     'build_delay_upstream_start_slot_sql',
     'build_fetch_policy_chunks_sql',
@@ -4176,9 +3026,9 @@ __all__ = [
     'build_fetch_pubmed_article_info_sql',
     'build_fetch_usage_sql',
     'build_get_active_api_key_sql',
+    'build_get_agent_task_sql',
     'build_get_chat_history_sql',
     'build_get_chunk_readiness_stats_sql',
-    'build_get_query_cache',
     'build_get_session_sql',
     'build_get_upstream_next_allowed_at_sql',
     'build_get_usage_plan_sql',
@@ -4191,14 +3041,12 @@ __all__ = [
     'build_insert_api_key_sql',
     'build_insert_arxiv_metadata_sql',
     'build_list_api_keys_sql',
+    'build_list_agent_tasks_sql',
     'build_load_oai_task_sql',
     'build_mark_oai_completed_sql',
-    'build_markdown_priority_queue_storage_statements',
     'build_claim_markdown_backfill_item_sql',
     'build_claim_markdown_priority_queue_item_sql',
-    'build_claim_preprocess_item_sql',
     'build_note_upstream_error_sql',
-    'build_oai_progress_storage_statements',
     'build_policy_knowledge_cutoff_sql',
     'build_policy_document_prior_penalty_sql',
     'build_policy_publish_date_as_date_sql',
@@ -4209,32 +3057,22 @@ __all__ = [
     'build_resolve_policy_doc_id_sql',
     'build_revoke_api_key_sql',
     'build_upsert_arxiv_metadata_sql',
+    'build_upsert_agent_task_sql',
     'build_upsert_pubmed_article_sql',
     'build_upsert_pubmed_citations_sql',
     'build_update_pubmed_impact_metrics_sql',
     'build_save_oai_resumption_token_sql',
-    'build_session_schema_statements',
-    'build_sys_chunks_storage_statements',
     'build_touch_api_key_last_used_sql',
     'build_try_acquire_upstream_start_slot_sql',
     'build_update_document_intro_sql',
-    'build_update_document_vector_sql',
     'build_update_session_sql',
     'build_update_session_tokens_sql',
     'build_upsert_markdown_priority_queue_sql',
     'build_upsert_pubmed_journal_sql',
     'build_reset_oai_progress_sql',
     'build_upsert_document_chunk_sql',
-    'build_upstream_gate_storage_statements',
-    'build_usage_storage_statements',
     'build_try_claim_worker_task_sql',
-    'build_worker_claim_storage_statements',
-    'CHUNK_HYBRID_BM25_CANDIDATE_K',
-    'CHUNK_HYBRID_VECTOR_CANDIDATE_K',
-    'hybrid_bm25_component_sql',
     'hybrid_linear_recency_score_sql',
-    'hybrid_semantic_score_sql',
-    'hybrid_vector_component_sql',
     'hybrid_weighted_fusion_sql',
     'query_hybrid_chunks_in_document',
     'template_hybrid_chunks_in_document',

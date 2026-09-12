@@ -15,7 +15,8 @@ proxy retrieval through a separate search microservice.
 
 - arXiv
 - PubMed / PMC
-- US state policy documents for California, Texas, and Washington
+- Policy/legal documents and public registers from the jurisdictions listed
+  in [DATABASE.md](../DATABASE.md#policy).
 
 Unified public identifiers:
 
@@ -23,9 +24,15 @@ Unified public identifiers:
 - `DOI:<doi>`
 - `PMCID:PMC<pmcid>`
 - `PMID:<pmid>`
-- `Policy:US-CA:<uuid>`
-- `Policy:US-TX:<uuid>`
-- `Policy:US-WA:<uuid>`
+- `Policy:<jurisdiction>:<uuid>`, including `Policy:SG:<uuid>`,
+  `Policy:US-FL-MIAMI:<uuid>` and the existing US state IDs
+
+Policy retains one REST `/api/query/policy` and one MCP `query_policy` tool.
+The optional `options.jurisdictions` enum selects corpus partitions; omitting
+it searches all registered corpora. Selecting Florida alone does not implicitly
+include the separately selectable Miami/Miami-Dade corpora. KZ includes AIFC,
+but `extended.jurisdiction_code` preserves that distinct legal regime.
+Full text and chunks are prepared before publication, not generated on demand.
 
 ## Architecture
 
@@ -43,8 +50,8 @@ Unified public identifiers:
   - OpenAI Responses API agent loop, tool execution, and provider calls
 - `lib/prompts.py`
   - shared system/refine prompt builders
-- `lib/embedding.py`
-  - embeddings and OCR helpers
+- `lib/ocr.py`
+  - shared OCR provider integration
 - `lib/reranker.py`
   - rerank provider integration
 
@@ -52,13 +59,12 @@ Unified public identifiers:
 
 Use the repository root `.env` file. Start from:
 
-- [.env.example](/Users/leask/Documents/II/commons-dev/.env.example)
-- [sample.env](/Users/leask/Documents/II/commons-dev/sample.env)
+- [.env.example](../.env.example)
+- [sample.env](../sample.env)
 
 Minimum practical configuration:
 
 - PostgreSQL connection
-- TEI endpoint
 - Azure OpenAI / OpenAI-compatible deployment
 - A fast Azure OpenAI deployment for refine calls
 - S3-compatible storage for markdown cache
@@ -69,7 +75,9 @@ Optional:
 - Preview-specific S3 bucket / endpoint overrides
 
 The API validates reranker credentials during startup and exits immediately if
-they are missing or invalid.
+they are missing or invalid. It also validates the required `ii42_query` API
+and all II42 indexes on every configured read node, so a mixed or half-upgraded read pool fails
+before receiving traffic.
 
 Configure `AZURE_OPENAI_DEPLOYMENT` for the main agent model and
 `AZURE_OPENAI_DEPLOYMENT_FAST` for lower-cost refine work such as REST and MCP
@@ -106,21 +114,25 @@ Default local endpoints:
 
 The API assumes the corpus tables already exist in `commons`.
 
-It auto-creates the operational tables it owns:
+The API verifies the operational tables it owns at startup:
 
 - `commons.agent_sessions`
 - `commons.agent_history`
+- `commons.agent_tasks`
+  - shared A2A task state for multi-replica API deployments
+  - task ownership is isolated by authenticated subject, anonymous session,
+    or a one-way fingerprint of the caller-provided LLM key
 - `commons.user_keys`
 - `commons.user_usage`
 - `commons.user_usage_limits`
 - `commons.sys_cache`
 
-It also relies on lazy shared operational tables:
+It also relies on shared operational tables created by bootstrap SQL:
 
 - `commons.sys_chunks`
-  - created on demand when arXiv or PubMed document analysis needs chunk prep
+  - used when arXiv or PubMed document analysis needs chunk prep
 - `commons.sys_locks`
-  - created lazily by upstream gating helpers
+  - used by upstream gating helpers
 
 The API does not recreate the corpus tables:
 
@@ -132,7 +144,7 @@ The API does not recreate the corpus tables:
 - related dimension / chunk tables
 
 For the full schema summary, see
-[DATABASE.md](/Users/leask/Documents/II/commons-dev/DATABASE.md).
+[DATABASE.md](../DATABASE.md).
 
 ## Behavior notes
 
@@ -151,14 +163,11 @@ For the full schema summary, see
   becomes too slow for cache preparation.
 - API PostgreSQL pools default to `POSTGRES_POOL_MIN_SIZE=1`,
   `POSTGRES_POOL_MAX_SIZE=32`, and `POSTGRES_POOL_TIMEOUT=30`. The database
-  stores BM25 generations in shared preload memory, so this pool size does not
-  duplicate resident BM25 payloads per connection.
-- API startup prewarms the configured VectorChord `vchordrq` indexes once per
-  read DB instance before serving traffic. It uses a PostgreSQL advisory lock
-  so concurrent app workers do not repeat the same work. Disable with
-  `VECTOR_INDEX_PREWARM=false`; tune the index list with
-  `VECTOR_PREWARM_INDEXES` and timeout with
-  `VECTOR_PREWARM_STATEMENT_TIMEOUT`.
+  stores II42 semantic generations in shared preload memory, so this pool size
+  does not duplicate resident retrieval payloads per connection.
+- II42 preload and model residency are database-owned shared-runtime concerns;
+  API workers do not load a copy of the model or posting payload per database
+  connection.
 - policy documents use precomputed chunks and do not expose chunk IDs as a
   public contract.
 - The live agent path uses the OpenAI Responses API and can call both local
@@ -194,7 +203,7 @@ Common entrypoints:
 ```
 
 More test-layer detail lives in
-[tests/api/README.md](/Users/leask/Documents/II/commons-dev/tests/api/README.md).
+[tests/api/README.md](../tests/api/README.md).
 
 ## Legacy note
 

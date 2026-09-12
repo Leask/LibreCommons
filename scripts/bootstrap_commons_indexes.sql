@@ -2,7 +2,7 @@
 -- II-Commons PostgreSQL schema.
 -- Generated from AWS production ii_dev on 2026-04-24.
 -- Run scripts/bootstrap_commons_schema.sql first, load data, then run this
--- file. The psql_bm25s indexes require loaded corpus rows and should not be
+-- file. The II42 indexes require loaded corpus rows and should not be
 -- built on a completely empty bootstrap database.
 -- These statements intentionally use regular CREATE INDEX output from
 -- pg_dump, not CONCURRENTLY, because this file is for initialization.
@@ -29,6 +29,14 @@ SET client_min_messages = warning;
 SET row_security = off;
 
 SET default_tablespace = '';
+
+--
+-- Name: agent_tasks agent_tasks_pkey; Type: CONSTRAINT; Schema: commons; Owner: -
+--
+
+ALTER TABLE ONLY commons.agent_tasks
+    ADD CONSTRAINT agent_tasks_pkey PRIMARY KEY (owner, task_id);
+
 
 --
 -- Name: agent_history agent_history_pkey; Type: CONSTRAINT; Schema: commons; Owner: -
@@ -86,13 +94,20 @@ ALTER TABLE ONLY commons.data_policy_ca_chunks
     ADD CONSTRAINT data_policy_ca_chunks_policy_ca_doc_id_ordinal_key UNIQUE (policy_ca_doc_id, ordinal);
 
 
---
--- Name: data_policy_ca_chunks_reordered_exp data_policy_ca_chunks_reordered_exp_pkey; Type: CONSTRAINT; Schema: commons; Owner: -
---
+ALTER TABLE ONLY commons.data_policy_tx_chunks
+    ADD CONSTRAINT data_policy_tx_chunks_pkey PRIMARY KEY (id);
 
-ALTER TABLE ONLY commons.data_policy_ca_chunks_reordered_exp
-    ADD CONSTRAINT data_policy_ca_chunks_reordered_exp_pkey PRIMARY KEY (id);
 
+ALTER TABLE ONLY commons.data_policy_tx_chunks
+    ADD CONSTRAINT data_policy_tx_chunks_policy_tx_doc_id_ordinal_key UNIQUE (policy_tx_doc_id, ordinal);
+
+
+ALTER TABLE ONLY commons.data_policy_wa_chunks
+    ADD CONSTRAINT data_policy_wa_chunks_pkey PRIMARY KEY (id);
+
+
+ALTER TABLE ONLY commons.data_policy_wa_chunks
+    ADD CONSTRAINT data_policy_wa_chunks_policy_wa_doc_id_ordinal_key UNIQUE (policy_wa_doc_id, ordinal);
 
 --
 -- Name: data_policy_ca data_policy_ca_jurisdiction_id_canonical_key_key; Type: CONSTRAINT; Schema: commons; Owner: -
@@ -102,12 +117,28 @@ ALTER TABLE ONLY commons.data_policy_ca
     ADD CONSTRAINT data_policy_ca_jurisdiction_id_canonical_key_key UNIQUE (jurisdiction_id, canonical_key);
 
 
+ALTER TABLE ONLY commons.data_policy_tx
+    ADD CONSTRAINT data_policy_tx_jurisdiction_id_canonical_key_key UNIQUE (jurisdiction_id, canonical_key);
+
+
+ALTER TABLE ONLY commons.data_policy_wa
+    ADD CONSTRAINT data_policy_wa_jurisdiction_id_canonical_key_key UNIQUE (jurisdiction_id, canonical_key);
+
+
 --
 -- Name: data_policy_ca data_policy_ca_pkey; Type: CONSTRAINT; Schema: commons; Owner: -
 --
 
 ALTER TABLE ONLY commons.data_policy_ca
     ADD CONSTRAINT data_policy_ca_pkey PRIMARY KEY (id);
+
+
+ALTER TABLE ONLY commons.data_policy_tx
+    ADD CONSTRAINT data_policy_tx_pkey PRIMARY KEY (id);
+
+
+ALTER TABLE ONLY commons.data_policy_wa
+    ADD CONSTRAINT data_policy_wa_pkey PRIMARY KEY (id);
 
 
 --
@@ -215,6 +246,14 @@ ALTER TABLE ONLY commons.sys_locks
 
 
 --
+-- Name: sys_worker_claims sys_worker_claims_pkey; Type: CONSTRAINT; Schema: commons; Owner: -
+--
+
+ALTER TABLE ONLY commons.sys_worker_claims
+    ADD CONSTRAINT sys_worker_claims_pkey PRIMARY KEY (task_key);
+
+
+--
 -- Name: sys_md_queue sys_md_queue_pkey; Type: CONSTRAINT; Schema: commons; Owner: -
 --
 
@@ -281,6 +320,27 @@ CREATE INDEX agent_history__session_id__idx ON commons.agent_history USING btree
 --
 
 CREATE INDEX agent_history__token__idx ON commons.agent_history USING btree (token);
+
+
+--
+-- Name: agent_tasks__owner_context_last_updated__idx; Type: INDEX; Schema: commons; Owner: -
+--
+
+CREATE INDEX agent_tasks__owner_context_last_updated__idx ON commons.agent_tasks USING btree (owner, context_id, last_updated DESC, task_id DESC);
+
+
+--
+-- Name: agent_tasks__owner_status_last_updated__idx; Type: INDEX; Schema: commons; Owner: -
+--
+
+CREATE INDEX agent_tasks__owner_status_last_updated__idx ON commons.agent_tasks USING btree (owner, status, last_updated DESC, task_id DESC);
+
+
+--
+-- Name: agent_tasks__updated_at__idx; Type: INDEX; Schema: commons; Owner: -
+--
+
+CREATE INDEX agent_tasks__updated_at__idx ON commons.agent_tasks USING btree (updated_at);
 
 
 --
@@ -364,7 +424,7 @@ CREATE INDEX data_arxiv__publish_date__idx ON commons.data_arxiv USING btree (pu
 -- Name: data_arxiv__title_abstract__field_aware_bm25_idx; Type: INDEX; Schema: commons; Owner: -
 --
 
-CREATE INDEX data_arxiv__title_abstract__field_aware_bm25_idx ON commons.data_arxiv USING psql_bm25s (title, abstract) WITH (field_aware='true', consistency=eventual) WHERE ((btrim(COALESCE(title, ''::text)) <> ''::text) OR (btrim(COALESCE(abstract, ''::text)) <> ''::text));
+CREATE INDEX data_arxiv__title_abstract__field_aware_bm25_idx ON commons.data_arxiv USING ii42 (title, abstract) INCLUDE (publish_date, categories, organizations) WITH (sae='true', field_aware='true', consistency=eventual, runtime_precision=fp16, semantic_impact_precision='u8', semantic_alpha_mass=0.50, auto_preload='90') WHERE ((btrim(COALESCE(title, ''::text)) <> ''::text) OR (btrim(COALESCE(abstract, ''::text)) <> ''::text));
 
 
 --
@@ -372,18 +432,6 @@ CREATE INDEX data_arxiv__title_abstract__field_aware_bm25_idx ON commons.data_ar
 --
 
 CREATE INDEX data_arxiv__updated_at__idx ON commons.data_arxiv USING btree (updated_at);
-
-
---
--- Name: data_arxiv__vector__vchord_idx; Type: INDEX; Schema: commons; Owner: -
---
-
-CREATE INDEX data_arxiv__vector__vchord_idx ON commons.data_arxiv USING vchordrq (vector public.rabitq8_l2_ops) WITH (options='
-    [build.internal]
-    lists = [8000]
-    build_threads = 4
-    spherical_centroids = false
-', probes='256') WHERE (vector IS NOT NULL);
 
 
 --
@@ -457,14 +505,14 @@ CREATE INDEX data_policy_ca__publish_date__idx ON commons.data_policy_ca USING b
 -- Name: data_policy_ca__title_description__field_aware_bm25_idx; Type: INDEX; Schema: commons; Owner: -
 --
 
-CREATE INDEX data_policy_ca__title_description__field_aware_bm25_idx ON commons.data_policy_ca USING psql_bm25s (title, description) WITH (field_aware='true', consistency=eventual) WHERE ((btrim(COALESCE(title, ''::text)) <> ''::text) OR (btrim(COALESCE(description, ''::text)) <> ''::text));
+CREATE INDEX data_policy_ca__title_description__field_aware_bm25_idx ON commons.data_policy_ca USING ii42 (title, description) WITH (sae='true', field_aware='true', consistency=eventual, runtime_precision=fp16, semantic_impact_precision='u8', semantic_alpha_mass=0.50, auto_preload='50') WHERE ((btrim(COALESCE(title, ''::text)) <> ''::text) OR (btrim(COALESCE(description, ''::text)) <> ''::text));
 
 
 --
 -- Name: data_policy_ca_chunks__content__bm25_idx; Type: INDEX; Schema: commons; Owner: -
 --
 
-CREATE INDEX data_policy_ca_chunks__content__bm25_idx ON commons.data_policy_ca_chunks USING psql_bm25s (content) WITH (consistency=eventual, text_lowercase='true', text_stem_english='false', text_fold_diacritics='true') WHERE (btrim(COALESCE(content, ''::text)) <> ''::text);
+CREATE INDEX data_policy_ca_chunks__content__bm25_idx ON commons.data_policy_ca_chunks USING ii42 (content) INCLUDE (policy_ca_doc_id) WITH (sae='true', consistency=eventual, runtime_precision=fp16, semantic_impact_precision='u8', semantic_alpha_mass=0.50, auto_preload='80') WHERE (btrim(COALESCE(content, ''::text)) <> ''::text);
 
 
 --
@@ -488,16 +536,78 @@ CREATE INDEX data_policy_ca_chunks__policy_ca_doc_id__idx ON commons.data_policy
 CREATE INDEX data_policy_ca_chunks__source_slug_id__idx ON commons.data_policy_ca_chunks USING btree (source_slug, id);
 
 
---
--- Name: data_policy_ca_chunks__vector__vchord_idx; Type: INDEX; Schema: commons; Owner: -
---
+CREATE INDEX data_policy_tx__cutoff_desc__idx ON commons.data_policy_tx USING btree (COALESCE(as_of_date, effective_from,
+CASE
+    WHEN (publish_date IS NULL) THEN NULL::date
+    ELSE make_date((publish_date / 10000), ((publish_date / 100) % 100), (publish_date % 100))
+END, authored_at) DESC);
 
-CREATE INDEX data_policy_ca_chunks__vector__vchord_idx ON commons.data_policy_ca_chunks USING vchordrq (vector public.rabitq8_l2_ops) WITH (options='
-    [build.internal]
-    lists = [9000]
-    build_threads = 4
-    spherical_centroids = false
-', probes='128');
+
+CREATE INDEX data_policy_tx__id_include_extracted_at__idx ON commons.data_policy_tx USING btree (id) INCLUDE (extracted_at);
+
+
+CREATE INDEX data_policy_tx__issuing_body_id__idx ON commons.data_policy_tx USING btree (issuing_body_id);
+
+
+CREATE INDEX data_policy_tx__jurisdiction_id__idx ON commons.data_policy_tx USING btree (jurisdiction_id);
+
+
+CREATE INDEX data_policy_tx__origin_source_id__idx ON commons.data_policy_tx USING btree (origin_source_id);
+
+
+CREATE INDEX data_policy_tx__publish_date__idx ON commons.data_policy_tx USING btree (publish_date);
+
+
+CREATE INDEX data_policy_tx__title_description__field_aware_bm25_idx ON commons.data_policy_tx USING ii42 (title, description) WITH (sae='true', field_aware='true', consistency=eventual, runtime_precision=fp16, semantic_impact_precision='u8', semantic_alpha_mass=0.50, auto_preload='30') WHERE ((btrim(COALESCE(title, ''::text)) <> ''::text) OR (btrim(COALESCE(description, ''::text)) <> ''::text));
+
+
+CREATE INDEX data_policy_tx_chunks__content__bm25_idx ON commons.data_policy_tx_chunks USING ii42 (content) INCLUDE (policy_tx_doc_id) WITH (sae='true', consistency=eventual, runtime_precision=fp16, semantic_impact_precision='u8', semantic_alpha_mass=0.50, auto_preload='80') WHERE (btrim(COALESCE(content, ''::text)) <> ''::text);
+
+
+CREATE INDEX data_policy_tx_chunks__content_chars__idx ON commons.data_policy_tx_chunks USING btree (content_chars);
+
+
+CREATE INDEX data_policy_tx_chunks__policy_tx_doc_id__idx ON commons.data_policy_tx_chunks USING btree (policy_tx_doc_id);
+
+
+CREATE INDEX data_policy_tx_chunks__source_slug_id__idx ON commons.data_policy_tx_chunks USING btree (source_slug, id);
+
+
+CREATE INDEX data_policy_wa__cutoff_desc__idx ON commons.data_policy_wa USING btree (COALESCE(as_of_date, effective_from,
+CASE
+    WHEN (publish_date IS NULL) THEN NULL::date
+    ELSE make_date((publish_date / 10000), ((publish_date / 100) % 100), (publish_date % 100))
+END, authored_at) DESC);
+
+
+CREATE INDEX data_policy_wa__id_include_extracted_at__idx ON commons.data_policy_wa USING btree (id) INCLUDE (extracted_at);
+
+
+CREATE INDEX data_policy_wa__issuing_body_id__idx ON commons.data_policy_wa USING btree (issuing_body_id);
+
+
+CREATE INDEX data_policy_wa__jurisdiction_id__idx ON commons.data_policy_wa USING btree (jurisdiction_id);
+
+
+CREATE INDEX data_policy_wa__origin_source_id__idx ON commons.data_policy_wa USING btree (origin_source_id);
+
+
+CREATE INDEX data_policy_wa__publish_date__idx ON commons.data_policy_wa USING btree (publish_date);
+
+
+CREATE INDEX data_policy_wa__title_description__field_aware_bm25_idx ON commons.data_policy_wa USING ii42 (title, description) WITH (sae='true', field_aware='true', consistency=eventual, runtime_precision=fp16, semantic_impact_precision='u8', semantic_alpha_mass=0.50, auto_preload='40') WHERE ((btrim(COALESCE(title, ''::text)) <> ''::text) OR (btrim(COALESCE(description, ''::text)) <> ''::text));
+
+
+CREATE INDEX data_policy_wa_chunks__content__bm25_idx ON commons.data_policy_wa_chunks USING ii42 (content) INCLUDE (policy_wa_doc_id) WITH (sae='true', consistency=eventual, runtime_precision=fp16, semantic_impact_precision='u8', semantic_alpha_mass=0.50, auto_preload='80') WHERE (btrim(COALESCE(content, ''::text)) <> ''::text);
+
+
+CREATE INDEX data_policy_wa_chunks__content_chars__idx ON commons.data_policy_wa_chunks USING btree (content_chars);
+
+
+CREATE INDEX data_policy_wa_chunks__policy_wa_doc_id__idx ON commons.data_policy_wa_chunks USING btree (policy_wa_doc_id);
+
+
+CREATE INDEX data_policy_wa_chunks__source_slug_id__idx ON commons.data_policy_wa_chunks USING btree (source_slug, id);
 
 
 --
@@ -583,12 +693,16 @@ CREATE INDEX data_pubmed__publish_date__idx ON commons.data_pubmed USING btree (
 
 CREATE INDEX data_pubmed__publish_date__pmcid__include_updated_at__idx ON commons.data_pubmed USING btree (publish_date, pmcid) INCLUDE (updated_at) WHERE (publish_date > 0);
 
+CREATE INDEX data_pubmed__publish_date_start_bound__idx ON commons.data_pubmed USING btree (publish_date_start_bound);
+
+CREATE INDEX data_pubmed__publish_date_end_bound__idx ON commons.data_pubmed USING btree (publish_date_end_bound);
+
 
 --
 -- Name: data_pubmed__title_abstract__field_aware_bm25_idx; Type: INDEX; Schema: commons; Owner: -
 --
 
-CREATE INDEX data_pubmed__title_abstract__field_aware_bm25_idx ON commons.data_pubmed USING psql_bm25s (title, abstract) WITH (field_aware='true', consistency=eventual) WHERE ((btrim(COALESCE(title, ''::text)) <> ''::text) OR (btrim(COALESCE(abstract, ''::text)) <> ''::text));
+CREATE INDEX data_pubmed__title_abstract__field_aware_bm25_idx ON commons.data_pubmed USING ii42 (title, abstract) INCLUDE (publish_date, publish_date_start_bound, publish_date_end_bound, publish_date_has_day, categories, journal_title, nlm_ta) WITH (sae='true', field_aware='true', consistency=eventual, runtime_precision=fp16, semantic_impact_precision='u8', semantic_alpha_mass=0.50, auto_preload='100') WHERE ((btrim(COALESCE(title, ''::text)) <> ''::text) OR (btrim(COALESCE(abstract, ''::text)) <> ''::text));
 
 
 --
@@ -596,18 +710,6 @@ CREATE INDEX data_pubmed__title_abstract__field_aware_bm25_idx ON commons.data_p
 --
 
 CREATE INDEX data_pubmed__updated_at__idx ON commons.data_pubmed USING btree (updated_at);
-
-
---
--- Name: data_pubmed__vector__vchord_idx; Type: INDEX; Schema: commons; Owner: -
---
-
-CREATE INDEX data_pubmed__vector__vchord_idx ON commons.data_pubmed USING vchordrq (vector public.rabitq8_l2_ops) WITH (options='
-    [build.internal]
-    lists = [15000]
-    build_threads = 4
-    spherical_centroids = false
-', probes='128') WHERE (vector IS NOT NULL);
 
 
 --
@@ -684,7 +786,7 @@ CREATE INDEX sys_chunks__chunk_id__idx ON commons.sys_chunks USING btree (chunk_
 -- Name: sys_chunks__content__bm25_idx; Type: INDEX; Schema: commons; Owner: -
 --
 
-CREATE INDEX sys_chunks__content__bm25_idx ON commons.sys_chunks USING psql_bm25s (content) WITH (consistency=eventual, text_lowercase='true', text_stem_english='false', text_fold_diacritics='true') WHERE (btrim(COALESCE(content, ''::text)) <> ''::text);
+CREATE INDEX sys_chunks__content__bm25_idx ON commons.sys_chunks USING ii42 (content) INCLUDE (document_id) WITH (sae='true', consistency=eventual, runtime_precision=fp16, semantic_impact_precision='u8', semantic_alpha_mass=0.50, auto_preload='20') WHERE (btrim(COALESCE(content, ''::text)) <> ''::text);
 
 
 --
@@ -709,22 +811,24 @@ CREATE INDEX sys_chunks__updated_at__idx ON commons.sys_chunks USING btree (upda
 
 
 --
--- Name: sys_chunks__vector__vchord_idx; Type: INDEX; Schema: commons; Owner: -
---
-
-CREATE INDEX sys_chunks__vector__vchord_idx ON commons.sys_chunks USING vchordrq (vector public.rabitq8_l2_ops) WITH (options='
-    [build.internal]
-    lists = [512]
-    build_threads = 4
-    spherical_centroids = false
-', probes='128');
-
-
---
 -- Name: sys_md_queue__dataset_priority_requested__idx; Type: INDEX; Schema: commons; Owner: -
 --
 
 CREATE INDEX sys_md_queue__dataset_priority_requested__idx ON commons.sys_md_queue USING btree (dataset, priority, requested_at);
+
+
+--
+-- Name: sys_worker_claims__claimed_until__idx; Type: INDEX; Schema: commons; Owner: -
+--
+
+CREATE INDEX sys_worker_claims__claimed_until__idx ON commons.sys_worker_claims USING btree (claimed_until);
+
+
+--
+-- Name: sys_worker_claims__type_until__idx; Type: INDEX; Schema: commons; Owner: -
+--
+
+CREATE INDEX sys_worker_claims__type_until__idx ON commons.sys_worker_claims USING btree (task_type, claimed_until);
 
 
 --
@@ -804,6 +908,24 @@ CREATE TRIGGER chunk_set_slug_trg BEFORE INSERT ON commons.data_policy_ca_chunks
 CREATE TRIGGER data_policy_ca_chunks_updated_at_trg BEFORE UPDATE ON commons.data_policy_ca_chunks FOR EACH ROW EXECUTE FUNCTION commons.set_policy_ca_chunks_updated_at();
 
 
+CREATE TRIGGER data_policy_tx_chunks_content_chars_trg BEFORE INSERT OR UPDATE OF content ON commons.data_policy_tx_chunks FOR EACH ROW EXECUTE FUNCTION commons.set_chunk_content_chars();
+
+
+CREATE TRIGGER data_policy_tx_chunks_set_slug_trg BEFORE INSERT ON commons.data_policy_tx_chunks FOR EACH ROW EXECUTE FUNCTION commons.set_chunk_source_slug();
+
+
+CREATE TRIGGER data_policy_tx_chunks_updated_at_trg BEFORE UPDATE ON commons.data_policy_tx_chunks FOR EACH ROW EXECUTE FUNCTION commons.set_policy_ca_chunks_updated_at();
+
+
+CREATE TRIGGER data_policy_wa_chunks_content_chars_trg BEFORE INSERT OR UPDATE OF content ON commons.data_policy_wa_chunks FOR EACH ROW EXECUTE FUNCTION commons.set_chunk_content_chars();
+
+
+CREATE TRIGGER data_policy_wa_chunks_set_slug_trg BEFORE INSERT ON commons.data_policy_wa_chunks FOR EACH ROW EXECUTE FUNCTION commons.set_chunk_source_slug();
+
+
+CREATE TRIGGER data_policy_wa_chunks_updated_at_trg BEFORE UPDATE ON commons.data_policy_wa_chunks FOR EACH ROW EXECUTE FUNCTION commons.set_policy_ca_chunks_updated_at();
+
+
 --
 -- Name: data_policy_jurisdiction trg_block_data_policy_jurisdiction_reparent; Type: TRIGGER; Schema: commons; Owner: -
 --
@@ -869,12 +991,28 @@ ALTER TABLE ONLY commons.data_policy_ca_chunks
     ADD CONSTRAINT data_policy_ca_chunks_policy_ca_doc_id_fkey FOREIGN KEY (policy_ca_doc_id) REFERENCES commons.data_policy_ca(id) ON DELETE CASCADE;
 
 
+ALTER TABLE ONLY commons.data_policy_tx_chunks
+    ADD CONSTRAINT data_policy_tx_chunks_policy_tx_doc_id_fkey FOREIGN KEY (policy_tx_doc_id) REFERENCES commons.data_policy_tx(id) ON DELETE CASCADE;
+
+
+ALTER TABLE ONLY commons.data_policy_wa_chunks
+    ADD CONSTRAINT data_policy_wa_chunks_policy_wa_doc_id_fkey FOREIGN KEY (policy_wa_doc_id) REFERENCES commons.data_policy_wa(id) ON DELETE CASCADE;
+
+
 --
 -- Name: data_policy_ca data_policy_ca_jurisdiction_id_fkey; Type: FK CONSTRAINT; Schema: commons; Owner: -
 --
 
 ALTER TABLE ONLY commons.data_policy_ca
     ADD CONSTRAINT data_policy_ca_jurisdiction_id_fkey FOREIGN KEY (jurisdiction_id) REFERENCES commons.data_policy_jurisdiction(id);
+
+
+ALTER TABLE ONLY commons.data_policy_tx
+    ADD CONSTRAINT data_policy_tx_jurisdiction_id_fkey FOREIGN KEY (jurisdiction_id) REFERENCES commons.data_policy_jurisdiction(id);
+
+
+ALTER TABLE ONLY commons.data_policy_wa
+    ADD CONSTRAINT data_policy_wa_jurisdiction_id_fkey FOREIGN KEY (jurisdiction_id) REFERENCES commons.data_policy_jurisdiction(id);
 
 
 --
@@ -885,12 +1023,28 @@ ALTER TABLE ONLY commons.data_policy_ca
     ADD CONSTRAINT data_policy_ca_origin_policy_source_id_fkey FOREIGN KEY (origin_source_id) REFERENCES commons.data_policy_source(id);
 
 
+ALTER TABLE ONLY commons.data_policy_tx
+    ADD CONSTRAINT data_policy_tx_origin_policy_source_id_fkey FOREIGN KEY (origin_source_id) REFERENCES commons.data_policy_source(id);
+
+
+ALTER TABLE ONLY commons.data_policy_wa
+    ADD CONSTRAINT data_policy_wa_origin_policy_source_id_fkey FOREIGN KEY (origin_source_id) REFERENCES commons.data_policy_source(id);
+
+
 --
 -- Name: data_policy_ca data_policy_ca_policy_issuing_body_id_fkey; Type: FK CONSTRAINT; Schema: commons; Owner: -
 --
 
 ALTER TABLE ONLY commons.data_policy_ca
     ADD CONSTRAINT data_policy_ca_policy_issuing_body_id_fkey FOREIGN KEY (issuing_body_id) REFERENCES commons.data_policy_issuing_body(id);
+
+
+ALTER TABLE ONLY commons.data_policy_tx
+    ADD CONSTRAINT data_policy_tx_policy_issuing_body_id_fkey FOREIGN KEY (issuing_body_id) REFERENCES commons.data_policy_issuing_body(id);
+
+
+ALTER TABLE ONLY commons.data_policy_wa
+    ADD CONSTRAINT data_policy_wa_policy_issuing_body_id_fkey FOREIGN KEY (issuing_body_id) REFERENCES commons.data_policy_issuing_body(id);
 
 
 --
@@ -938,3 +1092,59 @@ ALTER TABLE ONLY commons.data_pubmed
 --
 
 \unrestrict ITKxu6BfgXSZYvGIFvodKJrhROYOSCGYbxmfuNILf4Bb7VP7A0pPatGGWPsrc3C
+
+DO $policy_indexes$
+DECLARE
+    corpus text;
+    docs text;
+    chunks text;
+    doc_fk text;
+    column_name text;
+    reference_table text;
+BEGIN
+    FOREACH corpus IN ARRAY ARRAY[
+        'fl','miami','miami_dade','us','sg','uk','kz','eaeu','eu','unsc'
+    ] LOOP
+        docs := 'data_policy_'||corpus;
+        chunks := docs||'_chunks';
+        doc_fk := 'policy_'||corpus||'_doc_id';
+        EXECUTE format('ALTER TABLE commons.%I ADD PRIMARY KEY(id)',docs);
+        EXECUTE format('ALTER TABLE commons.%I ADD UNIQUE(jurisdiction_id,canonical_key)',docs);
+        EXECUTE format('ALTER TABLE commons.%I ADD PRIMARY KEY(id)',chunks);
+        EXECUTE format('ALTER TABLE commons.%I ADD UNIQUE(%I,ordinal)',chunks,doc_fk);
+        EXECUTE format('ALTER TABLE commons.%I ADD FOREIGN KEY(%I) '
+            'REFERENCES commons.%I(id) ON DELETE CASCADE',chunks,doc_fk,docs);
+        FOR column_name,reference_table IN VALUES
+            ('jurisdiction_id','data_policy_jurisdiction'),
+            ('origin_source_id','data_policy_source'),
+            ('issuing_body_id','data_policy_issuing_body')
+        LOOP
+            EXECUTE format('ALTER TABLE commons.%I ADD FOREIGN KEY(%I) REFERENCES commons.%I(id)',
+                docs,column_name,reference_table);
+            EXECUTE format('CREATE INDEX %I ON commons.%I(%I)',
+                docs||'__'||column_name||'__idx',docs,column_name);
+        END LOOP;
+        EXECUTE format('CREATE INDEX %I ON commons.%I(publish_date)',
+            docs||'__publish_date__idx',docs);
+        EXECUTE format('CREATE INDEX %I ON commons.%I USING ii42(title,description) '
+            'WITH(sae=true,field_aware=true,consistency=eventual,runtime_precision=fp16,'
+            'semantic_impact_precision=u8,semantic_alpha_mass=0.50,auto_preload=50) '
+            'WHERE btrim(COALESCE(title,'''') )<>'''' OR btrim(COALESCE(description,'''') )<>''''',
+            docs||'__title_description__field_aware_bm25_idx',docs);
+        EXECUTE format('CREATE INDEX %I ON commons.%I USING ii42(content) INCLUDE(%I) '
+            'WITH(sae=true,consistency=eventual,runtime_precision=fp16,'
+            'semantic_impact_precision=u8,semantic_alpha_mass=0.50,auto_preload=80) '
+            'WHERE btrim(COALESCE(content,'''') )<>''''',
+            chunks||'__content__bm25_idx',chunks,doc_fk);
+        EXECUTE format('CREATE TRIGGER %I BEFORE INSERT OR UPDATE OF content ON commons.%I '
+            'FOR EACH ROW EXECUTE FUNCTION commons.set_chunk_content_chars()',
+            chunks||'_content_chars_trg',chunks);
+        EXECUTE format('CREATE TRIGGER %I BEFORE INSERT ON commons.%I '
+            'FOR EACH ROW EXECUTE FUNCTION commons.set_chunk_source_slug()',
+            chunks||'_set_slug_trg',chunks);
+        EXECUTE format('CREATE TRIGGER %I BEFORE UPDATE ON commons.%I '
+            'FOR EACH ROW EXECUTE FUNCTION commons.set_policy_ca_chunks_updated_at()',
+            chunks||'_updated_at_trg',chunks);
+    END LOOP;
+END
+$policy_indexes$;

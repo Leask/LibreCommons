@@ -122,8 +122,8 @@ def _wait_for_port(port: int, *, timeout: float, proc: subprocess.Popen, log_pat
 
 
 def _build_env() -> Dict[str, str]:
-    env: Dict[str, str] = os.environ.copy()
-    env.update(_parse_env_file(REPO_ROOT / '.env'))
+    env: Dict[str, str] = _parse_env_file(REPO_ROOT / '.env')
+    env.update(os.environ)
 
     base_port = _find_free_port()
     env['API_SERVER_PORT'] = str(base_port)

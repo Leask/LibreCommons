@@ -1,5 +1,3 @@
-import asyncio
-
 from datetime import datetime
 from typing import Optional, Dict, Any
 
@@ -11,16 +9,13 @@ from lib.sql import (
     build_create_session_sql,
     build_get_chat_history_sql,
     build_get_session_sql,
-    build_session_schema_statements,
     build_update_session_sql,
     build_update_session_tokens_sql,
 )
 
 
-_session_schema_ready = False
 SESSION_TABLE = table_name('agent_sessions')
 HISTORY_TABLE = table_name('agent_history')
-_SESSION_SCHEMA_RETRYABLE_ERROR = 'tuple concurrently updated'
 
 
 class Session:
@@ -109,8 +104,6 @@ async def create_session_async(session_id: str, topic: str) -> Session:
     if len(topic) > 140:
         raise ValueError('Topic must be 140 characters or less')
 
-    await _ensure_session_table_async()
-
     sql = build_create_session_sql(table_name=SESSION_TABLE)
     result = await execute_query(sql, (session_id, topic))
     if result:
@@ -149,60 +142,11 @@ async def update_session_async(
 async def get_session_async(session_id: str) -> Optional[Session]:
     if not is_valid_uuid(session_id):
         return None
-    await _ensure_session_table_async()
     sql = build_get_session_sql(table_name=SESSION_TABLE)
     result = await execute_query(sql, (session_id,))
     if result:
         return Session.from_dict(result[0])
     return None
-
-
-async def init_session_schema() -> None:
-    global _session_schema_ready
-    if _session_schema_ready:
-        return
-
-    schema_sql = build_session_schema_statements(
-        session_table=SESSION_TABLE,
-        history_table=HISTORY_TABLE,
-    )
-    await _execute_session_schema_ddl(
-        schema_sql['extension'],
-        access_mode='primary',
-    )
-    for table_sql in schema_sql['tables']:
-        await _execute_session_schema_ddl(table_sql, access_mode='primary')
-    for trigger_sql in schema_sql['triggers']:
-        await _execute_session_schema_ddl(trigger_sql, access_mode='primary')
-    for index_sql in schema_sql['indexes']:
-        await _execute_session_schema_ddl(index_sql, access_mode='primary')
-
-    _session_schema_ready = True
-
-
-async def _ensure_session_table_async() -> None:
-    # Provision session schema during service startup instead of on request
-    # paths to avoid DDL under traffic.
-    return None
-
-
-async def _execute_session_schema_ddl(
-    sql: str,
-    *,
-    access_mode: str = 'primary',
-    max_attempts: int = 5,
-) -> None:
-    for attempt in range(1, max_attempts + 1):
-        try:
-            await execute_query(sql, access_mode=access_mode)
-            return
-        except Exception as exc:
-            if (
-                _SESSION_SCHEMA_RETRYABLE_ERROR not in str(exc).lower()
-                or attempt >= max_attempts
-            ):
-                raise
-            await asyncio.sleep(0.1 * attempt)
 
 
 def estimate_tokens(text: str) -> int:

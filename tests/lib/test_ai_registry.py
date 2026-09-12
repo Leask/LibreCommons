@@ -164,17 +164,16 @@ def test_query_policy_tool_schema_exposes_jurisdiction_filter():
         jurisdiction_schema = parameters['properties']['jurisdictions']
         jurisdiction_items = jurisdiction_schema['anyOf'][0]['items']
         assert jurisdiction_items['$ref'] == '#/$defs/PolicyJurisdiction'
+        from lib.policy_catalog import POLICY_CATALOG
+
         assert parameters['$defs']['PolicyJurisdiction']['enum'] == [
-            'US-CA',
-            'US-TX',
-            'US-WA',
+            item.public_code for item in POLICY_CATALOG
         ]
         jurisdiction_description = (
             parameters['properties']['jurisdictions']['description']
         )
-        assert 'US-CA' in jurisdiction_description
-        assert 'US-TX' in jurisdiction_description
-        assert 'US-WA' in jurisdiction_description
+        assert 'provided enum' in jurisdiction_description
+        assert 'AIFC' in jurisdiction_description
     finally:
         tools[:] = original_tools
 
@@ -277,8 +276,9 @@ def test_main_agent_prompt_keeps_corpus_routing_concise():
     assert 'Corpus routing guidance:' in prompt
     assert 'arXiv contains research papers' in prompt
     assert 'PubMed contains biomedical and life-science literature' in prompt
-    assert 'policy corpus contains US state public-sector' in prompt
-    assert 'California, Texas, and Washington' in prompt
+    assert 'Policy contains legal and public-sector' in prompt
+    assert 'United Kingdom, Kazakhstan (including AIFC)' in prompt
+    assert 'AIFC rules are not general Kazakhstan law' in prompt
     assert 'increase BM25 weight' not in prompt
     assert 'uneven embedding coverage' not in prompt
 
@@ -286,7 +286,7 @@ def test_main_agent_prompt_keeps_corpus_routing_concise():
 def test_main_agent_prompt_describes_hybrid_search_queries():
     prompt = build_main_agent_system_instruction(max_authors_and_orgs=10)
 
-    assert 'hybrid vector and BM25' in prompt
+    assert 'II42 lexical and semantic' in prompt
     assert 'concise keywords, exact phrases, or' in prompt
     assert 'natural-language descriptions' in prompt
 
@@ -296,8 +296,7 @@ def test_main_agent_prompt_summarizes_document_retrieval_tools():
 
     assert 'metadata and markdown for a known unified document ID' in prompt
     assert 'Given a known document ID, search its text chunks' in prompt
-    assert 'hybrid semantic and' in prompt
-    assert 'keyword matching' in prompt
+    assert 'semantic and keyword' in prompt
     assert 'close reading and follow-up' in prompt
     assert 'questions' in prompt
     assert 'Retrieve structured metadata for a research paper' not in prompt

@@ -1,13 +1,10 @@
-import asyncio
 import logging
 import os
-from typing import Sequence
 
 from lib.db import execute_query, query, table_name
 from lib.sql import (
     build_release_worker_claim_sql,
     build_try_claim_worker_task_sql,
-    build_worker_claim_storage_statements,
 )
 
 
@@ -19,26 +16,6 @@ DEFAULT_WORKER_CLAIM_LEASE_SECONDS = max(
     int(os.getenv('WORKER_CLAIM_LEASE_SECONDS', '300')),
 )
 
-_storage_ready = False
-_storage_lock = asyncio.Lock()
-
-
-async def ensure_worker_claim_storage() -> None:
-    global _storage_ready
-    if _storage_ready:
-        return
-
-    async with _storage_lock:
-        if _storage_ready:
-            return
-        statements: Sequence[str] = build_worker_claim_storage_statements(
-            table_name=WORKER_CLAIMS_TABLE,
-        )
-        for statement in statements:
-            await execute_query(statement, access_mode='primary')
-        _storage_ready = True
-
-
 async def try_claim_worker_task(
     *,
     task_key: str,
@@ -46,7 +23,6 @@ async def try_claim_worker_task(
     worker_id: str,
     lease_seconds: int = DEFAULT_WORKER_CLAIM_LEASE_SECONDS,
 ) -> bool:
-    await ensure_worker_claim_storage()
     rows = await query(
         build_try_claim_worker_task_sql(table_name=WORKER_CLAIMS_TABLE),
         (
@@ -96,7 +72,6 @@ async def release_worker_claim_safely(
 __all__ = [
     'DEFAULT_WORKER_CLAIM_LEASE_SECONDS',
     'WORKER_CLAIMS_TABLE',
-    'ensure_worker_claim_storage',
     'release_worker_claim',
     'release_worker_claim_safely',
     'try_claim_worker_task',

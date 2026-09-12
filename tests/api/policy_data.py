@@ -10,12 +10,16 @@ load_dotenv(dotenv_path=REPO_ROOT / '.env')
 
 from lib.db import execute_query
 from lib.policy import policy_table
+from lib.policy_catalog import POLICY_CATALOG
 
 
 POLICY_TABLES = {
-    'US-CA': ('data_policy_ca', 'data_policy_ca_chunks', 'policy_ca_doc_id'),
-    'US-TX': ('data_policy_tx', 'data_policy_tx_chunks', 'policy_tx_doc_id'),
-    'US-WA': ('data_policy_wa', 'data_policy_wa_chunks', 'policy_wa_doc_id'),
+    item.public_code: (
+        f'data_policy_{item.key}',
+        f'data_policy_{item.key}_chunks',
+        f'policy_{item.key}_doc_id',
+    )
+    for item in POLICY_CATALOG
 }
 
 
@@ -62,7 +66,7 @@ async def _get_policy_sample_async(jurisdiction: str = 'US-CA') -> dict:
     """
     rows = await execute_query(sql, access_mode='read')
     if not rows:
-        raise AssertionError('No policy sample row with embedding found.')
+        raise AssertionError('No policy sample chunk row found.')
     row = rows[0]
     doc_id = (row.get('doc_id') or '').strip()
     chunk_id = (row.get('chunk_id') or '').strip()

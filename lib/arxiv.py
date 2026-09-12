@@ -27,7 +27,6 @@ from lib.db import (
     query,
 )
 from lib.env import GlobalConfig
-from lib.embedding import text_encode
 from lib.ocr import ocr
 from lib.llm import refine_query
 from lib.reranker import (
@@ -51,13 +50,10 @@ from lib.document import (
     upload_asset,
     upload_markdown,
 )
+from lib.expiring_locks import AsyncExpiringLockMap
 from lib.oai import BaseOAIHarvester, get_request_rate_limiter
 from lib.retrieval import (
     DEFAULT_RESULTS,
-    HYBRID_BM25_WEIGHT,
-    HYBRID_SEMANTIC_SCORE_MAX,
-    HYBRID_VECTOR_CONF_FULL_DISTANCE,
-    HYBRID_VECTOR_CONF_ZERO_DISTANCE,
     MAX_RESULTS,
     MAX_SUBQUERY_COUNT,
     SCORING_YEAR_RANGE,
@@ -88,8 +84,6 @@ from lib.sql import (
     build_hybrid_search_arxiv_sql,
     build_insert_arxiv_metadata_sql,
     build_upsert_arxiv_metadata_sql,
-    hybrid_bm25_component_sql,
-    hybrid_vector_component_sql,
 )
 from lib.utilitas import (
     HEADERS,
@@ -98,6 +92,7 @@ from lib.utilitas import (
 
 
 logger = logging.getLogger(__name__)
+_ARXIV_MARKDOWN_LOCKS = AsyncExpiringLockMap(ttl_seconds=3600.0)
 
 
 def print(*parts, sep=' ', end='', flush=False):  # type: ignore[override]
@@ -109,36 +104,6 @@ def print(*parts, sep=' ', end='', flush=False):  # type: ignore[override]
 
 ARXIV_TABLE_NAME = table_name('data_arxiv')
 ARXIV_ORGANIZATION_TABLE_NAME = table_name('data_arxiv_organizations')
-ARXIV_HYBRID_VECTOR_COMPONENT_SQL = hybrid_vector_component_sql(
-    'scored.vector_distance',
-    'scored.vector_sim',
-    full_distance=HYBRID_VECTOR_CONF_FULL_DISTANCE,
-    zero_distance=HYBRID_VECTOR_CONF_ZERO_DISTANCE,
-)
-ARXIV_HYBRID_BM25_COMPONENT_SQL = hybrid_bm25_component_sql(
-    'scored.bm25_norm',
-    weight=HYBRID_BM25_WEIGHT,
-)
-ARXIV_VECTOR_ONLY_SIM_SQL = (
-    'GREATEST(\n'
-    '                0.0::double precision,\n'
-    '                1.0::double precision\n'
-    '                    - (\n'
-    '                        (\n'
-    '                            docs.vector_distance::double precision\n'
-    '                            * docs.vector_distance::double precision\n'
-    '                        ) / 2.0::double precision\n'
-    '                    )\n'
-    '            )'
-)
-ARXIV_VECTOR_ONLY_COMPONENT_SQL = hybrid_vector_component_sql(
-    'docs.vector_distance',
-    ARXIV_VECTOR_ONLY_SIM_SQL,
-    full_distance=HYBRID_VECTOR_CONF_FULL_DISTANCE,
-    zero_distance=HYBRID_VECTOR_CONF_ZERO_DISTANCE,
-)
-
-
 def normalize_arxiv_paper_id(paper_id: str) -> str:
     _, _, normalized = parse_identifier(f'arxiv:{paper_id}')
     return str(normalized)
@@ -1170,17 +1135,15 @@ class ArxivOAIHarvester(BaseOAIHarvester[ArxivRecord]):
 # ArXiv retrieval and document access
 
 ARXIV_SCHEMA = SCHEMA
-ARXIV_VECTOR_COLUMN = "vector"
-ARXIV_TITLE_ABSTRACT_BM25_INDEX_NAME = index_name(
+ARXIV_TITLE_ABSTRACT_II42_INDEX_NAME = index_name(
     'data_arxiv__title_abstract__field_aware_bm25_idx'
 )
-ARXIV_HYBRID_BM25_FIELDS = ['title', 'abstract']
-ARXIV_HYBRID_BM25_FIELD_WEIGHTS = [2.0, 1.0]
-ARXIV_HYBRID_VECTOR_CANDIDATE_K = 300
-ARXIV_HYBRID_BM25_CANDIDATE_K = 300
+ARXIV_II42_FIELDS = ['title', 'abstract']
+ARXIV_II42_FIELD_WEIGHTS = [2.0, 1.0]
+ARXIV_II42_CANDIDATE_K = MAX_RERANK_INPUT_LEN
 # arXiv benefits from a slightly stronger recency prior because new
 # preprints often supersede earlier drafts and discussions quickly.
-ARXIV_SEMANTIC_WEIGHT = 0.9
+ARXIV_RETRIEVAL_WEIGHT = 0.9
 ARXIV_RECENCY_WEIGHT = 0.1
 ARXIV_RECENCY_WINDOW_DAYS = max(30, 365 * SCORING_YEAR_RANGE)
 
@@ -1208,7 +1171,6 @@ def template_filter(
 
 def template_hybrid_search_arxiv(
     table_name: str,
-    vector: Optional[str],
     keywords: Sequence[str],
     categories: Optional[list[str]] = None,
     organizations: Optional[list[str]] = None,
@@ -1218,21 +1180,13 @@ def template_hybrid_search_arxiv(
 ) -> tuple:
     hybrid_sql, hybrid_values = build_hybrid_search_arxiv_sql(
         table_name=table_name,
-        vector_column=ARXIV_VECTOR_COLUMN,
-        bm25_index_name=ARXIV_TITLE_ABSTRACT_BM25_INDEX_NAME,
-        bm25_fields=ARXIV_HYBRID_BM25_FIELDS,
-        bm25_field_weights=ARXIV_HYBRID_BM25_FIELD_WEIGHTS,
-        vector_candidate_k=ARXIV_HYBRID_VECTOR_CANDIDATE_K,
-        bm25_candidate_k=ARXIV_HYBRID_BM25_CANDIDATE_K,
-        hybrid_vector_component_sql=ARXIV_HYBRID_VECTOR_COMPONENT_SQL,
-        hybrid_bm25_component_sql=ARXIV_HYBRID_BM25_COMPONENT_SQL,
-        vector_only_sim_sql=ARXIV_VECTOR_ONLY_SIM_SQL,
-        vector_only_component_sql=ARXIV_VECTOR_ONLY_COMPONENT_SQL,
-        semantic_score_max=HYBRID_SEMANTIC_SCORE_MAX,
-        semantic_weight=ARXIV_SEMANTIC_WEIGHT,
+        ii42_index_name=ARXIV_TITLE_ABSTRACT_II42_INDEX_NAME,
+        ii42_fields=ARXIV_II42_FIELDS,
+        ii42_field_weights=ARXIV_II42_FIELD_WEIGHTS,
+        ii42_candidate_k=ARXIV_II42_CANDIDATE_K,
+        retrieval_weight=ARXIV_RETRIEVAL_WEIGHT,
         recency_weight=ARXIV_RECENCY_WEIGHT,
         recency_window_days=ARXIV_RECENCY_WINDOW_DAYS,
-        vector=vector,
         keywords=keywords,
         categories=assert_categories(categories),
         organizations=assert_organizations(organizations),
@@ -1329,7 +1283,9 @@ def assert_organizations(organizations: Optional[list[str]] = None) -> list[str]
     for o in organizations or []:
         if not isinstance(o, str):
             raise ValueError(f"Organization must be a list[str]: {o}")
-        res[unaccent(o).lower()] = True
+        normalized = unaccent(o).strip().lower()
+        if normalized:
+            res[normalized] = True
     return list(res.keys())
 
 
@@ -1715,24 +1671,15 @@ async def query_arxiv(
     else:
         topic_items = normalize_topic_items(topic)
     query_text = topic_query_text(topic_items)
-    bm25_keywords = topic_items
+    query_keywords = topic_items
     print('Parsed query: ', {
         'items': topic_items,
         'query_text': query_text,
     })
-    query_vector = None
-    try:
-        query_vector = await text_encode(query_text, query=True)
-    except Exception as exc:
-        print(
-            '⚠️ arXiv vector embedding unavailable, '
-            f'continuing with lexical retrieval only: {exc}'
-        )
     rerank_input_limit = get_rerank_input_limit(max_results)
     sql, values = template_hybrid_search_arxiv(
         ARXIV_TABLE_NAME,
-        query_vector,
-        bm25_keywords,
+        query_keywords,
         categories=config.categories,
         organizations=config.organizations,
         date_range_start=config.date_range_start,
@@ -1777,13 +1724,12 @@ async def query_arxiv(
     if m_res_final:
         print('Final Results:')
         print(
-            f"{'ID':<14}   {'Vector':<8}   {'BM25':<8}   {'Fusion':<8}   "
-            f"{'Rank':<8}   {'Title':<30}   {'URL':<40}   {'Text':<47}"
+            f"{'ID':<14}   {'II42':<8}   {'Fusion':<8}   {'Rank':<8}   "
+            f"{'Title':<30}   {'URL':<40}   {'Text':<47}"
         )
         print('-' * 180)
         for row in m_res_final:
-            distance = pack_max_score((row.get('vector_distance'),))
-            bm25_score = pack_max_score((row.get('bm25_score'),))
+            ii42_score = pack_max_score((row.get('ii42_score'),))
             fusion_score = pack_max_score((row.get('fusion_score'),))
             rank_score = pack_max_score((row.get('rank_score'),))
             title = (
@@ -1801,8 +1747,8 @@ async def query_arxiv(
                 if len(text) > 47 else text
             )
             print(
-                f"{row['id']:<14}   {distance:<8}   {bm25_score:<8}   "
-                f"{fusion_score:<8}   {rank_score:<8}   {title:<30}   "
+                f"{row['id']:<14}   {ii42_score:<8}   {fusion_score:<8}   "
+                f"{rank_score:<8}   {title:<30}   "
                 f"{url:<40}   {text_display:<50}"
             )
         await upsert_cache_async(query_cache_key, m_res_final, debug=debug)
@@ -2143,6 +2089,107 @@ async def download_arxiv_pdf(
     return None
 
 
+async def _get_arxiv_markdown_lock(standard_id: str) -> asyncio.Lock:
+    return await _ARXIV_MARKDOWN_LOCKS.get(standard_id)
+
+
+async def _cached_arxiv_markdown_result(
+    standard_id: str,
+    paper_id: str,
+    *,
+    return_content: bool,
+) -> Optional[tuple[Optional[str], Optional[str]]]:
+    try:
+        cached = await cached_markdown(standard_id)
+        if not cached:
+            return None
+        print(f'arXiv MD => Found in document cache: {cached.url}')
+        markdown = await download_cached_markdown(standard_id)
+        if is_arxiv_latexml_error_markdown(markdown):
+            print(
+                '⚠️ arXiv MD => Ignoring cached LaTeXML error '
+                f'page for {paper_id}'
+            )
+            return None
+        if _is_arxiv_markdown_too_short(markdown):
+            line_count = _count_nonempty_markdown_lines(markdown)
+            print(
+                '⚠️ arXiv MD => Ignoring short cached markdown '
+                f'for {paper_id}: {line_count} non-empty lines'
+            )
+            return None
+        if return_content:
+            if markdown:
+                return None, markdown
+            return None
+        return cached.url, None
+    except Exception as exc:
+        print(f'⚠️ Error checking document cache: {exc}')
+        return None
+
+
+async def _generate_arxiv_markdown_content(
+    *,
+    meta: dict,
+    paper_id: str,
+    standard_id: str,
+    return_content: bool,
+) -> tuple[Optional[str], Optional[str]]:
+    versions = meta.get('extended', {}).get('versions', [])
+    try:
+        print(f'arXiv MD => Fetching HTML for {paper_id}...')
+        markdown, url = await html_and_pack_arxiv_markdown(
+            paper_id,
+            versions=versions,
+            document_id=standard_id,
+            cache=True,
+        )
+        if markdown:
+            print('arXiv MD => HTML parser succeeded')
+            if return_content or not url:
+                return None, markdown
+            return url, None
+    except Exception as exc:
+        print(f'⚠️ arXiv HTML markdown failed: {exc}')
+
+    try:
+        print(f'arXiv MD => Downloading PDF for {paper_id}...')
+        pdf_bytes = await download_arxiv_pdf(
+            paper_id,
+            versions,
+            categories=meta.get('categories') or [],
+        )
+        if pdf_bytes:
+            print(f'arXiv MD => OCR processing PDF bytes for {paper_id}')
+            ocr_data = await ocr(pdf_bytes, text_only=False)
+            try:
+                markdown, cached = await pack_ocr_markdown(
+                    standard_id,
+                    ocr_data,
+                )
+            except Exception as cache_exc:
+                print(f'⚠️ arXiv OCR markdown upload failed: {cache_exc}')
+                markdown = '\n\n'.join(
+                    page.get('markdown', '')
+                    for page in ocr_data.get('pages', [])
+                )
+                cached = None
+            if markdown:
+                if return_content or cached is None:
+                    return None, markdown
+                return cached.url, None
+    except UpstreamBusyError:
+        raise
+    except Exception as exc:
+        detail = f'{type(exc).__name__}: {exc}'
+        print(f'⚠️ arXiv PDF OCR markdown failed: {detail}')
+        raise UpstreamBusyError(
+            f'arXiv PDF OCR deferred for {paper_id}: {detail}'
+        ) from exc
+
+    return None, None
+
+
 async def get_arxiv_markdown_content(
     identifier: str, return_content: bool = False,
     refresh: bool = False, fast: bool = False
@@ -2173,91 +2220,38 @@ async def get_arxiv_markdown_content(
 
     standard_id = normalize_standard_document_id('arxiv', paper_id)
 
-    # Check document cache before contacting upstream renderers.
+    # Check document cache before joining the per-document generation queue.
     if not refresh:
-        try:
-            cached = await cached_markdown(standard_id)
-            if cached:
-                print(f'arXiv MD => Found in document cache: {cached.url}')
-                markdown = await download_cached_markdown(standard_id)
-                if is_arxiv_latexml_error_markdown(markdown):
-                    print(
-                        '⚠️ arXiv MD => Ignoring cached LaTeXML error '
-                        f'page for {paper_id}'
-                    )
-                elif _is_arxiv_markdown_too_short(markdown):
-                    line_count = _count_nonempty_markdown_lines(markdown)
-                    print(
-                        '⚠️ arXiv MD => Ignoring short cached markdown '
-                        f'for {paper_id}: {line_count} non-empty lines'
-                    )
-                elif return_content:
-                    if markdown:
-                        return None, markdown
-                else:
-                    return cached.url, None
-        except Exception as e:
-            print(f'⚠️ Error checking document cache: {e}')
-
-    versions = meta.get('extended', {}).get('versions', [])
-    try:
-        print(f'arXiv MD => Fetching HTML for {paper_id}...')
-        markdown, url = await html_and_pack_arxiv_markdown(
+        cached_result = await _cached_arxiv_markdown_result(
+            standard_id,
             paper_id,
-            versions=versions,
-            document_id=standard_id,
-            cache=True,
+            return_content=return_content,
         )
-        if markdown:
-            print('arXiv MD => HTML parser succeeded')
-            if return_content or not url:
-                return None, markdown
-            return url, None
-    except Exception as e:
-        print(f'⚠️ arXiv HTML markdown failed: {e}')
+        if cached_result is not None:
+            return cached_result
 
-    try:
-        print(f'arXiv MD => Downloading PDF for {paper_id}...')
-        pdf_bytes = await download_arxiv_pdf(
-            paper_id,
-            versions,
-            categories=meta.get('categories') or [],
+    document_lock = await _get_arxiv_markdown_lock(standard_id)
+    async with document_lock:
+        # A request ahead of us may have populated the cache while we waited.
+        if not refresh:
+            cached_result = await _cached_arxiv_markdown_result(
+                standard_id,
+                paper_id,
+                return_content=return_content,
+            )
+            if cached_result is not None:
+                return cached_result
+
+        return await _generate_arxiv_markdown_content(
+            meta=meta,
+            paper_id=paper_id,
+            standard_id=standard_id,
+            return_content=return_content,
         )
-        if pdf_bytes:
-            print(f'arXiv MD => OCR processing PDF bytes for {paper_id}')
-            ocr_data = await ocr(pdf_bytes, text_only=False)
-            try:
-                markdown, cached = await pack_ocr_markdown(
-                    standard_id,
-                    ocr_data,
-                )
-            except Exception as cache_exc:
-                print(f'⚠️ arXiv OCR markdown upload failed: {cache_exc}')
-                markdown = '\n\n'.join(
-                    page.get('markdown', '')
-                    for page in ocr_data.get('pages', [])
-                )
-                cached = None
-            if markdown:
-                if return_content or cached is None:
-                    return None, markdown
-                return cached.url, None
-    except UpstreamBusyError:
-        raise
-    except Exception as e:
-        detail = f'{type(e).__name__}: {e}'
-        print(f'⚠️ arXiv PDF OCR markdown failed: {detail}')
-        raise UpstreamBusyError(
-            f'arXiv PDF OCR deferred for {paper_id}: {detail}'
-        ) from e
-
-    return None, None
-
 
 
 __all__ = [
     'ARXIV_TABLE_NAME',
-    'ARXIV_VECTOR_COLUMN',
     'ArxivOAIHarvester',
     'ArxivRSSWorker',
     'ArxivRecord',

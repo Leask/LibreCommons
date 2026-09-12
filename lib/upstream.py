@@ -21,7 +21,6 @@ from lib.sql import (
     build_get_upstream_next_allowed_at_sql,
     build_note_upstream_error_sql,
     build_try_acquire_upstream_start_slot_sql,
-    build_upstream_gate_storage_statements,
 )
 
 
@@ -47,8 +46,6 @@ _UPSTREAM_PRIORITY: ContextVar[str] = ContextVar(
     'upstream_request_priority',
     default=FOREGROUND_PRIORITY,
 )
-_PREPARED = False
-_PREPARE_LOCK = asyncio.Lock()
 _EGRESS_INITIALIZED = False
 _EGRESS_IDENTITY: Optional[str] = None
 _EGRESS_INIT_LOCK = asyncio.Lock()
@@ -285,30 +282,10 @@ def upstream_request_priority(priority: str) -> Iterator[None]:
         _UPSTREAM_PRIORITY.reset(token)
 
 
-def _storage_statements() -> list[str]:
-    return build_upstream_gate_storage_statements(
-        table_name=SYS_LOCKS_TABLE,
-    )
-
-
-async def ensure_upstream_gate_storage() -> None:
-    global _PREPARED
-    await initialize_upstream_egress_identity()
-
-    if _PREPARED:
-        return
-    async with _PREPARE_LOCK:
-        if _PREPARED:
-            return
-        for sql in _storage_statements():
-            await execute(sql)
-        _PREPARED = True
-
-
 async def try_acquire_upstream_start_slot(
     spec: UpstreamGateSpec,
 ) -> tuple[bool, Optional[datetime]]:
-    await ensure_upstream_gate_storage()
+    await initialize_upstream_egress_identity()
 
     interval_seconds = _normalize_interval_seconds(
         spec.min_interval_seconds,
@@ -359,7 +336,7 @@ async def note_upstream_error(
     *,
     egress_scoped: Optional[bool] = None,
 ) -> None:
-    await ensure_upstream_gate_storage()
+    await initialize_upstream_egress_identity()
     effective_lock_key = _effective_lock_key(
         lock_key,
         egress_scoped=egress_scoped,
@@ -387,7 +364,7 @@ async def delay_upstream_start_slot(
     message: str = '',
     egress_scoped: Optional[bool] = None,
 ) -> None:
-    await ensure_upstream_gate_storage()
+    await initialize_upstream_egress_identity()
     effective_lock_key = _effective_lock_key(
         lock_key,
         egress_scoped=egress_scoped,
@@ -488,7 +465,6 @@ __all__ = [
     'acquire_upstream_start_slot',
     'current_upstream_priority',
     'delay_upstream_start_slot',
-    'ensure_upstream_gate_storage',
     'initialize_upstream_egress_identity',
     'note_upstream_error',
     'run_upstream_operation',

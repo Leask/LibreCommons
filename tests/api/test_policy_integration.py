@@ -4,7 +4,7 @@ import uuid
 import pytest
 from dotenv import load_dotenv
 
-# Ensure TEI/DB settings are loaded before importing runtime modules.
+# Ensure database settings are loaded before importing runtime modules.
 REPO_ROOT = Path(__file__).resolve().parents[2]
 load_dotenv(dotenv_path=REPO_ROOT / '.env')
 
@@ -21,6 +21,7 @@ from lib.tools import (
     query_chunks_in_document,
 )
 from tests.api.policy_data import (
+    POLICY_TABLES,
     build_topic_from_content,
     get_policy_sample,
 )
@@ -43,12 +44,12 @@ def policy_sample() -> dict:
 def policy_state_samples() -> dict[str, dict]:
     return {
         jurisdiction: get_policy_sample(jurisdiction)
-        for jurisdiction in ('US-CA', 'US-TX', 'US-WA')
+        for jurisdiction in POLICY_TABLES
     }
 
 
 @pytest.mark.anyio
-async def test_query_policy_chunks_in_document_vector_path(policy_sample):
+async def test_query_policy_chunks_in_document_ii42_scope_path(policy_sample):
     doc_identifier = f"policy:us-ca:{policy_sample['doc_id']}"
     topic = build_topic_from_content(policy_sample['content'])
     chunks = await query_policy_chunks_in_document(
@@ -87,11 +88,12 @@ async def test_query_policy_chunks_in_document_not_found():
 
 
 @pytest.mark.anyio
-async def test_query_policy_vector_only_real(policy_sample):
+async def test_query_policy_ii42_real(policy_sample):
     topic = build_topic_from_content(policy_sample['content'])
     config = QueryConfigurationPolicy(
         refine_query=False,
         rerank=False,
+        jurisdictions=['US-CA'],
         refresh=True,
     )
     result = await query_policy(
@@ -99,14 +101,14 @@ async def test_query_policy_vector_only_real(policy_sample):
         max_results=1,
         config=config,
     )
-    assert result, 'Vector-only policy query returned no rows.'
+    assert result, 'II42 policy query returned no rows.'
     first = result[0]
     assert first['id'].startswith('Policy:US-CA:')
 
 
 @pytest.mark.anyio
-@pytest.mark.parametrize('jurisdiction', ['US-CA', 'US-TX', 'US-WA'])
-async def test_query_policy_state_vector_only_real(
+@pytest.mark.parametrize('jurisdiction', list(POLICY_TABLES))
+async def test_query_policy_state_ii42_real(
     policy_state_samples,
     jurisdiction,
 ):
@@ -128,7 +130,7 @@ async def test_query_policy_state_vector_only_real(
 
 
 @pytest.mark.anyio
-@pytest.mark.parametrize('jurisdiction', ['US-CA', 'US-TX', 'US-WA'])
+@pytest.mark.parametrize('jurisdiction', list(POLICY_TABLES))
 async def test_policy_state_meta_markdown_and_chunks_dispatch_real(
     policy_state_samples,
     jurisdiction,
@@ -162,6 +164,7 @@ async def test_query_policy_cache_write_handles_date_fields(policy_sample):
         refine_query=False,
         rerank=False,
         snippet_chars=331,
+        jurisdictions=['US-CA'],
         refresh=False,
     )
     result = await query_policy(

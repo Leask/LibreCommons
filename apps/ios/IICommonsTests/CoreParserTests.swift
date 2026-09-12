@@ -81,4 +81,14 @@ final class CoreParserTests: XCTestCase {
 
         XCTAssertEqual(encoded, "DOI:10.1073%2Fpnas.2410698122")
     }
+
+    func testInternationalAndMunicipalPolicyReferences() {
+        let uuid = "00000000-0000-0000-0000-000000000001"
+        for code in ["SG", "UK", "KZ", "EU", "UN", "EAEU", "US-FL-MIAMI-DADE"] {
+            let identifier = "Policy:\(code):\(uuid)"
+            XCTAssertEqual(DocumentReferenceParser.firstReference(in: identifier), identifier)
+            XCTAssertTrue(DocumentReferenceParser.enrichMarkdownLinks(identifier)
+                .contains("/documents/\(identifier)"))
+        }
+    }
 }

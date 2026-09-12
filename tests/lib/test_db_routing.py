@@ -117,79 +117,20 @@ class _FakeAsyncPool(_DummyPool):
         self.closed = True
 
 
-class _RecordingCursor:
-    def __init__(self, *, locked: bool = True):
-        self.locked = locked
-        self.statements: list[tuple[str, tuple | None]] = []
-        self._next_row = None
-
-    async def execute(self, sql, values=None, **kwargs):
-        del kwargs
-        self.statements.append((sql, values))
-        if 'pg_try_advisory_lock' in sql:
-            self._next_row = {'locked': self.locked}
-        else:
-            self._next_row = None
-        return self
-
-    async def fetchone(self):
-        return self._next_row
-
-
-class _RecordingCursorContext:
-    def __init__(self, cursor: _RecordingCursor):
-        self.cursor = cursor
-
-    async def __aenter__(self):
-        return self.cursor
-
-    async def __aexit__(self, _exc_type, _exc, _tb):
-        return False
-
-
-class _RecordingConnection:
-    def __init__(self, cursor: _RecordingCursor):
-        self.cursor_obj = cursor
-
-    def cursor(self, **kwargs):
-        del kwargs
-        return _RecordingCursorContext(self.cursor_obj)
-
-
-class _RecordingConnectionContext:
-    def __init__(self, cursor: _RecordingCursor):
-        self.cursor = cursor
-
-    async def __aenter__(self):
-        return _RecordingConnection(self.cursor)
-
-    async def __aexit__(self, _exc_type, _exc, _tb):
-        return False
-
-
-class _RecordingPool:
-    def __init__(self, name: str, *, locked: bool = True):
-        self.name = name
-        self.cursor = _RecordingCursor(locked=locked)
-
-    def connection(self):
-        return _RecordingConnectionContext(self.cursor)
-
-
 @pytest.fixture
 def anyio_backend():
     return 'asyncio'
 
 
-def test_bm25_reads_use_read_pool():
-    sql = f'SELECT id FROM {POLICY_CHUNKS_TABLE} WHERE content @@@ %s'
+def test_explicit_reads_use_read_pool():
+    sql = f'SELECT id FROM {POLICY_CHUNKS_TABLE} WHERE content = %s'
 
     assert db._should_use_read_pool(sql, 'read') is True
 
 
-def test_psql_bm25s_function_reads_use_read_pool():
+def test_ii42_query_reads_use_read_pool():
     sql = (
-        'SELECT * FROM psql_bm25s_field_aware_query('
+        'SELECT * FROM ii42_query('
         "'commons.idx'::regclass, %s, %s, %s, %s)"
     )
 
@@ -257,7 +198,7 @@ async def test_read_pool_contains_primary_and_replicas(monkeypatch):
 
 
 @pytest.mark.anyio
-async def test_execute_query_keeps_bm25_reads_on_read_pool(monkeypatch):
+async def test_execute_query_keeps_ii42_reads_on_read_pool(monkeypatch):
     primary_pool = _DummyPool('primary')
     read_pool = _DummyPool('read')
 
@@ -281,8 +222,9 @@ async def test_execute_query_keeps_bm25_reads_on_read_pool(monkeypatch):
     monkeypatch.setattr(db, 'query_db', fake_query_db)
 
     result = await db.execute_query(
-        f'SELECT id FROM {POLICY_CHUNKS_TABLE} WHERE content @@@ %s',
-        ('smoke-free campuses',),
+        'SELECT * FROM ii42_query('
+        "'commons.idx'::regclass, %s, %s)",
+        ('smoke-free campuses', 10),
         access_mode='read',
     )
 
@@ -360,11 +302,7 @@ async def test_execute_query_retries_read_after_db_restart(monkeypatch):
     )
     monkeypatch.setattr(db, 'DB_RETRY_ATTEMPTS', 2)
 
-    prewarm_reasons: list[str] = []
     attempts = 0
-
-    def fake_schedule(reason: str) -> None:
-        prewarm_reasons.append(reason)
 
     async def fake_query_db(
         cur, sql=None, values=None, *, query_meta=None, **kwargs
@@ -378,7 +316,6 @@ async def test_execute_query_retries_read_after_db_restart(monkeypatch):
             )
         return query_meta
 
-    monkeypatch.setattr(db, '_schedule_vector_prewarm_refresh', fake_schedule)
     monkeypatch.setattr(db, 'query_db', fake_query_db)
 
     result = await db.execute_query(
@@ -387,7 +324,6 @@ async def test_execute_query_retries_read_after_db_restart(monkeypatch):
     )
 
     assert attempts == 2
-    assert prewarm_reasons == ['database reconnect on read']
     assert result['role'] == 'read'
     assert result['node_label'] == 'read'
 
@@ -403,11 +339,7 @@ async def test_execute_query_does_not_retry_writes_after_db_restart(
     monkeypatch.setattr(db, '_pool_labels', {id(primary_pool): 'primary'})
     monkeypatch.setattr(db, 'DB_RETRY_ATTEMPTS', 2)
 
-    prewarm_reasons: list[str] = []
     attempts = 0
-
-    def fake_schedule(reason: str) -> None:
-        prewarm_reasons.append(reason)
 
     async def fake_query_db(
         cur, sql=None, values=None, *, query_meta=None, **kwargs
@@ -419,7 +351,6 @@ async def test_execute_query_does_not_retry_writes_after_db_restart(
             'terminating connection due to administrator command'
         )
 
-    monkeypatch.setattr(db, '_schedule_vector_prewarm_refresh', fake_schedule)
     monkeypatch.setattr(db, 'query_db', fake_query_db)
 
     with pytest.raises(db.OperationalError):
@@ -429,89 +360,3 @@ async def test_execute_query_does_not_retry_writes_after_db_restart(
         )
 
     assert attempts == 1
-    assert prewarm_reasons == ['database reconnect on primary']
-
-
-@pytest.mark.anyio
-async def test_ensure_extensions_uses_existing_pool_without_reinit(monkeypatch):
-    primary_pool = _DummyPool('primary')
-    monkeypatch.setattr(db, '_primary_pool', primary_pool)
-    monkeypatch.setattr(db, '_read_pools', [primary_pool])
-    monkeypatch.setattr(db, '_extensions_ensured', False)
-
-    init_calls: list[bool] = []
-    ensure_pool_calls: list[bool] = []
-    executed_sql: list[str] = []
-
-    async def fake_init_db(**kwargs):
-        del kwargs
-        init_calls.append(True)
-
-    async def fake_ensure_pools():
-        ensure_pool_calls.append(True)
-
-    async def fake_execute_query(sql, values=None, *, access_mode='auto'):
-        del values, access_mode
-        executed_sql.append(sql)
-        return []
-
-    monkeypatch.setattr(db, 'init_db', fake_init_db)
-    monkeypatch.setattr(db, '_ensure_pools', fake_ensure_pools)
-    monkeypatch.setattr(db, 'execute_query', fake_execute_query)
-
-    await db.ensure_extensions()
-
-    assert init_calls == []
-    assert ensure_pool_calls == [True]
-    assert any('CREATE EXTENSION IF NOT EXISTS vchord' in sql for sql in executed_sql)
-
-
-@pytest.mark.anyio
-async def test_prewarm_vector_indexes_runs_once_per_read_pool(monkeypatch):
-    primary_pool = _RecordingPool('primary')
-    replica_pool = _RecordingPool('replica')
-    monkeypatch.setattr(db, '_primary_pool', primary_pool)
-    monkeypatch.setattr(db, '_read_pools', [primary_pool, replica_pool])
-    monkeypatch.setattr(
-        db,
-        '_pool_labels',
-        {
-            id(primary_pool): 'primary',
-            id(replica_pool): 'replica',
-        },
-    )
-    monkeypatch.setattr(db, '_vector_prewarm_done', False)
-    monkeypatch.setenv('VECTOR_INDEX_PREWARM', 'true')
-
-    await db.prewarm_vector_indexes(
-        indexes=['commons.example_vector_idx'],
-        timeout='1min',
-    )
-
-    for pool in (primary_pool, replica_pool):
-        statements = [sql for sql, _ in pool.cursor.statements]
-        assert any('set_config' in sql for sql in statements)
-        assert any('pg_try_advisory_lock' in sql for sql in statements)
-        assert any('vchordrq_prewarm' in sql for sql in statements)
-        assert any('pg_advisory_unlock' in sql for sql in statements)
-        assert statements[-1] == 'RESET statement_timeout'
-
-
-@pytest.mark.anyio
-async def test_prewarm_vector_indexes_skips_when_lock_is_held(monkeypatch):
-    pool = _RecordingPool('replica', locked=False)
-    monkeypatch.setattr(db, '_primary_pool', pool)
-    monkeypatch.setattr(db, '_read_pools', [pool])
-    monkeypatch.setattr(db, '_pool_labels', {id(pool): 'replica'})
-    monkeypatch.setattr(db, '_vector_prewarm_done', False)
-    monkeypatch.setenv('VECTOR_INDEX_PREWARM', 'true')
-
-    await db.prewarm_vector_indexes(
-        indexes=['commons.example_vector_idx'],
-        timeout='1min',
-    )
-
-    statements = [sql for sql, _ in pool.cursor.statements]
-    assert any('pg_try_advisory_lock' in sql for sql in statements)
-    assert not any('vchordrq_prewarm' in sql for sql in statements)
-    assert statements[-1] == 'RESET statement_timeout'

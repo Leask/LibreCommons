@@ -8,9 +8,7 @@ CREATE EXTENSION IF NOT EXISTS citext;
 CREATE EXTENSION IF NOT EXISTS ltree;
 CREATE EXTENSION IF NOT EXISTS pgcrypto;
 CREATE EXTENSION IF NOT EXISTS pg_trgm;
-CREATE EXTENSION IF NOT EXISTS vector;
-CREATE EXTENSION IF NOT EXISTS vchord CASCADE;
-CREATE EXTENSION IF NOT EXISTS psql_bm25s;
+CREATE EXTENSION IF NOT EXISTS ii42;
 
 --
 -- PostgreSQL database dump
@@ -60,7 +58,8 @@ CREATE TYPE commons.binding_scope AS ENUM (
 CREATE TYPE commons.bindingness AS ENUM (
     'binding',
     'persuasive',
-    'informative'
+    'informative',
+    'unknown'
 );
 
 
@@ -255,7 +254,7 @@ CREATE FUNCTION commons.block_jurisdiction_reparent() RETURNS trigger
 BEGIN
     IF NEW.parent_id IS DISTINCT FROM OLD.parent_id
        OR NEW.path_label IS DISTINCT FROM OLD.path_label THEN
-        RAISE EXCEPTION 'commons.jurisdiction parent_id/path_label are immutable; create a new node instead';
+        RAISE EXCEPTION 'commons.data_policy_jurisdiction parent_id/path_label are immutable; create a new node instead';
     END IF;
     RETURN NEW;
 END;
@@ -360,15 +359,38 @@ CREATE FUNCTION commons.set_chunk_source_slug() RETURNS trigger
     LANGUAGE plpgsql
     AS $$
 DECLARE
+    corpus text;
+    doc_id_column text;
+    doc_table text;
+    doc_id uuid;
     slug text;
 BEGIN
-    SELECT s.slug INTO slug
-    FROM commons.doc_text dt
-    JOIN commons.doc_version dv ON dv.id = dt.doc_version_id
-    JOIN commons.source s ON s.id = dv.origin_source_id
-    WHERE dt.id = NEW.doc_text_id;
+    corpus := substring(TG_TABLE_NAME FROM '^data_policy_([a-z0-9_]+)_chunks$');
+    IF corpus IS NULL THEN
+        RAISE EXCEPTION 'unsupported policy chunk table %', TG_TABLE_NAME;
+    END IF;
 
-    NEW.source_slug := slug;
+    doc_id_column := format('policy_%s_doc_id', corpus);
+    doc_id := (to_jsonb(NEW) ->> doc_id_column)::uuid;
+    IF doc_id IS NULL THEN
+        RAISE EXCEPTION '% is required for %', doc_id_column, TG_TABLE_NAME;
+    END IF;
+
+    doc_table := format('data_policy_%s', corpus);
+    EXECUTE format(
+        'SELECT s.slug
+           FROM commons.%I AS d
+           LEFT JOIN commons.data_policy_source AS s
+             ON s.id = d.origin_source_id
+          WHERE d.id = $1',
+        doc_table
+    )
+    INTO slug
+    USING doc_id;
+
+    IF slug IS NOT NULL THEN
+        NEW.source_slug := slug;
+    END IF;
     RETURN NEW;
 END;
 $$;
@@ -391,7 +413,10 @@ BEGIN
     IF NEW.parent_id IS NULL THEN
         NEW.jurisdiction_path := NEW.path_label::ltree;
     ELSE
-        SELECT jurisdiction_path INTO parent_path FROM commons.jurisdiction WHERE id = NEW.parent_id;
+        SELECT jurisdiction_path
+        INTO parent_path
+        FROM commons.data_policy_jurisdiction
+        WHERE id = NEW.parent_id;
         IF parent_path IS NULL THEN
             RAISE EXCEPTION 'parent_id % not found', NEW.parent_id;
         END IF;
@@ -475,6 +500,22 @@ CREATE FUNCTION commons.touch_user_usage_updated_at() RETURNS trigger
 SET default_tablespace = '';
 
 SET default_table_access_method = heap;
+
+--
+-- Name: agent_tasks; Type: TABLE; Schema: commons; Owner: -
+--
+
+CREATE TABLE commons.agent_tasks (
+    owner text NOT NULL,
+    task_id text NOT NULL,
+    context_id text NOT NULL,
+    status integer,
+    last_updated timestamp with time zone,
+    task_data bytea NOT NULL,
+    created_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    updated_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL
+);
+
 
 --
 -- Name: agent_history; Type: TABLE; Schema: commons; Owner: -
@@ -564,7 +605,6 @@ CREATE TABLE commons.data_arxiv (
     orgs_ror text[] DEFAULT ARRAY[]::text[] NOT NULL,
     orgs_nk text[] DEFAULT ARRAY[]::text[] NOT NULL,
     introduction text DEFAULT ''::text NOT NULL,
-    vector public.rabitq8(256),
     submitter text DEFAULT ''::text NOT NULL,
     version smallint DEFAULT 1 NOT NULL,
     updated_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
@@ -701,28 +741,142 @@ CREATE TABLE commons.data_policy_ca_chunks (
     extras jsonb DEFAULT '{}'::jsonb NOT NULL,
     source_slug text,
     content_chars integer,
-    updated_at timestamp with time zone DEFAULT now() NOT NULL,
-    vector public.rabitq8(256) NOT NULL
+    updated_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+--
+-- Name: data_policy_tx; Type: TABLE; Schema: commons; Owner: -
+--
+
+CREATE TABLE commons.data_policy_tx (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    jurisdiction_id uuid NOT NULL,
+    issuing_body_id uuid,
+    instrument commons.instrument_type NOT NULL,
+    binding commons.bindingness NOT NULL,
+    binding_scope commons.binding_scope DEFAULT 'unspecified'::commons.binding_scope NOT NULL,
+    title text,
+    canonical_citation text,
+    canonical_key text NOT NULL,
+    work_language text DEFAULT 'en'::text NOT NULL,
+    description text,
+    work_created_at timestamp with time zone DEFAULT now() NOT NULL,
+    work_extras jsonb DEFAULT '{}'::jsonb NOT NULL,
+    origin_source_id uuid,
+    status commons.doc_status DEFAULT 'unknown'::commons.doc_status NOT NULL,
+    kind commons.version_kind DEFAULT 'other'::commons.version_kind NOT NULL,
+    workflow_status commons.workflow_status,
+    version_label text,
+    authored_at date,
+    effective_from date,
+    effective_to date,
+    as_of_date date,
+    version_language text,
+    is_consolidated boolean DEFAULT false NOT NULL,
+    is_amendment boolean DEFAULT false NOT NULL,
+    notes text,
+    version_created_at timestamp with time zone DEFAULT now() NOT NULL,
+    version_extras jsonb DEFAULT '{}'::jsonb NOT NULL,
+    extractor text NOT NULL,
+    extractor_version text,
+    extracted_at timestamp with time zone DEFAULT now() NOT NULL,
+    language text DEFAULT 'en'::text NOT NULL,
+    quality jsonb DEFAULT '{}'::jsonb NOT NULL,
+    text_sha256 bytea NOT NULL,
+    text_content text NOT NULL,
+    extras jsonb DEFAULT '{}'::jsonb NOT NULL,
+    publish_date integer,
+    CONSTRAINT data_policy_tx_effective_window_check CHECK (((effective_from IS NULL) OR (effective_to IS NULL) OR (effective_to > effective_from))),
+    CONSTRAINT data_policy_tx_kind_flags_check CHECK (((NOT (is_consolidated AND is_amendment)) AND ((NOT is_consolidated) OR (kind = 'consolidated_compilation'::commons.version_kind)) AND ((NOT is_amendment) OR (kind = 'amendatory'::commons.version_kind)) AND ((kind <> 'consolidated_compilation'::commons.version_kind) OR is_consolidated) AND ((kind <> 'amendatory'::commons.version_kind) OR is_amendment))),
+    CONSTRAINT data_policy_tx_publish_date_valid CHECK (((publish_date IS NULL) OR ((publish_date >= 17000100) AND (publish_date <= 21001231) AND ((((publish_date / 100) % 100) >= 1) AND (((publish_date / 100) % 100) <= 12)) AND (((publish_date % 100) >= 1) AND ((publish_date % 100) <= 31)) AND ((publish_date % 100) <= (EXTRACT(day FROM (make_date((publish_date / 10000), ((publish_date / 100) % 100), 1) + '1 mon -1 days'::interval)))::integer)))),
+    CONSTRAINT data_policy_tx_text_sha256_check CHECK ((octet_length(text_sha256) = 32))
 );
 
 
 --
--- Name: data_policy_ca_chunks_reordered_exp; Type: TABLE; Schema: commons; Owner: -
+-- Name: data_policy_tx_chunks; Type: TABLE; Schema: commons; Owner: -
 --
 
-CREATE TABLE commons.data_policy_ca_chunks_reordered_exp (
-    id uuid NOT NULL,
-    policy_ca_doc_id uuid NOT NULL,
-    vector public.rabitq8(256) NOT NULL,
-    ordinal integer,
+CREATE TABLE commons.data_policy_tx_chunks (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    policy_tx_doc_id uuid CONSTRAINT data_policy_tx_chunks_policy_tx_doc_id_not_null NOT NULL,
+    ordinal integer NOT NULL,
     char_start integer,
     char_end integer,
     heading_path text,
     content text NOT NULL,
-    extras jsonb NOT NULL,
+    extras jsonb DEFAULT '{}'::jsonb NOT NULL,
     source_slug text,
     content_chars integer,
-    updated_at timestamp with time zone NOT NULL
+    updated_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+
+--
+-- Name: data_policy_wa; Type: TABLE; Schema: commons; Owner: -
+--
+
+CREATE TABLE commons.data_policy_wa (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    jurisdiction_id uuid NOT NULL,
+    issuing_body_id uuid,
+    instrument commons.instrument_type NOT NULL,
+    binding commons.bindingness NOT NULL,
+    binding_scope commons.binding_scope DEFAULT 'unspecified'::commons.binding_scope NOT NULL,
+    title text,
+    canonical_citation text,
+    canonical_key text NOT NULL,
+    work_language text DEFAULT 'en'::text NOT NULL,
+    description text,
+    work_created_at timestamp with time zone DEFAULT now() NOT NULL,
+    work_extras jsonb DEFAULT '{}'::jsonb NOT NULL,
+    origin_source_id uuid,
+    status commons.doc_status DEFAULT 'unknown'::commons.doc_status NOT NULL,
+    kind commons.version_kind DEFAULT 'other'::commons.version_kind NOT NULL,
+    workflow_status commons.workflow_status,
+    version_label text,
+    authored_at date,
+    effective_from date,
+    effective_to date,
+    as_of_date date,
+    version_language text,
+    is_consolidated boolean DEFAULT false NOT NULL,
+    is_amendment boolean DEFAULT false NOT NULL,
+    notes text,
+    version_created_at timestamp with time zone DEFAULT now() NOT NULL,
+    version_extras jsonb DEFAULT '{}'::jsonb NOT NULL,
+    extractor text NOT NULL,
+    extractor_version text,
+    extracted_at timestamp with time zone DEFAULT now() NOT NULL,
+    language text DEFAULT 'en'::text NOT NULL,
+    quality jsonb DEFAULT '{}'::jsonb NOT NULL,
+    text_sha256 bytea NOT NULL,
+    text_content text NOT NULL,
+    extras jsonb DEFAULT '{}'::jsonb NOT NULL,
+    publish_date integer,
+    CONSTRAINT data_policy_wa_effective_window_check CHECK (((effective_from IS NULL) OR (effective_to IS NULL) OR (effective_to > effective_from))),
+    CONSTRAINT data_policy_wa_kind_flags_check CHECK (((NOT (is_consolidated AND is_amendment)) AND ((NOT is_consolidated) OR (kind = 'consolidated_compilation'::commons.version_kind)) AND ((NOT is_amendment) OR (kind = 'amendatory'::commons.version_kind)) AND ((kind <> 'consolidated_compilation'::commons.version_kind) OR is_consolidated) AND ((kind <> 'amendatory'::commons.version_kind) OR is_amendment))),
+    CONSTRAINT data_policy_wa_publish_date_valid CHECK (((publish_date IS NULL) OR ((publish_date >= 17000100) AND (publish_date <= 21001231) AND ((((publish_date / 100) % 100) >= 1) AND (((publish_date / 100) % 100) <= 12)) AND (((publish_date % 100) >= 1) AND ((publish_date % 100) <= 31)) AND ((publish_date % 100) <= (EXTRACT(day FROM (make_date((publish_date / 10000), ((publish_date / 100) % 100), 1) + '1 mon -1 days'::interval)))::integer)))),
+    CONSTRAINT data_policy_wa_text_sha256_check CHECK ((octet_length(text_sha256) = 32))
+);
+
+
+--
+-- Name: data_policy_wa_chunks; Type: TABLE; Schema: commons; Owner: -
+--
+
+CREATE TABLE commons.data_policy_wa_chunks (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    policy_wa_doc_id uuid CONSTRAINT data_policy_wa_chunks_policy_wa_doc_id_not_null NOT NULL,
+    ordinal integer NOT NULL,
+    char_start integer,
+    char_end integer,
+    heading_path text,
+    content text NOT NULL,
+    extras jsonb DEFAULT '{}'::jsonb NOT NULL,
+    source_slug text,
+    content_chars integer,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL
 );
 
 
@@ -814,12 +968,32 @@ CREATE TABLE commons.data_pubmed (
     self_uris_json jsonb,
     supplementary_json jsonb,
     isbn character varying,
-    vector public.rabitq8(256),
     abstract text,
     introduction text,
     reference_count integer DEFAULT 0 NOT NULL,
     authors text[] DEFAULT ARRAY[]::text[] NOT NULL,
     publish_date integer NOT NULL,
+    publish_date_start_bound integer GENERATED ALWAYS AS (
+        CASE
+            WHEN ((publish_date / 100) % 100) = 0
+                THEN (publish_date / 10000) * 10000 + 101
+            WHEN (publish_date % 100) = 0
+                THEN (publish_date / 100) * 100 + 1
+            ELSE publish_date
+        END
+    ) STORED,
+    publish_date_end_bound integer GENERATED ALWAYS AS (
+        CASE
+            WHEN ((publish_date / 100) % 100) = 0
+                THEN (publish_date / 10000) * 10000 + 1231
+            WHEN (publish_date % 100) = 0
+                THEN (publish_date / 100) * 100 + 31
+            ELSE publish_date
+        END
+    ) STORED,
+    publish_date_has_day boolean GENERATED ALWAYS AS (
+        (publish_date % 100) <> 0
+    ) STORED,
     nlm_ta public.citext,
     journal_title public.citext,
     categories text[] DEFAULT ARRAY[]::text[] NOT NULL,
@@ -899,8 +1073,7 @@ CREATE TABLE commons.sys_chunks (
     document_id text NOT NULL,
     chunk_id integer NOT NULL,
     content text NOT NULL,
-    updated_at timestamp with time zone DEFAULT now() NOT NULL,
-    vector public.rabitq8(256) NOT NULL
+    updated_at timestamp with time zone DEFAULT now() NOT NULL
 );
 
 
@@ -928,7 +1101,24 @@ CREATE TABLE commons.sys_locks (
     last_acquired_at timestamp with time zone,
     updated_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
     last_error_at timestamp with time zone,
-    last_error_message text
+    last_error_message text,
+    last_owner text
+);
+
+
+--
+-- Name: sys_worker_claims; Type: TABLE; Schema: commons; Owner: -
+--
+
+CREATE TABLE commons.sys_worker_claims (
+    task_key text NOT NULL,
+    task_type text NOT NULL,
+    worker_id uuid NOT NULL,
+    claimed_until timestamp with time zone NOT NULL,
+    created_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    updated_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    CONSTRAINT sys_worker_claims_task_key_nonempty CHECK ((btrim(task_key) <> ''::text)),
+    CONSTRAINT sys_worker_claims_task_type_nonempty CHECK ((btrim(task_type) <> ''::text))
 );
 
 
@@ -1048,3 +1238,24 @@ ALTER TABLE ONLY commons.sys_cache ALTER COLUMN id SET DEFAULT nextval('commons.
 --
 
 \unrestrict LCDCUUiEUY83HRfZ7BGKQvXMMh1V9j0sakIJTiSazOzaH7DEyaZCQ9tjfIffOjt
+
+-- All policy corpora share the same flattened document/chunk contract.
+-- Data import and II42 construction remain separate administrative phases.
+DO $policy_schema$
+DECLARE
+    corpus text;
+BEGIN
+    FOREACH corpus IN ARRAY ARRAY[
+        'fl','miami','miami_dade','us','sg','uk','kz','eaeu','eu','unsc'
+    ] LOOP
+        EXECUTE format('CREATE TABLE commons.%I '
+            '(LIKE commons.data_policy_ca INCLUDING DEFAULTS INCLUDING CONSTRAINTS)',
+            'data_policy_'||corpus);
+        EXECUTE format('CREATE TABLE commons.%I '
+            '(LIKE commons.data_policy_ca_chunks INCLUDING DEFAULTS INCLUDING CONSTRAINTS)',
+            'data_policy_'||corpus||'_chunks');
+        EXECUTE format('ALTER TABLE commons.%I RENAME COLUMN policy_ca_doc_id TO %I',
+            'data_policy_'||corpus||'_chunks','policy_'||corpus||'_doc_id');
+    END LOOP;
+END
+$policy_schema$;

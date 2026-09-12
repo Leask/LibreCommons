@@ -23,7 +23,7 @@ from api.lifecycle import clean  # noqa: E402
 
 async def main() -> None:
     pmcid = '10554290'
-    info = await get_pubmed_article_info_by_id(f'pubmed:PMC{pmcid}')
+    info = await get_pubmed_article_info_by_id(f'PMCID:PMC{pmcid}')
     if info is None:
         print(f'No article found for pmcid={pmcid}')
         return

@@ -1,12 +1,10 @@
 import asyncio
 import logging
-import os
 import random
 import re
 from datetime import datetime, timezone
 from typing import List, Optional
 
-from lib.embedding import text_encode
 from lib.db import execute_query
 from lib.document import chunk, normalize_standard_document_id
 from lib.expiring_locks import AsyncExpiringLockMap
@@ -18,9 +16,6 @@ from lib.reranker import get_rerank_input_limit, rerank
 from lib.retrieval import (
     cached_public_markdown_preview_url,
     generate_markdown_preview,
-    HYBRID_BM25_WEIGHT,
-    HYBRID_VECTOR_CONF_FULL_DISTANCE,
-    HYBRID_VECTOR_CONF_ZERO_DISTANCE,
     normalize_tool_end_date,
     normalize_tool_start_date,
     normalize_topic_items,
@@ -31,7 +26,6 @@ from lib.db import index_name, table_name
 from lib.sql import (
     build_delete_stale_document_chunks_sql,
     build_get_chunk_readiness_stats_sql,
-    build_sys_chunks_storage_statements,
     build_upsert_document_chunk_sql,
     query_hybrid_chunks_in_document,
 )
@@ -39,11 +33,8 @@ from lib.sql import (
 
 logger = logging.getLogger(__name__)
 DOCUMENT_CHUNKS_TABLE = table_name('sys_chunks')
-DOCUMENT_CHUNK_BM25_INDEX = index_name('sys_chunks__content__bm25_idx')
-CHUNK_EMBED_CONCURRENCY = max(
-    1,
-    int(os.getenv('DOCUMENT_CHUNK_EMBED_CONCURRENCY', '16')),
-)
+DOCUMENT_CHUNK_II42_INDEX = index_name('sys_chunks__content__bm25_idx')
+CHUNK_WRITE_CONCURRENCY = 16
 
 MARKDOWN_PATTERN = re.compile(r'MARKDOWN:\s*([A-Za-z0-9\.\_\-\:/]+)')
 MARKDOWN_EXPAND_ERROR = (
@@ -51,8 +42,6 @@ MARKDOWN_EXPAND_ERROR = (
 )
 
 _chunk_ready_locks = AsyncExpiringLockMap(ttl_seconds=3600.0)
-_chunk_storage_ready = False
-_chunk_storage_lock = asyncio.Lock()
 
 
 def _has_value(value) -> bool:
@@ -481,19 +470,12 @@ async def query_arxiv_tool(
             date_range_end
         )
     config = QueryConfigurationArxiv(**config_kwargs)
-    try:
-        return await query_arxiv(
-            topic,
-            max_results=max_results,
-            config=config,
-            agent_request=True,
-        )
-    except Exception as exc:
-        import traceback
-        print(f'⚠️  Error querying arXiv: {exc}')
-        print(f'Error type: {type(exc).__name__}')
-        print(f'Traceback: {traceback.format_exc()}')
-        return []
+    return await query_arxiv(
+        topic,
+        max_results=max_results,
+        config=config,
+        agent_request=True,
+    )
 
 
 query_arxiv_tool.__doc__ = (
@@ -557,19 +539,12 @@ Args:
             date_range_end
         )
     config = QueryConfigurationPubMed(**config_kwargs)
-    try:
-        return await query_pubmed(
-            topic,
-            max_results=max_results,
-            config=config,
-            agent_request=True,
-        )
-    except Exception as exc:
-        import traceback
-        print(f'⚠️  Error querying PubMed: {exc}')
-        print(f'Error type: {type(exc).__name__}')
-        print(f'Traceback: {traceback.format_exc()}')
-        return []
+    return await query_pubmed(
+        topic,
+        max_results=max_results,
+        config=config,
+        agent_request=True,
+    )
 
 
 async def query_policy_tool(
@@ -578,14 +553,15 @@ async def query_policy_tool(
     jurisdictions: Optional[list[PolicyJurisdiction]] = None,
 ):
     """
-Search US state policy documents using query topics prepared by the agent.
+Search legal, policy, guidance and public-register documents across jurisdictions.
 
 Args:
     topic: One or more concise search descriptions, phrases, or keywords.
     max_results: Maximum number of documents to return.
     jurisdictions: Optional jurisdiction filters. Use only when the user
-        explicitly asks for a state. Supported values are `US-CA`, `US-TX`,
-        and `US-WA`.
+        identifies a jurisdiction. Select from the provided enum; omit to
+        search all available corpora. AIFC is included in KZ, but its legal
+        regime remains distinct in the returned document metadata.
 
 Returns:
     List of unified policy document metadata.
@@ -596,19 +572,12 @@ Returns:
         jurisdictions=jurisdictions,
     )
 
-    try:
-        return await query_policy(
-            topic,
-            max_results=max_results,
-            config=config,
-            agent_request=True,
-        )
-    except Exception as exc:
-        import traceback
-        print(f'⚠️  Error querying policy: {exc}')
-        print(f'Error type: {type(exc).__name__}')
-        print(f'Traceback: {traceback.format_exc()}')
-        return []
+    return await query_policy(
+        topic,
+        max_results=max_results,
+        config=config,
+        agent_request=True,
+    )
 
 
 async def fetch_markdown_by_id_for_analysis(identifier: str):
@@ -896,25 +865,6 @@ def _standard_document_id_from_meta(record: dict) -> str:
     raise ValueError(f'Unsupported preview source: {source}')
 
 
-async def ensure_document_chunk_storage() -> None:
-    global _chunk_storage_ready
-    if _chunk_storage_ready:
-        return
-
-    async with _chunk_storage_lock:
-        if _chunk_storage_ready:
-            return
-
-        sql_statements = build_sys_chunks_storage_statements(
-            table_name=DOCUMENT_CHUNKS_TABLE,
-        )
-
-        for sql in sql_statements:
-            await execute_query(sql, access_mode='primary')
-
-        _chunk_storage_ready = True
-
-
 async def _get_chunk_readiness_stats(document_id: str) -> dict:
     rows = await execute_query(
         build_get_chunk_readiness_stats_sql(
@@ -930,14 +880,13 @@ async def _upsert_document_chunk(
     document_id: str,
     chunk_id: int,
     content: str,
-    vector: list[float],
     *,
     dry_run: bool = False,
 ) -> None:
     sql = build_upsert_document_chunk_sql(
         table_name=DOCUMENT_CHUNKS_TABLE,
     )
-    values = (document_id, chunk_id, content, vector)
+    values = (document_id, chunk_id, content)
 
     if dry_run:
         logger.info(
@@ -948,28 +897,6 @@ async def _upsert_document_chunk(
         return
 
     await execute_query(sql, values, access_mode='primary')
-
-
-async def _embed_and_store_chunk(
-    document_id: str,
-    chunk_id: int,
-    content: str,
-    *,
-    dry_run: bool = False,
-) -> None:
-    vector = await text_encode(content)
-    if not vector:
-        raise RuntimeError(
-            f'Failed to compute embedding for {document_id} chunk {chunk_id}'
-        )
-
-    await _upsert_document_chunk(
-        document_id,
-        chunk_id,
-        content,
-        vector,
-        dry_run=dry_run,
-    )
 
 
 async def _prepare_document_chunks(
@@ -986,11 +913,11 @@ async def _prepare_document_chunks(
         )
         return
 
-    semaphore = asyncio.Semaphore(CHUNK_EMBED_CONCURRENCY)
+    semaphore = asyncio.Semaphore(CHUNK_WRITE_CONCURRENCY)
 
     async def worker(chunk_id: int, content: str) -> None:
         async with semaphore:
-            await _embed_and_store_chunk(
+            await _upsert_document_chunk(
                 document_id,
                 chunk_id,
                 content,
@@ -1035,8 +962,6 @@ async def get_chunks_ready(
             f'Chunk preparation is not supported for source: {source}'
         )
 
-    await ensure_document_chunk_storage()
-
     if random.random() < 0.01 and not dry_run:
         await execute_query(
             f"DELETE FROM {DOCUMENT_CHUNKS_TABLE} "
@@ -1059,10 +984,9 @@ async def get_chunks_ready(
             raise Exception('Document chunking failed: No chunks produced')
 
         logger.info(
-            'Preparing sys_chunks for %s: chunks=%s existing=%s embedded=%s',
+            'Preparing sys_chunks for %s: chunks=%s existing=%s',
             document_id,
             len(chunks),
-            stats['total_count'],
             stats['total_count'],
         )
 
@@ -1085,7 +1009,7 @@ async def query_chunks_in_document(
     Note:
         Use this tool to search within a specific document. It takes a
         document ID and topic phrases, then returns the most relevant chunks
-        from that document using hybrid semantic and keyword matching.
+        from that document using semantic and keyword matching.
 
     Args:
         document_id: The unified document identifier.
@@ -1118,26 +1042,16 @@ async def query_chunks_in_document(
     if not ready:
         raise Exception('Error analyzing document.')
 
-    query_vectors = await text_encode([query_text], query=True)
-    if not query_vectors:
-        raise Exception('Error querying document.')
-    query_vector = query_vectors[0]
     rerank_input_limit = get_rerank_input_limit(limit)
     candidates = await query_hybrid_chunks_in_document(
         table_name=DOCUMENT_CHUNKS_TABLE,
-        bm25_index_name=DOCUMENT_CHUNK_BM25_INDEX,
+        ii42_index_name=DOCUMENT_CHUNK_II42_INDEX,
         document_filter_sql='{alias}.document_id = %s',
         candidate_id_column='id',
         order_column='chunk_id',
-        query_vector=query_vector,
         topic_or_keyword=query_text,
         document_id_value=document_id,
         limit=rerank_input_limit,
-        vector_candidate_k=rerank_input_limit,
-        bm25_candidate_k=rerank_input_limit,
-        vector_conf_full_distance=HYBRID_VECTOR_CONF_FULL_DISTANCE,
-        vector_conf_zero_distance=HYBRID_VECTOR_CONF_ZERO_DISTANCE,
-        bm25_weight=HYBRID_BM25_WEIGHT,
     )
     if len(candidates) <= 1:
         return candidates[:limit]

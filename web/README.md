@@ -107,7 +107,6 @@ components/         # React components
 │   └── LoadingSpinner.tsx
 └── ui/             # UI components
 lib/                # Library files
-├── arxivCategories.ts # arXiv categories
 ├── auth.ts         # Authentication
 └── utils.ts        # Utility functions
 public/             # Public assets

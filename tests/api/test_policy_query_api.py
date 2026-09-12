@@ -1,6 +1,7 @@
 import pytest
 
 from tests.api.policy_data import (
+    POLICY_TABLES,
     build_topic_from_content,
     get_policy_sample,
 )
@@ -33,7 +34,7 @@ def policy_sample() -> dict:
 def policy_state_samples() -> dict[str, dict]:
     return {
         jurisdiction: get_policy_sample(jurisdiction)
-        for jurisdiction in ('US-CA', 'US-TX', 'US-WA')
+        for jurisdiction in POLICY_TABLES
     }
 
 
@@ -99,7 +100,7 @@ def test_policy_query_filters_california(api_server, policy_sample):
     assert isinstance(markdown_text, str) and markdown_text.strip()
 
 
-@pytest.mark.parametrize('jurisdiction', ['US-CA', 'US-TX', 'US-WA'])
+@pytest.mark.parametrize('jurisdiction', list(POLICY_TABLES))
 def test_policy_query_jurisdiction_filters(
     api_server,
     policy_state_samples,
@@ -206,7 +207,7 @@ def test_policy_meta_invalid_doc_id_returns_400(api_server):
     assert response.status_code == 400, response.text
 
 
-def test_policy_query_vector_only(api_server, policy_sample):
+def test_policy_query_ii42(api_server, policy_sample):
     token = llm_api_key(api_server)
     payload = _build_policy_payload(policy_sample, jurisdictions=['US-CA'])
     payload['options'].update({'rerank': False})
@@ -220,7 +221,7 @@ def test_policy_query_vector_only(api_server, policy_sample):
     assert response.status_code == 200, response.text
 
     documents = (response.json() or {}).get('documents') or []
-    assert documents, 'Vector-only policy CA query returned no documents.'
+    assert documents, 'II42 policy CA query returned no documents.'
     assert documents[0].get('id', '').startswith('Policy:US-CA:')
 
 
@@ -257,7 +258,7 @@ async def test_mcp_policy_query_filters_california(api_server, policy_sample):
 
 
 @pytest.mark.anyio
-@pytest.mark.parametrize('jurisdiction', ['US-CA', 'US-TX', 'US-WA'])
+@pytest.mark.parametrize('jurisdiction', list(POLICY_TABLES))
 async def test_mcp_policy_state_query(
     api_server,
     policy_state_samples,

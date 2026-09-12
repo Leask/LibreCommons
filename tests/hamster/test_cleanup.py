@@ -5,7 +5,6 @@ from hamster.cleanup import CleanupWorker, SYS_CACHE_TABLE, SYS_CHUNKS_TABLE
 
 def test_cleanup_worker_deletes_old_documents_by_document_group():
     query_calls = []
-    ensure_calls = []
     claim_calls = []
     release_calls = []
 
@@ -22,9 +21,6 @@ def test_cleanup_worker_deletes_old_documents_by_document_group():
             'deleted_entries': 10,
         }]
 
-    async def fake_ensure_storage():
-        ensure_calls.append(True)
-
     async def fake_claim(**kwargs):
         claim_calls.append(kwargs)
         return True
@@ -34,7 +30,6 @@ def test_cleanup_worker_deletes_old_documents_by_document_group():
 
     worker = CleanupWorker(
         query_fn=fake_query,
-        ensure_chunk_storage_fn=fake_ensure_storage,
         claim_fn=fake_claim,
         release_claim_fn=fake_release,
         worker_id='00000000-0000-0000-0000-000000000006',
@@ -54,7 +49,6 @@ def test_cleanup_worker_deletes_old_documents_by_document_group():
         'operations': [],
         'active': True,
     }
-    assert ensure_calls == [True]
     assert len(query_calls) == 2
     sql, params, kwargs = query_calls[0]
     assert f'FROM {SYS_CHUNKS_TABLE}' in sql
@@ -98,9 +92,6 @@ def test_cleanup_worker_runs_every_cycle():
             'deleted_entries': 0,
         }]
 
-    async def fake_ensure_storage():
-        return None
-
     async def fake_claim(**kwargs):
         del kwargs
         return True
@@ -110,7 +101,6 @@ def test_cleanup_worker_runs_every_cycle():
 
     worker = CleanupWorker(
         query_fn=fake_query,
-        ensure_chunk_storage_fn=fake_ensure_storage,
         claim_fn=fake_claim,
         release_claim_fn=fake_release,
     )
@@ -126,14 +116,9 @@ def test_cleanup_worker_runs_every_cycle():
 
 
 def test_cleanup_worker_reports_errors_and_runs_again_next_cycle():
-    ensure_calls = []
-
     async def fake_query(sql, params=None, **kwargs):
         del sql, params, kwargs
         raise RuntimeError('boom')
-
-    async def fake_ensure_storage():
-        ensure_calls.append(True)
 
     async def fake_claim(**kwargs):
         del kwargs
@@ -144,7 +129,6 @@ def test_cleanup_worker_reports_errors_and_runs_again_next_cycle():
 
     worker = CleanupWorker(
         query_fn=fake_query,
-        ensure_chunk_storage_fn=fake_ensure_storage,
         claim_fn=fake_claim,
         release_claim_fn=fake_release,
     )
@@ -165,4 +149,3 @@ def test_cleanup_worker_reports_errors_and_runs_again_next_cycle():
         'active': True,
     }
     assert second == first
-    assert ensure_calls == [True, True]

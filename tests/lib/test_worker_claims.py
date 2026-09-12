@@ -6,18 +6,10 @@ from lib import worker_claims
 def test_try_claim_worker_task_uses_primary_claim_table(monkeypatch):
     calls = []
 
-    async def fake_ensure_storage():
-        calls.append(('ensure', None, None, None))
-
     async def fake_query(sql, params=None, **kwargs):
         calls.append(('query', sql, params, kwargs))
         return [{'task_key': 'task:1'}]
 
-    monkeypatch.setattr(
-        worker_claims,
-        'ensure_worker_claim_storage',
-        fake_ensure_storage,
-    )
     monkeypatch.setattr(worker_claims, 'query', fake_query)
 
     claimed = asyncio.run(
@@ -30,8 +22,7 @@ def test_try_claim_worker_task_uses_primary_claim_table(monkeypatch):
     )
 
     assert claimed is True
-    assert calls[0][0] == 'ensure'
-    _, sql, params, kwargs = calls[1]
+    _, sql, params, kwargs = calls[0]
     assert 'INSERT INTO commons.sys_worker_claims AS claims' in sql
     assert 'ON CONFLICT (task_key) DO UPDATE' in sql
     assert params == (

@@ -28,6 +28,7 @@ from api.agent import (
     A2AHttpApplication,
     IICAgentExecutor,
 )
+from api.a2a_task_store import PostgresTaskStore
 from lib.tools import (
     get_knowledge_cutoff_date as _get_knowledge_cutoff_dates,
     get_markdown_by_id,
@@ -108,7 +109,6 @@ with warnings.catch_warnings():
         category=DeprecationWarning,
     )
     from a2a.server.request_handlers import DefaultRequestHandler
-    from a2a.server.tasks import InMemoryTaskStore
     from a2a.types import (
         AgentCapabilities,
         AgentCard,
@@ -464,13 +464,8 @@ class SearchDocumentsResp(BaseModel):
                             "versions": ["v1", "v2"],
                             "url_pdf": "https://arxiv.org/pdf/2209.XXXXX",
                             "comments": "Example comments",
-                            "title_bm25_score": 0.42,
-                            "abstract_bm25_score": 0.55,
-                            "introduction_bm25_score": 0.37,
-                            "abstract_vector_distance": 0.12,
-                            "abstract_vector_similarity": 0.88,
-                            "introduction_vector_distance": 0.33,
-                            "introduction_vector_similarity": 0.67,
+                            "ii42_score": 2.41,
+                            "ii42_norm": 0.84,
                             "citation_score": 0.64,
                             "date_score": 0.91,
                             "fusion_score": 0.82,
@@ -501,6 +496,16 @@ class KnowledgeCutoffResponse(BaseModel):
     policy_ca_cutoff_date: Optional[str]
     policy_tx_cutoff_date: Optional[str] = None
     policy_wa_cutoff_date: Optional[str] = None
+    policy_fl_cutoff_date: Optional[str] = None
+    policy_miami_cutoff_date: Optional[str] = None
+    policy_miami_dade_cutoff_date: Optional[str] = None
+    policy_us_cutoff_date: Optional[str] = None
+    policy_sg_cutoff_date: Optional[str] = None
+    policy_uk_cutoff_date: Optional[str] = None
+    policy_kz_cutoff_date: Optional[str] = None
+    policy_eaeu_cutoff_date: Optional[str] = None
+    policy_eu_cutoff_date: Optional[str] = None
+    policy_unsc_cutoff_date: Optional[str] = None
     timezone: str = '+00:00'
     model_config = ConfigDict(
         json_schema_extra={
@@ -1031,10 +1036,11 @@ async def query_policy(
     auth_user: dict = Depends(auth_manager.auth_dependency(QUERY_AUTH_METHODS)),
 ):
     """
-    Query US state policy documents by topic.
+    Query legal and public-sector policy documents by topic.
 
     Use options.jurisdictions to restrict the search to one or more supported
-    state corpora: US-CA, US-TX, US-WA.
+    corpora. The optional jurisdictions enum limits geographical/legal scope;
+    omission searches all available policy corpora.
     """
     return await _query_policy_endpoint(request, auth_user)
 
@@ -1111,9 +1117,6 @@ async def get_knowledge_cutoff():
         cutoffs = await _get_knowledge_cutoff_dates()
         arxiv_cutoff = cutoffs.get("arxiv_cutoff_date")
         pubmed_cutoff = cutoffs.get("pubmed_cutoff_date")
-        policy_ca_cutoff = cutoffs.get("policy_ca_cutoff_date")
-        policy_tx_cutoff = cutoffs.get("policy_tx_cutoff_date")
-        policy_wa_cutoff = cutoffs.get("policy_wa_cutoff_date")
         missing = []
         if not arxiv_cutoff:
             missing.append("arXiv")
@@ -1125,14 +1128,7 @@ async def get_knowledge_cutoff():
                 status_code=404,
                 detail=f"Knowledge cutoff date not available for {missing_str}",
             )
-        return {
-            "arxiv_cutoff_date": arxiv_cutoff,
-            "pubmed_cutoff_date": pubmed_cutoff,
-            "policy_ca_cutoff_date": policy_ca_cutoff,
-            "policy_tx_cutoff_date": policy_tx_cutoff,
-            "policy_wa_cutoff_date": policy_wa_cutoff,
-            "timezone": cutoffs.get("timezone", "+00:00"),
-        }
+        return cutoffs
     except HTTPException:
         raise
     except Exception as e:
@@ -1156,8 +1152,8 @@ async def get_md_plain(identifier: str):
     Get an article's markdown as plain text by its unified identifier.
     Format examples: 'DOI:10.xxxx/yyyy', 'arXiv:2501.01234',
     'PMCID:PMC10554290', 'PMID:12345678',
-    'Policy:US-CA:<document_id>', 'Policy:US-TX:<document_id>', or
-    'Policy:US-WA:<document_id>'.
+    or 'Policy:<jurisdiction>:<document_id>', for example Policy:SG:<uuid>.
+    Use the exact policy identifier returned by search or metadata.
     Returns the markdown content, a redirect, or an error.
     """
     try:
@@ -1199,8 +1195,8 @@ async def get_md_json(identifier: str):
     Get an article's markdown as JSON by its unified identifier.
     Format examples: 'DOI:10.xxxx/yyyy', 'arXiv:2501.01234',
     'PMCID:PMC10554290', 'PMID:12345678',
-    'Policy:US-CA:<document_id>', 'Policy:US-TX:<document_id>', or
-    'Policy:US-WA:<document_id>'.
+    or 'Policy:<jurisdiction>:<document_id>', for example Policy:SG:<uuid>.
+    Use the exact policy identifier returned by search or metadata.
     Returns a JSON object with the markdown content.
     """
     try:
@@ -1294,7 +1290,10 @@ mcp_server = FastMCP.from_fastapi(mcp_app)
 
 def build_mcp_http_app():
     _configure_warning_filters()
-    mcp_http_app = mcp_server.http_app(path='/')
+    # MCP tools are self-contained and keep no server-side session state.
+    # Stateless HTTP lets every request run on any API replica, avoiding
+    # affinity requirements for the MCP session identifier.
+    mcp_http_app = mcp_server.http_app(path='/', stateless_http=True)
     internal_path = getattr(mcp_http_app.state, 'path', '/') or '/'
     external_path = _join_path_prefix(MCP_MOUNT_PATH, internal_path)
     mcp_http_app.add_middleware(
@@ -1341,7 +1340,7 @@ def build_iic_a2a_app(a2a_base_url: str):
     ])
     request_handler = DefaultRequestHandler(
         agent_executor=IICAgentExecutor(),
-        task_store=InMemoryTaskStore(),
+        task_store=PostgresTaskStore(),
         agent_card=public_agent_card,
     )
     server = A2AHttpApplication(
@@ -1378,10 +1377,29 @@ def _default_a2a_card_url(port: int) -> str:
 
 def mount_protocol_apps() -> None:
     mounts = {route.path for route in app.router.routes if hasattr(route, 'path')}
-    if MCP_MOUNT_PATH not in mounts:
-        app.mount(MCP_MOUNT_PATH, mcp_http_app)
-    if A2A_MOUNT_PATH not in mounts:
-        app.mount(A2A_MOUNT_PATH, a2a_http_app)
+    for path, protocol_app in (
+        (MCP_MOUNT_PATH, mcp_http_app),
+        (A2A_MOUNT_PATH, a2a_http_app),
+    ):
+        if path not in mounts:
+            # TLS terminates at the proxy. Starlette's absolute slash
+            # redirect can point HTTPS callers at HTTP when forwarded
+            # headers are not trusted, losing POST on the proxy's 301.
+            # A relative 307 keeps the caller's origin, method and body.
+            app.add_api_route(
+                path,
+                _protocol_slash_redirect,
+                methods=['GET', 'POST', 'DELETE'],
+                include_in_schema=False,
+            )
+            app.mount(path, protocol_app)
+
+
+async def _protocol_slash_redirect(request: Request) -> RedirectResponse:
+    target = request.url.path + '/'
+    if request.url.query:
+        target += '?' + request.url.query
+    return RedirectResponse(target, status_code=307)
 
 
 def run_uvicorn_server(port: int) -> None:

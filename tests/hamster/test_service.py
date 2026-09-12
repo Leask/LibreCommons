@@ -1,4 +1,5 @@
 import asyncio
+import pytest
 
 import hamster.service as hamster_service
 
@@ -19,6 +20,85 @@ class _FakeCycleWorker:
 class _FailingCycleWorker:
     async def run_cycle(self):
         raise RuntimeError('boom')
+
+
+def test_slow_worker_does_not_hold_other_workers_or_overlap_itself():
+    async def exercise():
+        started = asyncio.Event()
+        released = asyncio.Event()
+        progressed = asyncio.Event()
+        slow_calls = 0
+        fast_calls = 0
+
+        class SlowWorker:
+            async def run_cycle(self):
+                nonlocal slow_calls
+                slow_calls += 1
+                started.set()
+                try:
+                    await asyncio.Event().wait()
+                finally:
+                    released.set()
+
+        class FastWorker:
+            async def run_cycle(self):
+                nonlocal fast_calls
+                await started.wait()
+                fast_calls += 1
+                if fast_calls >= 3:
+                    progressed.set()
+
+        service = HamsterScheduler(
+            [SlowWorker(), FastWorker()], idle_sleep_seconds=0,
+        )
+        runner = asyncio.create_task(service.run_forever())
+        try:
+            await asyncio.wait_for(progressed.wait(), timeout=2)
+            assert fast_calls >= 3
+            assert slow_calls == 1
+        finally:
+            runner.cancel()
+            with pytest.raises(asyncio.CancelledError):
+                await runner
+        assert released.is_set(), 'Worker cleanup must run on cancellation'
+
+    asyncio.run(exercise())
+
+
+def test_worker_retries_after_failure_without_overlapping_cycles():
+    async def exercise():
+        recovered = asyncio.Event()
+        calls = 0
+        active = 0
+        peak_active = 0
+
+        class Worker:
+            async def run_cycle(self):
+                nonlocal calls, active, peak_active
+                calls += 1
+                active += 1
+                peak_active = max(peak_active, active)
+                try:
+                    await asyncio.sleep(0)
+                    if calls == 1:
+                        raise RuntimeError('transient failure')
+                    recovered.set()
+                finally:
+                    active -= 1
+
+        runner = asyncio.create_task(HamsterScheduler(
+            [Worker()], idle_sleep_seconds=0,
+        ).run_forever())
+        try:
+            await asyncio.wait_for(recovered.wait(), timeout=2)
+            assert calls >= 2
+            assert peak_active == 1
+        finally:
+            runner.cancel()
+            with pytest.raises(asyncio.CancelledError):
+                await runner
+
+    asyncio.run(exercise())
 
 
 def test_select_datasets_matches_supported_runtime_datasets():
@@ -65,22 +145,10 @@ def test_service_continues_when_single_worker_fails(monkeypatch):
     assert [result['dataset'] for _, result in results] == ['pubmed']
 
 
-def test_service_prepares_oai_progress_storage_once(monkeypatch):
-    ensure_calls = []
-
-    async def fake_ensure():
-        ensure_calls.append(True)
-
-    class FakeOAIWorker(_FakeCycleWorker):
-        requires_oai_progress_storage = True
-
-    monkeypatch.setattr(
-        'hamster.scheduler.ensure_oai_progress_storage',
-        fake_ensure,
-    )
+def test_service_prepare_is_runtime_only():
     service = HamsterScheduler(
         [
-            FakeOAIWorker(None),
+            _FakeCycleWorker(None),
             _FakeCycleWorker(None),
         ],
         idle_sleep_seconds=0,
@@ -89,23 +157,19 @@ def test_service_prepares_oai_progress_storage_once(monkeypatch):
     asyncio.run(service.run_cycle())
     asyncio.run(service.run_cycle())
 
-    assert ensure_calls == [True]
+    assert service._prepared is True
 
 
-def test_build_pipeline_adds_arxiv_vector_worker(monkeypatch):
+def test_build_pipeline_uses_oai_markdown_and_maintenance_workers(
+    monkeypatch,
+):
     class FakeArxivHarvester:
         pass
 
     class FakeArxivRSSWorker:
         pass
 
-    class FakeArxivVectorWorker:
-        pass
-
     class FakeArxivMarkdownWorker:
-        pass
-
-    class FakePubMedVectorWorker:
         pass
 
     class FakePubMedMarkdownWorker:
@@ -143,15 +207,6 @@ def test_build_pipeline_adds_arxiv_vector_worker(monkeypatch):
     )
     monkeypatch.setattr(
         hamster_service,
-        'build_default_preprocessors',
-        lambda dataset_names=None: (
-            [FakeArxivVectorWorker()]
-            if dataset_names == ['arxiv']
-            else [FakePubMedVectorWorker()]
-        ),
-    )
-    monkeypatch.setattr(
-        hamster_service,
         'build_default_markdown_cache_workers',
         lambda dataset_names=None: (
             [FakeArxivMarkdownWorker()]
@@ -175,11 +230,9 @@ def test_build_pipeline_adds_arxiv_vector_worker(monkeypatch):
     assert [worker.__class__.__name__ for worker in workers] == [
         'FakeArxivRSSWorker',
         'FakeArxivHarvester',
-        'FakeArxivVectorWorker',
         'FakeArxivMarkdownWorker',
         'FakePubMedPMCHarvester',
         'FakePubMedPMCFMHarvester',
-        'FakePubMedVectorWorker',
         'FakePubMedMarkdownWorker',
         'FakePubMedImpactMaintenanceWorker',
         'FakeCleanupWorker',
