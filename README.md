@@ -1,4 +1,12 @@
-# II-Commons
+# LibreCommons
+
+LibreCommons is the community continuation of II-Commons. The current code
+and its development history are on `main`; the
+[`archive/public-before-community`](https://github.com/Leask/LibreCommons/tree/archive/public-before-community)
+branch keeps the earlier public tree, including the standalone Commons Store.
+The older production deployment workflows are retained in Git history, not
+enabled on the community default branch. The deployment examples below
+describe the inherited II-Commons configuration, not a LibreCommons service.
 
 II-Commons is a backend retrieval and ingestion workspace built around one
 shared PostgreSQL schema, one API service, and one ingestion service.
